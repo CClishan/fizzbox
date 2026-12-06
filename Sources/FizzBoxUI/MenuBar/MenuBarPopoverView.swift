@@ -40,7 +40,7 @@ public struct MenuBarPopoverView: View {
                 }
                 .padding(14)
             }
-            .frame(maxHeight: 540)
+            .frame(height: 540)
         }
         .frame(width: 356)
         .background(Color(hex: 0x0D0E12))
@@ -159,6 +159,22 @@ public struct MenuBarPopoverView: View {
                     )
                 }
                 .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 6) {
+                Text("表壳")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(GlancePalette.slateTimePhrase)
+                    .frame(width: 28, alignment: .leading)
+
+                ForEach(BezelStyle.allCases) { bezel in
+                    chipButton(
+                        title: bezel.title,
+                        isSelected: store.preferences.bezelStyle == bezel
+                    ) {
+                        store.preferences.bezelStyle = bezel
+                    }
+                }
             }
         }
     }
@@ -416,19 +432,6 @@ public struct MenuBarPopoverView: View {
                             isSelected: isIdleActive
                         ) {
                             store.selectIdleTheme(theme)
-                        }
-                    }
-                }
-
-                // Bezel
-                chipRowLabel("表壳材质")
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                    ForEach(BezelStyle.allCases) { bezel in
-                        chipButton(
-                            title: bezel.title,
-                            isSelected: store.preferences.bezelStyle == bezel
-                        ) {
-                            store.preferences.bezelStyle = bezel
                         }
                     }
                 }
