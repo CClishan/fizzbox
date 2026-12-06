@@ -1,0 +1,240 @@
+import CoreGraphics
+import Foundation
+
+public enum WorkScreenTheme: String, Codable, Sendable, CaseIterable, Identifiable {
+    case glanceCard
+    case agentWeather
+    case fireflies
+    case sokoban
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .glanceCard: return "状态大字卡"
+        case .agentWeather: return "Agent 天气"
+        case .fireflies: return "萤火虫"
+        case .sokoban: return "推箱子"
+        }
+    }
+}
+
+public enum IdleScreenTheme: String, Codable, Sendable, CaseIterable, Identifiable {
+    case clock
+    case aquarium
+    case garden
+    case lavaLamp
+    case matrixRain
+    case sky
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .clock: return "时钟"
+        case .aquarium: return "鱼缸"
+        case .garden: return "花园"
+        case .lavaLamp: return "熔岩灯"
+        case .matrixRain: return "代码雨"
+        case .sky: return "天空"
+        }
+    }
+}
+
+public enum BezelStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    case obsidianBlack
+    case ceramicWhite
+    case framelessGlass
+    case nativeGlass
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .obsidianBlack: return "哑光黑"
+        case .ceramicWhite: return "温润白"
+        case .framelessGlass: return "无边框"
+        case .nativeGlass: return "原生玻璃"
+        }
+    }
+}
+
+public enum CubeSizePreset: String, Codable, Sendable, CaseIterable, Identifiable {
+    case compact
+    case classic
+    case large
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .compact: return "精致 164pt"
+        case .classic: return "标准 212pt"
+        case .large: return "大屏 260pt"
+        }
+    }
+
+    public var sideLength: CGFloat {
+        switch self {
+        case .compact: return 164
+        case .classic: return 212
+        case .large: return 260
+        }
+    }
+}
+
+public enum WindowLevelMode: String, Codable, Sendable, CaseIterable, Identifiable {
+    case floating
+    case desktop
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .floating: return "置顶悬浮"
+        case .desktop: return "桌面底层"
+        }
+    }
+}
+
+public enum AlertCardStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    case darkFlip
+    case fullOrange
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .darkFlip: return "暗黑大字 + 3秒翻面"
+        case .fullOrange: return "满屏橙色强提醒"
+        }
+    }
+}
+
+public enum HeroIndicatorStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    case asterisk
+    case octopus
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .asterisk: return "星花旋转"
+        case .octopus: return "3D 小章鱼"
+        }
+    }
+}
+
+public enum OctopusColorPalette: String, Codable, Sendable, CaseIterable, Identifiable {
+    case cream
+    case statusSync
+    case violet
+    case coral
+    case mint
+    case amber
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .cream: return "奶油"
+        case .statusSync: return "随状态"
+        case .violet: return "紫罗兰"
+        case .coral: return "珊瑚"
+        case .mint: return "薄荷"
+        case .amber: return "琥珀"
+        }
+    }
+}
+
+public enum OctopusPokeAction: String, Codable, Sendable, CaseIterable, Identifiable {
+    case blink
+    case nod
+    case bounce
+    case spin
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .blink: return "眨眼"
+        case .nod: return "点头"
+        case .bounce: return "弹跳"
+        case .spin: return "转圈"
+        }
+    }
+}
+
+public struct OctopusActionTrigger: Equatable, Sendable {
+    public let id: UUID
+    public let action: OctopusPokeAction
+
+    public init(id: UUID = UUID(), action: OctopusPokeAction) {
+        self.id = id
+        self.action = action
+    }
+}
+
+public struct FizzBoxPreferences: Codable, Sendable, Equatable {
+    public var workTheme: WorkScreenTheme
+    public var idleTheme: IdleScreenTheme
+    public var bezelStyle: BezelStyle
+    public var sizePreset: CubeSizePreset
+    public var windowLevel: WindowLevelMode
+    public var alertCardStyle: AlertCardStyle
+    public var heroIndicatorStyle: HeroIndicatorStyle
+    public var octopusPalette: OctopusColorPalette
+    public var pinnedIdleTheme: IdleScreenTheme?
+    public var autoRotateSessions: Bool
+    public var snapToScreenEdges: Bool
+    public var showPixelGridOverlay: Bool
+    public var demoMode: Bool
+
+    public init(
+        workTheme: WorkScreenTheme = .glanceCard,
+        idleTheme: IdleScreenTheme = .clock,
+        bezelStyle: BezelStyle = .obsidianBlack,
+        sizePreset: CubeSizePreset = .classic,
+        windowLevel: WindowLevelMode = .floating,
+        alertCardStyle: AlertCardStyle = .darkFlip,
+        heroIndicatorStyle: HeroIndicatorStyle = .asterisk,
+        octopusPalette: OctopusColorPalette = .cream,
+        pinnedIdleTheme: IdleScreenTheme? = nil,
+        autoRotateSessions: Bool = true,
+        snapToScreenEdges: Bool = true,
+        showPixelGridOverlay: Bool = true,
+        demoMode: Bool = false
+    ) {
+        self.workTheme = workTheme
+        self.idleTheme = idleTheme
+        self.bezelStyle = bezelStyle
+        self.sizePreset = sizePreset
+        self.windowLevel = windowLevel
+        self.alertCardStyle = alertCardStyle
+        self.heroIndicatorStyle = heroIndicatorStyle
+        self.octopusPalette = octopusPalette
+        self.pinnedIdleTheme = pinnedIdleTheme
+        self.autoRotateSessions = autoRotateSessions
+        self.snapToScreenEdges = snapToScreenEdges
+        self.showPixelGridOverlay = showPixelGridOverlay
+        self.demoMode = demoMode
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = FizzBoxPreferences()
+        self.workTheme = try container.decodeIfPresent(WorkScreenTheme.self, forKey: .workTheme) ?? defaults.workTheme
+        self.idleTheme = try container.decodeIfPresent(IdleScreenTheme.self, forKey: .idleTheme) ?? defaults.idleTheme
+        self.bezelStyle = try container.decodeIfPresent(BezelStyle.self, forKey: .bezelStyle) ?? defaults.bezelStyle
+        self.sizePreset = try container.decodeIfPresent(CubeSizePreset.self, forKey: .sizePreset) ?? defaults.sizePreset
+        self.windowLevel = try container.decodeIfPresent(WindowLevelMode.self, forKey: .windowLevel) ?? defaults.windowLevel
+        self.alertCardStyle = try container.decodeIfPresent(AlertCardStyle.self, forKey: .alertCardStyle) ?? defaults.alertCardStyle
+        self.heroIndicatorStyle = try container.decodeIfPresent(HeroIndicatorStyle.self, forKey: .heroIndicatorStyle) ?? defaults.heroIndicatorStyle
+        self.octopusPalette = try container.decodeIfPresent(OctopusColorPalette.self, forKey: .octopusPalette) ?? defaults.octopusPalette
+        self.pinnedIdleTheme = try container.decodeIfPresent(IdleScreenTheme.self, forKey: .pinnedIdleTheme) ?? defaults.pinnedIdleTheme
+        self.autoRotateSessions = try container.decodeIfPresent(Bool.self, forKey: .autoRotateSessions) ?? defaults.autoRotateSessions
+        self.snapToScreenEdges = try container.decodeIfPresent(Bool.self, forKey: .snapToScreenEdges) ?? defaults.snapToScreenEdges
+        self.showPixelGridOverlay = try container.decodeIfPresent(Bool.self, forKey: .showPixelGridOverlay) ?? defaults.showPixelGridOverlay
+        self.demoMode = try container.decodeIfPresent(Bool.self, forKey: .demoMode) ?? defaults.demoMode
+    }
+}

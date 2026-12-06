@@ -1,0 +1,346 @@
+import Foundation
+
+public enum AgentKind: String, Codable, Sendable, CaseIterable, Hashable {
+    case claude
+    case codex
+    case antigravity
+    case cursor
+    case t3
+    case generic
+
+    public var displayName: String {
+        switch self {
+        case .claude: return "Claude Code"
+        case .codex: return "Codex"
+        case .antigravity: return "Antigravity"
+        case .cursor: return "Cursor"
+        case .t3: return "T3 Code"
+        case .generic: return "AI Agent"
+        }
+    }
+
+    public var shortTag: String {
+        switch self {
+        case .claude: return "CLAUDE"
+        case .codex: return "CODEX"
+        case .antigravity: return "AGY"
+        case .cursor: return "CURSOR"
+        case .t3: return "T3"
+        case .generic: return "AGENT"
+        }
+    }
+
+    public var defaultBundleID: String? {
+        switch self {
+        case .t3: return "com.t3tools.t3code"
+        case .antigravity: return "com.google.antigravity"
+        case .cursor: return "com.todesktop.230313mzl4w4u92"
+        case .claude: return "com.mitchellh.ghostty"
+        case .codex: return "com.mitchellh.ghostty"
+        case .generic: return nil
+        }
+    }
+}
+
+public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
+    case onIt = "on_it"
+    case yourTurn = "your_turn"
+    case overToYou = "over_to_you"
+    case allSet = "all_set"
+    case checkIn = "check_in"
+    case stillThere = "still_there"
+    case idle = "idle"
+
+    public var priority: Int {
+        switch self {
+        case .yourTurn: return 100
+        case .overToYou: return 90
+        case .checkIn: return 80
+        case .onIt: return 60
+        case .stillThere: return 40
+        case .allSet: return 20
+        case .idle: return 0
+        }
+    }
+
+    public var isUrgent: Bool {
+        switch self {
+        case .yourTurn, .overToYou, .checkIn:
+            return true
+        case .onIt, .allSet, .stillThere, .idle:
+            return false
+        }
+    }
+
+    public var isAskingUser: Bool {
+        self == .yourTurn || self == .overToYou
+    }
+
+    public var isActiveWork: Bool {
+        switch self {
+        case .onIt, .yourTurn, .overToYou, .checkIn, .stillThere:
+            return true
+        case .allSet, .idle:
+            return false
+        }
+    }
+
+    public var headlineTop: String {
+        switch self {
+        case .onIt: return "on"
+        case .yourTurn: return "your"
+        case .overToYou: return "over"
+        case .allSet: return "all"
+        case .checkIn: return "check"
+        case .stillThere: return "still"
+        case .idle: return "all"
+        }
+    }
+
+    public var headlineBottom: String {
+        switch self {
+        case .onIt: return "it."
+        case .yourTurn: return "turn."
+        case .overToYou: return "to you."
+        case .allSet: return "set."
+        case .checkIn: return "in."
+        case .stillThere: return "there?"
+        case .idle: return "quiet."
+        }
+    }
+
+    public var chineseLabel: String {
+        switch self {
+        case .onIt: return "在跑"
+        case .yourTurn: return "轮到你了"
+        case .overToYou: return "等你回答"
+        case .allSet: return "跑完了"
+        case .checkIn: return "这轮失败"
+        case .stillThere: return "状态未知"
+        case .idle: return "待机"
+        }
+    }
+}
+
+public enum SessionSource: String, Codable, Sendable, Hashable {
+    case t3Code
+    case claudeHook
+    case codexLocal
+    case antigravityLocal
+    case cursorHook
+    case customHTTP
+    case demo
+}
+
+public struct AgentSession: Identifiable, Codable, Sendable, Equatable, Hashable {
+    public let id: String
+    public var agent: AgentKind
+    public var source: SessionSource
+    public var status: AgentStatus
+    public var title: String
+    public var projectName: String?
+    public var promptSummary: String?
+    public var startedAt: Date
+    public var updatedAt: Date
+    public var completedAt: Date?
+    public var durationSeconds: Int?
+    public var orchestratedByT3: Bool
+    public var isSubagent: Bool
+    public var targetBundleID: String?
+    public var workspacePath: String?
+
+    public init(
+        id: String,
+        agent: AgentKind,
+        source: SessionSource,
+        status: AgentStatus,
+        title: String,
+        projectName: String? = nil,
+        promptSummary: String? = nil,
+        startedAt: Date = Date(),
+        updatedAt: Date = Date(),
+        completedAt: Date? = nil,
+        durationSeconds: Int? = nil,
+        orchestratedByT3: Bool = false,
+        isSubagent: Bool = false,
+        targetBundleID: String? = nil,
+        workspacePath: String? = nil
+    ) {
+        self.id = id
+        self.agent = agent
+        self.source = source
+        self.status = status
+        self.title = title
+        self.projectName = projectName
+        self.promptSummary = promptSummary
+        self.startedAt = startedAt
+        self.updatedAt = updatedAt
+        self.completedAt = completedAt
+        self.durationSeconds = durationSeconds
+        self.orchestratedByT3 = orchestratedByT3
+        self.isSubagent = isSubagent
+        self.targetBundleID = targetBundleID
+        self.workspacePath = workspacePath
+    }
+
+    public func elapsedSeconds(at now: Date = Date()) -> Int {
+        if let durationSeconds, status == .allSet || status == .checkIn {
+            return max(0, durationSeconds)
+        }
+        let end = completedAt ?? now
+        return max(0, Int(end.timeIntervalSince(startedAt)))
+    }
+
+    public func formattedDuration(at now: Date = Date()) -> String {
+        let secs = elapsedSeconds(at: now)
+        if secs < 60 {
+            return "<1m"
+        }
+        let mins = secs / 60
+        if mins < 60 {
+            return "\(mins)m"
+        }
+        let hours = mins / 60
+        let remMins = mins % 60
+        return remMins == 0 ? "\(hours)h" : "\(hours)h \(remMins)m"
+    }
+
+    public func statusTimePhrase(at now: Date = Date()) -> String {
+        let dur = formattedDuration(at: now)
+        switch status {
+        case .allSet, .checkIn:
+            return "took \(dur)"
+        default:
+            return "\(dur) so far"
+        }
+    }
+}
+
+public struct DailyStats: Codable, Sendable, Equatable {
+    public var completedCount: Int
+    public var askedYouCount: Int
+    public var activeSessionsToday: Int
+    public var cpuUsagePercent: Int
+
+    public init(
+        completedCount: Int = 0,
+        askedYouCount: Int = 0,
+        activeSessionsToday: Int = 0,
+        cpuUsagePercent: Int = 0
+    ) {
+        self.completedCount = completedCount
+        self.askedYouCount = askedYouCount
+        self.activeSessionsToday = activeSessionsToday
+        self.cpuUsagePercent = cpuUsagePercent
+    }
+}
+
+public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
+    public var generatedAt: Date
+    public var sessions: [AgentSession]
+    public var selectedSessionID: String?
+    public var stats: DailyStats
+    public var serverPort: Int
+    public var lanURL: String?
+    public var pairingCode: String
+
+    public init(
+        generatedAt: Date = Date(),
+        sessions: [AgentSession] = [],
+        selectedSessionID: String? = nil,
+        stats: DailyStats = DailyStats(),
+        serverPort: Int = 41731,
+        lanURL: String? = nil,
+        pairingCode: String = "000000"
+    ) {
+        self.generatedAt = generatedAt
+        self.sessions = sessions
+        self.selectedSessionID = selectedSessionID
+        self.stats = stats
+        self.serverPort = serverPort
+        self.lanURL = lanURL
+        self.pairingCode = pairingCode
+    }
+
+    public var activeSession: AgentSession? {
+        if let selectedSessionID,
+           let matched = sessions.first(where: { $0.id == selectedSessionID }) {
+            return matched
+        }
+        return sessions.first
+    }
+
+    public var workingCount: Int {
+        sessions.filter { $0.status == .onIt }.count
+    }
+
+    public var needsAttentionCount: Int {
+        sessions.filter { $0.status.isUrgent }.count
+    }
+
+    public var isIdle: Bool {
+        sessions.isEmpty
+    }
+}
+
+public struct IngestEvent: Codable, Sendable, Equatable {
+    public var sessionId: String?
+    public var agent: String?
+    public var event: String?
+    public var status: String?
+    public var title: String?
+    public var projectName: String?
+    public var promptSummary: String?
+    public var cwd: String?
+    public var toolName: String?
+    public var timestamp: Date?
+
+    public init(
+        sessionId: String? = nil,
+        agent: String? = nil,
+        event: String? = nil,
+        status: String? = nil,
+        title: String? = nil,
+        projectName: String? = nil,
+        promptSummary: String? = nil,
+        cwd: String? = nil,
+        toolName: String? = nil,
+        timestamp: Date? = nil
+    ) {
+        self.sessionId = sessionId
+        self.agent = agent
+        self.event = event
+        self.status = status
+        self.title = title
+        self.projectName = projectName
+        self.promptSummary = promptSummary
+        self.cwd = cwd
+        self.toolName = toolName
+        self.timestamp = timestamp
+    }
+}
+
+public struct HookStatus: Codable, Sendable, Equatable {
+    public var claudeInstalled: Bool
+    public var cursorInstalled: Bool
+    public var t3DatabaseFound: Bool
+    public var codexDatabaseFound: Bool
+    public var antigravityDatabaseFound: Bool
+    public var lastMessage: String?
+
+    public init(
+        claudeInstalled: Bool = false,
+        cursorInstalled: Bool = false,
+        t3DatabaseFound: Bool = false,
+        codexDatabaseFound: Bool = false,
+        antigravityDatabaseFound: Bool = false,
+        lastMessage: String? = nil
+    ) {
+        self.claudeInstalled = claudeInstalled
+        self.cursorInstalled = cursorInstalled
+        self.t3DatabaseFound = t3DatabaseFound
+        self.codexDatabaseFound = codexDatabaseFound
+        self.antigravityDatabaseFound = antigravityDatabaseFound
+        self.lastMessage = lastMessage
+    }
+}

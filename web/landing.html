@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>FizzBox — 跑着谁、等谁批、谁改完了，一眼看清。</title>
+    <meta
+      name="description"
+      content="给桌面摆一块 1:1 OLED 小方屏：只读采集 T3 Code、Codex、Antigravity 并可选接入 Claude Code、Cursor，支持 macOS 26 原生 Liquid Glass、3D 小章鱼与局域网 iPhone 副屏。"
+    />
+    <link rel="canonical" href="https://koroo.top/fizzbox" />
+    <link rel="icon" type="image/svg+xml" href="/fizzbox/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FizzBox" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:url" content="https://koroo.top/fizzbox" />
+    <meta property="og:title" content="FizzBox — 跑着谁、等谁批、谁改完了，一眼看清。" />
+    <meta
+      property="og:description"
+      content="给桌面摆一块 1:1 OLED 小方屏：只读采集 T3 Code、Codex、Antigravity 并可选接入 Claude Code、Cursor，支持 macOS 26 原生 Liquid Glass、3D 小章鱼与局域网 iPhone 副屏。"
+    />
+    <meta property="og:image" content="https://koroo.top/previews/lab/fizzbox.webp" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="800" />
+    <meta
+      property="og:image:alt"
+      content="FizzBox：Mac 桌面上的 1:1 OLED 方屏与 iPhone 纯黑副屏。"
+    />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FizzBox — 跑着谁、等谁批、谁改完了，一眼看清。" />
+    <meta
+      name="twitter:description"
+      content="给桌面摆一块 1:1 OLED 小方屏：只读采集 T3 Code、Codex、Antigravity 并可选接入 Claude Code、Cursor，支持 macOS 26 原生 Liquid Glass、3D 小章鱼与局域网 iPhone 副屏。"
+    />
+    <meta name="twitter:image" content="https://koroo.top/previews/lab/fizzbox.webp" />
+
+    <link rel="stylesheet" href="/fizzbox/landing.css" />
+    <script type="module" src="/fizzbox/landing.js"></script>
+  </head>
+  <body>
+    <div id="root">
+      <main class="hero container boot-shell" id="top">
+        <div class="hero-brand-bar">
+          <a class="brand-link" href="#top" aria-label="FizzBox">
+            <img src="/fizzbox/wordmark.svg" alt="FizzBox" width="125" height="24" />
+          </a>
+        </div>
+        <div class="hero-editorial">
+          <h1 class="two-tone-h1">
+            <span class="ink-strong">跑着谁、等谁批、谁改完了。</span>
+            <span class="ink-faint">给桌面摆一块 1:1 OLED 小方屏，也把同一个状态镜像到旁边的 iPhone。</span>
+          </h1>
+          <div class="hero-ctas">
+            <a class="btn-solid" href="https://github.com/CClishan/fizzbox/releases/latest">
+              <span>下载 macOS 公开版</span>
+            </a>
+            <a class="btn-soft" href="https://github.com/CClishan/fizzbox">
+              <span>GitHub 源码</span>
+            </a>
+          </div>
+          <p class="hero-spec">Apple Silicon · macOS 15+ · macOS 26 原生 Liquid Glass</p>
+        </div>
+        <div class="hero-gallery-well boot-well" aria-hidden="true">
+          <div class="boot-cube"></div>
+        </div>
+      </main>
+    </div>
+
+    <noscript>
+      <style>
+        #root {
+          display: none;
+        }
+      </style>
+      <main class="container noscript-page" id="noscript-main">
+        <div class="hero-brand-bar">
+          <a class="brand-link" href="#noscript-main" aria-label="FizzBox">
+            <img src="/fizzbox/wordmark.svg" alt="FizzBox" width="125" height="24" />
+          </a>
+          <a class="docs-link" href="https://koroo.top/">koroo.top</a>
+        </div>
+
+        <section class="noscript-section" aria-labelledby="ns-hero">
+          <h1 class="two-tone-h1" id="ns-hero">
+            <span class="ink-strong">跑着谁、等谁批、谁改完了。</span>
+            <span class="ink-faint">给桌面摆一块 1:1 OLED 小方屏，也把同一个状态镜像到旁边的 iPhone。</span>
+          </h1>
+          <div class="hero-ctas">
+            <a class="btn-solid" href="https://github.com/CClishan/fizzbox/releases/latest">下载 macOS 公开版</a>
+            <a class="btn-soft" href="https://github.com/CClishan/fizzbox">GitHub 源码</a>
+          </div>
+          <p class="hero-spec">Apple Silicon · macOS 15+ · macOS 26 原生 Liquid Glass</p>
+        </section>
+
+        <section class="noscript-section" aria-labelledby="ns-screens">
+          <h2 class="two-tone-h2" id="ns-screens">
+            <span class="ink-strong">十种 OLED 画面。</span>
+            <span class="ink-faint">干活时看状态大字卡、Agent 天气、萤火虫或推箱子；全部闲下来，自动切换成时钟、鱼缸、花园、熔岩灯、代码雨或天空。</span>
+          </h2>
+          <ul class="noscript-list">
+            <li><strong>状态大字卡</strong> — 一眼看清 on it. / your turn. / all set.</li>
+            <li><strong>Agent 天气</strong> — 像素雨跟随当前 Agent 状态。</li>
+            <li><strong>萤火虫</strong> — 草地与缓慢飞行的光点。</li>
+            <li><strong>推箱子</strong> — 可玩的小型 Sokoban。</li>
+            <li><strong>时钟</strong> — 实时 OLED 时钟与日期。</li>
+            <li><strong>鱼缸</strong> — 待机时的安静水族箱。</li>
+            <li><strong>花园</strong> — 自动生长的像素花园。</li>
+            <li><strong>熔岩灯</strong> — 缓慢起伏的暖色光团。</li>
+            <li><strong>代码雨</strong> — 经典矩阵字符下落。</li>
+            <li><strong>天空</strong> — 随时间变化的渐变天色。</li>
+          </ul>
+        </section>
+
+        <section class="noscript-section" aria-labelledby="ns-mirror">
+          <h2 class="two-tone-h2" id="ns-mirror">
+            <span class="ink-strong">桌面有方屏，手机架上也能亮着。</span>
+            <span class="ink-faint">内置 :41731 本地服务与 WebSocket 实时推送，iPhone Safari 输一次 6 位配对码即可同步纯黑 OLED 副屏。</span>
+          </h2>
+          <p class="noscript-note">127.0.0.1:41731 · Bonjour _fizzbox._tcp · 添加到主屏幕启用常亮</p>
+        </section>
+
+        <section class="noscript-section" aria-labelledby="ns-features">
+          <h2 class="two-tone-h2" id="ns-features">
+            <span class="ink-strong">不抢焦点，不写脏配置，只干这一件事。</span>
+            <span class="ink-faint">约 4.1 MB 原生 Swift 6 菜单栏应用，零第三方 SwiftPM 依赖。</span>
+          </h2>
+          <ul class="noscript-list">
+            <li><strong>4.1 MB 纯原生 Swift 6。</strong> 零第三方 SwiftPM 依赖，MenuBarExtra 常驻菜单栏搭配独立 1:1 悬浮方屏，不进 Dock 也不占空间。</li>
+            <li><strong>只读 SQLite，绝不写库。</strong> 通过 SQLITE_OPEN_READONLY 自动读取 T3 Code statev2.sqlite、Codex state_5.sqlite 与 rollout 尾日志，以及 Antigravity conversation_summaries.db。</li>
+            <li><strong>非破坏性一键 Hook。</strong> Claude Code 与 Cursor 可选一键接入；写入前自动生成时间戳备份，保留原有 Otty、CodeGraph 或 Orca 等配置，卸载即还原。</li>
+            <li><strong>7 种真实状态按优先级排序。</strong> 覆盖 on it.、your turn.、over to you.、all set.、check in.、still there? 与 idle；多会话每 9 秒轮播，遇到需确认状态或手动选中即锁定。</li>
+            <li><strong>4 个工作屏 + 6 个待机屏。</strong> 工作态含状态大字卡、Agent 天气、萤火虫与推箱子；闲置自动切至时钟、鱼缸、花园、熔岩灯、代码雨或天空，也能手动固定。</li>
+            <li><strong>四款表壳与三挡尺寸。</strong> 哑光黑、温润白、无边框玻璃与 macOS 26 原生 Liquid Glass（macOS 15 自动回退 HUD 磨砂）；支持 164pt、212pt、260pt 与 3px OLED 微网格。</li>
+            <li><strong>3D 放样小章鱼。</strong> 还原 Avatar Lab 放样几何体，内置 28 条动作曲线、9 种眼神表情与 6 套配色；随光标凝视追踪，点击触发眨眼、点头、弹跳或转圈。</li>
+            <li><strong>官方图标与无遮挡 T3 徽标。</strong> 内嵌 LobeHub 96×96 品牌图标，T3 Code 编排的子会话并排显示独立 T3 小胶囊；your turn. 支持 3 秒翻面显示 allow. 详情或满屏橙色强提醒。</li>
+            <li><strong>方屏下方悬停控制条。</strong> OLED 画面本身不堆任何按钮，闲置时下方区域完全点穿；仅在鼠标悬停时浮出上/下会话、轮巡十屏、切星花/小章鱼与一键跳转目标应用。</li>
+            <li><strong>内置 :41731 局域网服务。</strong> 基于系统 Network.framework 提供 HTTP、WebSocket 推送与 Bonjour _fizzbox._tcp 广播，无需额外安装 Node 或后台守护进程。</li>
+            <li><strong>iPhone 纯黑 OLED 副屏。</strong> 菜单栏一键复制带 6 位配对码的局域网链接；单页 PWA 自动适配纯黑 OLED 背景并请求 Screen Wake Lock，架在桌边常亮不息屏。</li>
+            <li><strong>不抢键盘焦点的悬浮。</strong> 采用 non-activating NSPanel，写代码打字时绝不抢走焦点；可切置顶悬浮或桌面底层，拖拽贴近屏幕四边或显示器底部居中自动磁吸。</li>
+          </ul>
+        </section>
+
+        <section class="noscript-section" aria-labelledby="ns-interactions">
+          <h2 class="two-tone-h2" id="ns-interactions">
+            <span class="ink-strong">平时安静贴边，需要时一点直达。</span>
+            <span class="ink-faint">方屏本身随时可以拖到屏幕四边或显示器底部居中磁吸；把鼠标停上去才在下方滑出极简控制条，切会话、巡十屏、唤回目标 IDE；正在等你的会话直接点一下画面就能跳回去。</span>
+          </h2>
+          <p class="noscript-note">只读本机 SQLite · 仅局域网配对可见 · 零遥测无账号</p>
+        </section>
+
+        <section class="noscript-section" aria-labelledby="ns-faq">
+          <h2 class="faq-heading" id="ns-faq">常见问题。</h2>
+          <p class="faq-subheading">权限安全、Hook 共存与本机运行细节。</p>
+          <div class="noscript-faq">
+            <details>
+              <summary>FizzBox 会修改我的项目数据库或上传对话内容吗？</summary>
+              <p>不会。FizzBox 只有本机进程，没有云端后端，也不收集任何遥测。对 T3 Code（statev2.sqlite）、Codex（state_5.sqlite 与 rollout 尾日志）和 Antigravity（conversation_summaries.db）均使用 SQLITE_OPEN_READONLY 只读打开；Hook 事件也只接受 127.0.0.1 回环请求。</p>
+            </details>
+            <details>
+              <summary>一键安装 Claude Code / Cursor Hooks 会覆盖我现有的 Hook 吗？</summary>
+              <p>不会覆盖，安装与卸载前都会自动生成带时间戳的备份文件。它只向 ~/.claude/settings.json 或 ~/.cursor/hooks.json 追加带有 fizzbox-hook 标识的条目，已有 Otty、CodeGraph、Orca 等规则会原样保留；点击卸载也只移除 FizzBox 自己的条目。</p>
+            </details>
+            <details>
+              <summary>哪些编码 Agent 开箱即用，哪些需要安装 Hook？</summary>
+              <p>T3 Code、Codex 与 Antigravity 检测到本机数据库即自动生效，Claude Code 与 Cursor 在菜单栏一键接入。此外本地服务还开放了回环地址 http://127.0.0.1:41731/api/event，任何自定义脚本或 CLI 都可以 POST JSON 上报状态。</p>
+            </details>
+            <details>
+              <summary>悬浮在屏幕上的小方屏会打断输入法或抢走键盘焦点吗？</summary>
+              <p>不会。桌面方屏基于无边界 non-activating NSPanel 实现。无论点击画面跳回工作区还是悬停操作下方控制条，都不会破坏当前窗口的输入上下文；也可以在菜单栏切到「桌面底层」或随时隐藏。</p>
+            </details>
+            <details>
+              <summary>macOS 15 和 macOS 26 的「原生玻璃」表壳有什么区别？</summary>
+              <p>macOS 26 直接调用系统原生的 NSGlassEffectView 呈现 Liquid Glass 折射材质。在 macOS 15 Sequoia 上会自动回退为系统级 NSVisualEffectView 磨砂质感，其余哑光黑、温润白和无边框玻璃在两个系统上表现一致。</p>
+            </details>
+            <details>
+              <summary>手机 OLED 副屏会把我的任务标题暴露到公网吗？</summary>
+              <p>不会。服务只运行在你的局域网内，并默认启用 6 位数字配对码校验。iPhone Safari 仅在同局域网下通过 IP:41731 与配对码访问 /api/state 和 /ws；在菜单栏可以随时刷新配对码，添加到主屏幕后即可触发常亮。</p>
+            </details>
+            <details>
+              <summary>首次打开提示「无法验证开发者」怎么办？FizzBox 收费吗？</summary>
+              <p>FizzBox 开源免费；公开打包默认使用 ad-hoc 签名，首次打开会被 Gatekeeper 拦一次。信任源码或安装包后，可在「系统设置 → 隐私与安全性」点「仍要打开」；也可以克隆仓库直接运行 ./scripts/build-app.sh --install 本机编译安装。</p>
+            </details>
+          </div>
+        </section>
+
+        <section class="noscript-section" aria-labelledby="ns-links">
+          <h2 class="two-tone-h2" id="ns-links"><span class="ink-strong">项目与源码。</span></h2>
+          <ul class="noscript-list">
+            <li><a href="https://github.com/CClishan/fizzbox">GitHub 仓库</a></li>
+            <li><a href="https://github.com/CClishan/fizzbox/releases">Releases 下载</a></li>
+            <li><a href="https://github.com/CClishan/fizzbox/issues">反馈问题</a></li>
+            <li><a href="https://koroo.top/">返回 koroo.top</a></li>
+          </ul>
+          <p class="noscript-note">© 2026 FizzBox · 源码托管于 GitHub · 专为 Mac 打造</p>
+        </section>
+
+        <details lang="en" class="noscript-en">
+          <summary>English version</summary>
+          <section class="noscript-section">
+            <h2 class="two-tone-h2">
+              <span class="ink-strong">Know who’s running, waiting, or done.</span>
+              <span class="ink-faint">A 1:1 OLED desktop cube for your coding agents, mirrored live to the iPhone on your stand.</span>
+            </h2>
+            <p class="noscript-note">Apple Silicon · macOS 15+ · Native Liquid Glass on macOS 26</p>
+            <p><a class="btn-solid" href="https://github.com/CClishan/fizzbox/releases/latest">Download for Mac</a></p>
+          </section>
+          <section class="noscript-section">
+            <h3>Ten OLED screens</h3>
+            <p>Glance Card, Agent Weather, Fireflies, Sokoban, Clock, Aquarium, Garden, Lava Lamp, Matrix Rain, and Sky.</p>
+          </section>
+          <section class="noscript-section">
+            <h3>iPhone mirror</h3>
+            <p>A built-in server on port 41731 pushes live snapshots over WebSocket—open the URL in iPhone Safari once with a 6-digit pairing code. Add to Home Screen for Wake Lock.</p>
+          </section>
+          <section class="noscript-section">
+            <h3>Details</h3>
+            <ul class="noscript-list">
+              <li>~4.1 MB native Swift 6, zero third-party SwiftPM dependencies.</li>
+              <li>Strictly read-only SQLite for T3 Code, Codex, and Antigravity; opt-in non-destructive hooks for Claude Code and Cursor.</li>
+              <li>Seven real statuses, priority-sorted, with 9-second rotation across sessions.</li>
+              <li>4 work + 6 standby screens, four bezels, and three sizes.</li>
+              <li>3D-lofted octopus companion that tracks your cursor and reacts to pokes.</li>
+              <li>Below-cube hover capsule with magnetic snap and a focus shortcut.</li>
+              <li>Pure-black iPhone OLED PWA with a 6-digit pairing code and Screen Wake Lock.</li>
+              <li>Borderless non-activating NSPanel that never steals keyboard focus.</li>
+            </ul>
+          </section>
+          <section class="noscript-section">
+            <h3>FAQ</h3>
+            <div class="noscript-faq">
+              <details>
+                <summary>Does FizzBox ever upload my code, prompts, or transcripts?</summary>
+                <p>No. FizzBox is 100% local with no cloud backend, no accounts, and zero telemetry. Collectors open T3 Code, Codex, and Antigravity databases with SQLITE_OPEN_READONLY, and the local ingest endpoint accepts loopback requests only.</p>
+              </details>
+              <details>
+                <summary>Will installing Claude Code or Cursor hooks overwrite my existing hooks?</summary>
+                <p>No. FizzBox backs up your JSON file with a timestamp before every change. It only appends or removes entries referencing fizzbox-hook, leaving Otty, CodeGraph, Orca, and any custom hooks untouched.</p>
+              </details>
+              <details>
+                <summary>Which agents work out of the box versus opt-in hooks?</summary>
+                <p>T3 Code, Codex, and Antigravity are picked up automatically when their local databases exist; Claude Code and Cursor use 1-click opt-in hooks. Any custom script can POST JSON to http://127.0.0.1:41731/api/event.</p>
+              </details>
+              <details>
+                <summary>Does the floating cube steal focus while I am typing?</summary>
+                <p>Never. The cube lives inside a borderless non-activating NSPanel. Clicking the below-cube controls or dragging the panel leaves your active editor focused.</p>
+              </details>
+              <details>
+                <summary>How does Native Liquid Glass differ between macOS 26 and macOS 15?</summary>
+                <p>On macOS 26+, Native Liquid Glass uses Apple’s hardware NSGlassEffectView. On macOS 15 Sequoia, the same bezel option falls back cleanly to a HUD frosted NSVisualEffectView.</p>
+              </details>
+              <details>
+                <summary>Is the iPhone OLED mirror exposed outside my local network?</summary>
+                <p>No. It runs on your Mac’s local port 41731 and requires a 6-digit pairing code for LAN devices. Add it to your Home Screen to engage Screen Wake Lock.</p>
+              </details>
+              <details>
+                <summary>Why does macOS ask about an unidentified developer on first launch, and is it free?</summary>
+                <p>FizzBox is free and open source; public builds use ad-hoc signing so Gatekeeper checks once. If you trust the release, choose Open Anyway in System Settings → Privacy &amp; Security, or build from source.</p>
+              </details>
+            </div>
+          </section>
+          <section class="noscript-section">
+            <h3>Project</h3>
+            <ul class="noscript-list">
+              <li><a href="https://github.com/CClishan/fizzbox">GitHub Repository</a></li>
+              <li><a href="https://github.com/CClishan/fizzbox/releases">Releases</a></li>
+              <li><a href="https://github.com/CClishan/fizzbox/issues">Issues</a></li>
+              <li><a href="https://koroo.top/">Back to koroo.top</a></li>
+            </ul>
+          </section>
+        </details>
+      </main>
+    </noscript>
+  </body>
+</html>

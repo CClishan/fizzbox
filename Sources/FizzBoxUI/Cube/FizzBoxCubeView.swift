@@ -1,0 +1,489 @@
+import FizzBoxCore
+import SwiftUI
+
+/// Physical 1:1 Glance Box 1 hardware cube wrapping the active Work or Idle OLED screen,
+/// optional subtle pixel-grid micro-texture, and whisper-quiet hover controls.
+public struct FizzBoxCubeView: View {
+    public var store: FizzBoxStore
+    public var isInteractive: Bool
+    public var fixedDate: Date?
+    public var forceFlipSide: Bool?
+    public var phaseOverride: Double?
+    public var shadowPadding: CGFloat
+    public var showHoverDockSlot: Bool
+    public var forceShowHoverDock: Bool
+    public var onFocusSession: ((AgentSession) -> Void)?
+
+    @State private var isHoveringCube: Bool = false
+    @State private var isHoveringDock: Bool = false
+    @State private var isHoverHUDVisible: Bool = false
+    @State private var hoverHideTask: Task<Void, Never>?
+    @State private var hoverGaze: CGPoint?
+    @State private var pokeIndex: Int = 0
+
+    public init(
+        store: FizzBoxStore,
+        isInteractive: Bool = true,
+        fixedDate: Date? = nil,
+        forceFlipSide: Bool? = nil,
+        phaseOverride: Double? = nil,
+        shadowPadding: CGFloat = 18,
+        showHoverDockSlot: Bool? = nil,
+        forceShowHoverDock: Bool = false,
+        onFocusSession: ((AgentSession) -> Void)? = nil
+    ) {
+        self.store = store
+        self.isInteractive = isInteractive
+        self.fixedDate = fixedDate
+        self.forceFlipSide = forceFlipSide
+        self.phaseOverride = phaseOverride
+        self.shadowPadding = shadowPadding
+        self.showHoverDockSlot = showHoverDockSlot ?? (isInteractive || forceShowHoverDock)
+        self.forceShowHoverDock = forceShowHoverDock
+        self.onFocusSession = onFocusSession
+    }
+
+    public static func dockBottomPadding(
+        for preset: CubeSizePreset,
+        shadowPadding: CGFloat = 18
+    ) -> CGFloat {
+        let s = max(0.84, GlancePalette.scale(for: preset.sideLength))
+        return max(shadowPadding, (44 * s).rounded())
+    }
+
+    public static func panelSize(
+        for preset: CubeSizePreset,
+        shadowPadding: CGFloat = 18,
+        includeDock: Bool = true
+    ) -> CGSize {
+        let bottomPad = includeDock ? dockBottomPadding(for: preset, shadowPadding: shadowPadding) : shadowPadding
+        return CGSize(
+            width: preset.sideLength + shadowPadding * 2,
+            height: preset.sideLength + shadowPadding + bottomPad
+        )
+    }
+
+    public static func totalSideLength(
+        for preset: CubeSizePreset,
+        shadowPadding: CGFloat = 18
+    ) -> CGFloat {
+        preset.sideLength + shadowPadding * 2
+    }
+
+    public var body: some View {
+        let side = store.preferences.sizePreset.sideLength
+        let bezelStyle = store.preferences.bezelStyle
+        let bezel = bezelThickness(for: bezelStyle, side: side)
+        let screenSide = max(80, side - bezel * 2)
+        let outerCorner = (bezelStyle == .nativeGlass) ? side * 0.165 : side * 0.132
+        let screenCorner = max(10, outerCorner - bezel * 0.85)
+        let renderDate = fixedDate ?? Date()
+        let scale = GlancePalette.scale(for: side)
+        let hasDockSlot = showHoverDockSlot || forceShowHoverDock
+        let bottomPad = hasDockSlot ? Self.dockBottomPadding(for: store.preferences.sizePreset, shadowPadding: shadowPadding) : shadowPadding
+        let showDockNow = forceShowHoverDock || (isInteractive && isHoverHUDVisible)
+
+        VStack(spacing: 0) {
+            ZStack {
+                // Physical hardware chassis
+                hardwareChassis(side: side, outerCorner: outerCorner, bezelStyle: bezelStyle)
+
+                // Recessed inner OLED glass lip (opaque hardware bezels only)
+                if bezelStyle != .framelessGlass && bezelStyle != .nativeGlass {
+                    RoundedRectangle(cornerRadius: screenCorner + 2.5, style: .continuous)
+                        .fill(GlancePalette.pureBlack)
+                        .frame(width: screenSide + 4, height: screenSide + 4)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: screenCorner + 2.5, style: .continuous)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: bezelStyle == .ceramicWhite
+                                            ? [Color.black.opacity(0.32), Color.black.opacity(0.14), Color.white.opacity(0.45)]
+                                            : [Color.black.opacity(0.92), Color.black.opacity(0.65), Color.white.opacity(0.08)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 1.6
+                                )
+                        )
+                }
+
+                // Active screen content
+                activeScreen(now: renderDate, screenSide: screenSide)
+                    .frame(width: screenSide, height: screenSide)
+                    .overlay {
+                        if store.preferences.showPixelGridOverlay && bezelStyle != .nativeGlass {
+                            OLEDMicroGridOverlay()
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .overlay {
+                        if bezelStyle != .nativeGlass {
+                            // Subtle glass reflection sheen at very top edge
+                            RoundedRectangle(cornerRadius: screenCorner, style: .continuous)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [Color.white.opacity(0.11), .clear, .clear],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 0.75
+                                )
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: screenCorner, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: screenCorner, style: .continuous))
+                    .onTapGesture {
+                        guard isInteractive else { return }
+                        if let active = store.snapshot.activeSession {
+                            if let onFocusSession {
+                                onFocusSession(active)
+                            } else {
+                                store.focusSession(active)
+                            }
+                        }
+                    }
+
+                // Frameless glass hairline rim
+                if store.preferences.bezelStyle == .framelessGlass {
+                    RoundedRectangle(cornerRadius: screenCorner, style: .continuous)
+                        .stroke(Color.white.opacity(0.16), lineWidth: 0.75)
+                        .frame(width: screenSide, height: screenSide)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(width: side, height: side)
+            .padding(.top, shadowPadding)
+            .padding(.horizontal, shadowPadding)
+            .onHover { hovering in
+                guard isInteractive else { return }
+                isHoveringCube = hovering
+                if !hovering {
+                    hoverGaze = nil
+                }
+                updateHoverVisibility()
+            }
+            .onContinuousHover { phase in
+                guard isInteractive else { return }
+                switch phase {
+                case .active(let location):
+                    let nx = max(-1.0, min(1.0, (location.x / side) * 2.0 - 1.0))
+                    let ny = max(-1.0, min(1.0, (location.y / side) * 2.0 - 1.0))
+                    hoverGaze = CGPoint(x: nx, y: ny)
+                case .ended:
+                    hoverGaze = nil
+                }
+            }
+
+            // Below-cube hover control dock tray (click-through when idle)
+            if hasDockSlot {
+                ZStack(alignment: .top) {
+                    if showDockNow {
+                        VStack(spacing: 0) {
+                            Spacer(minLength: max(4, 7 * scale))
+                            hoverHUD(scale: scale)
+                            Spacer(minLength: 2)
+                        }
+                        .frame(width: min(side, max(142, side * 0.94)), height: bottomPad)
+                        .contentShape(Rectangle())
+                        .onHover { hovering in
+                            guard isInteractive else { return }
+                            isHoveringDock = hovering
+                            updateHoverVisibility()
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .frame(width: side + shadowPadding * 2, height: bottomPad)
+                .allowsHitTesting(showDockNow && isInteractive)
+                .animation(.easeOut(duration: 0.16), value: showDockNow)
+            } else {
+                Spacer()
+                    .frame(height: shadowPadding)
+            }
+        }
+        .background(Color.clear)
+    }
+
+    private func updateHoverVisibility() {
+        if isHoveringCube || isHoveringDock {
+            hoverHideTask?.cancel()
+            hoverHideTask = nil
+            if !isHoverHUDVisible {
+                isHoverHUDVisible = true
+            }
+        } else {
+            hoverHideTask?.cancel()
+            hoverHideTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(160))
+                guard !Task.isCancelled else { return }
+                if !isHoveringCube && !isHoveringDock {
+                    isHoverHUDVisible = false
+                }
+            }
+        }
+    }
+
+    private func cycleOctopusPoke() {
+        let actions = OctopusPokeAction.allCases
+        let action = actions[pokeIndex % actions.count]
+        pokeIndex += 1
+        store.triggerOctopusAction(action)
+    }
+
+    private func bezelThickness(for style: BezelStyle, side: CGFloat) -> CGFloat {
+        switch style {
+        case .obsidianBlack, .ceramicWhite:
+            return (side * 0.052).rounded()
+        case .framelessGlass:
+            return 1.5
+        case .nativeGlass:
+            return 2.5
+        }
+    }
+
+    @ViewBuilder
+    private func hardwareChassis(side: CGFloat, outerCorner: CGFloat, bezelStyle: BezelStyle) -> some View {
+        let shape = RoundedRectangle(cornerRadius: outerCorner, style: .continuous)
+
+        switch bezelStyle {
+        case .obsidianBlack:
+            shape
+                .fill(
+                    LinearGradient(
+                        colors: [GlancePalette.obsidianTop, GlancePalette.obsidianBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    shape.stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.16), Color.white.opacity(0.03), .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.0
+                    )
+                )
+                .overlay(
+                    shape.stroke(Color.black.opacity(0.65), lineWidth: 0.75)
+                )
+                .shadow(color: Color.black.opacity(0.42), radius: 12, x: 0, y: 7)
+                .shadow(color: Color.black.opacity(0.24), radius: 3, x: 0, y: 2)
+
+        case .ceramicWhite:
+            shape
+                .fill(
+                    LinearGradient(
+                        colors: [GlancePalette.ceramicTop, GlancePalette.ceramicBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    shape.stroke(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.85), Color.black.opacity(0.08)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1.1
+                    )
+                )
+                .shadow(color: Color.black.opacity(0.28), radius: 12, x: 0, y: 7)
+                .shadow(color: Color.black.opacity(0.14), radius: 3, x: 0, y: 2)
+
+        case .framelessGlass:
+            shape
+                .fill(GlancePalette.oledBlack)
+                .shadow(color: Color.black.opacity(0.45), radius: 12, x: 0, y: 7)
+                .shadow(color: Color.black.opacity(0.22), radius: 3, x: 0, y: 2)
+
+        case .nativeGlass:
+            NativeGlassSurface(
+                cornerRadius: outerCorner,
+                isLiveInteractive: isInteractive && fixedDate == nil,
+                tintOpacity: 0.28
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func activeScreen(now: Date, screenSide: CGFloat) -> some View {
+        let isLive = isInteractive && fixedDate == nil
+        let isGlass = store.preferences.bezelStyle == .nativeGlass
+
+        if store.snapshot.isIdle || store.preferences.pinnedIdleTheme != nil {
+            let idleChoice = store.snapshot.isIdle
+                ? store.preferences.idleTheme
+                : (store.preferences.pinnedIdleTheme ?? store.preferences.idleTheme)
+            switch idleChoice {
+            case .clock:
+                ClockStandbyView(stats: store.snapshot.stats, now: now, isLiveAnimated: isLive, isGlassBackdrop: isGlass)
+            case .aquarium:
+                AquariumStandbyView(stats: store.snapshot.stats, now: now, isLiveAnimated: isLive, isGlassBackdrop: isGlass)
+            case .garden:
+                GardenStandbyView(stats: store.snapshot.stats, now: now, isLiveAnimated: isLive, isGlassBackdrop: isGlass)
+            case .lavaLamp:
+                LavaLampStandbyView(stats: store.snapshot.stats, now: now, isLiveAnimated: isLive, isGlassBackdrop: isGlass)
+            case .matrixRain:
+                MatrixRainStandbyView(stats: store.snapshot.stats, now: now, isLiveAnimated: isLive, isGlassBackdrop: isGlass)
+            case .sky:
+                SkyStandbyView(stats: store.snapshot.stats, now: now, isLiveAnimated: isLive, isGlassBackdrop: isGlass)
+            }
+        } else if let session = store.snapshot.activeSession {
+            switch store.preferences.workTheme {
+            case .glanceCard:
+                GlanceCardView(
+                    session: session,
+                    allSessions: store.snapshot.sessions,
+                    preferences: store.preferences,
+                    now: now,
+                    isLiveAnimated: isLive,
+                    forceFlipSide: forceFlipSide,
+                    phaseOverride: phaseOverride,
+                    gaze: isInteractive ? hoverGaze : nil,
+                    octopusActionTrigger: isInteractive ? store.octopusActionTrigger : nil,
+                    onPokeOctopus: isInteractive ? { cycleOctopusPoke() } : nil
+                )
+            case .agentWeather:
+                AgentWeatherView(
+                    session: session,
+                    allSessions: store.snapshot.sessions,
+                    preferences: store.preferences,
+                    now: now,
+                    isLiveAnimated: isLive
+                )
+            case .fireflies:
+                FirefliesView(
+                    session: session,
+                    allSessions: store.snapshot.sessions,
+                    preferences: store.preferences,
+                    now: now,
+                    isLiveAnimated: isLive
+                )
+            case .sokoban:
+                SokobanView(
+                    session: session,
+                    allSessions: store.snapshot.sessions,
+                    preferences: store.preferences,
+                    now: now,
+                    isLiveAnimated: isLive
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func hoverHUD(scale s: CGFloat) -> some View {
+        let iconSize = max(9.5, 11.0 * s)
+        let btnSide = max(18, 20.5 * s)
+        let isGlass = store.preferences.bezelStyle == .nativeGlass
+        let isOctopusOnCard = store.preferences.heroIndicatorStyle == .octopus
+            && store.preferences.workTheme == .glanceCard
+            && store.preferences.pinnedIdleTheme == nil
+
+        HStack(spacing: 3 * s) {
+            if store.snapshot.sessions.count > 1 {
+                hudButton(symbol: "chevron.left", side: btnSide, iconSize: iconSize, helpText: "Previous Session") {
+                    store.selectPreviousSession()
+                }
+                hudButton(symbol: "chevron.right", side: btnSide, iconSize: iconSize, helpText: "Next Session") {
+                    store.selectNextSession()
+                }
+            }
+
+            hudButton(
+                symbol: "sparkles.rectangle.stack",
+                side: btnSide,
+                iconSize: iconSize,
+                helpText: "切换显示画面（全部 10 种）"
+            ) {
+                store.cycleDisplayScreen()
+            }
+
+            if !store.snapshot.isIdle {
+                hudButton(
+                    symbol: store.preferences.heroIndicatorStyle == .octopus ? "face.smiling" : "asterisk",
+                    side: btnSide,
+                    iconSize: iconSize,
+                    isHighlighted: isOctopusOnCard,
+                    helpText: "切换星花 / 3D 小章鱼"
+                ) {
+                    store.toggleHeroIndicatorStyle()
+                }
+            }
+
+            if let active = store.snapshot.activeSession {
+                hudButton(symbol: "arrow.up.right", side: btnSide, iconSize: iconSize, helpText: "Focus App") {
+                    if let onFocusSession {
+                        onFocusSession(active)
+                    } else {
+                        store.focusSession(active)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 6 * s)
+        .padding(.vertical, 3 * s)
+        .background {
+            if isGlass {
+                NativeGlassCapsuleBackground(isLiveInteractive: isInteractive && fixedDate == nil)
+            } else {
+                Capsule()
+                    .fill(Color(hex: 0x131419).opacity(0.92))
+                    .overlay(
+                        Capsule()
+                            .stroke(Color.white.opacity(0.18), lineWidth: 0.75)
+                    )
+                    .shadow(color: .black.opacity(0.45), radius: 6, x: 0, y: 2)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func hudButton(
+        symbol: String,
+        side: CGFloat,
+        iconSize: CGFloat,
+        isHighlighted: Bool = false,
+        helpText: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundStyle(isHighlighted ? GlancePalette.allSetLime : GlancePalette.creamInk.opacity(0.92))
+                .frame(width: side, height: side)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
+    }
+}
+
+/// Ultra-subtle hardware OLED subpixel grid micro-texture.
+private struct OLEDMicroGridOverlay: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 3.0
+            var grid = Path()
+            var x: CGFloat = 0
+            while x < size.width {
+                grid.move(to: CGPoint(x: x, y: 0))
+                grid.addLine(to: CGPoint(x: x, y: size.height))
+                x += step
+            }
+            var y: CGFloat = 0
+            while y < size.height {
+                grid.move(to: CGPoint(x: 0, y: y))
+                grid.addLine(to: CGPoint(x: size.width, y: y))
+                y += step
+            }
+            context.stroke(grid, with: .color(Color.black.opacity(0.5)), lineWidth: 0.5)
+        }
+        .opacity(0.04)
+    }
+}
