@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN" data-lang="zh">
+<html lang="zh-CN" data-lang="zh" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#000000" />
     <title>FizzBox — 轮到你了，还告诉你在等什么</title>
     <meta
@@ -12,6 +12,30 @@
     />
     <link rel="canonical" href="https://koroo.top/fizzbox" />
     <link rel="icon" type="image/svg+xml" href="/fizzbox/favicon.svg" />
+    <script>
+      (() => {
+        try {
+          const param = new URLSearchParams(window.location.search).get("theme");
+          const stored = window.localStorage.getItem("fizzbox-theme");
+          const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+          const theme =
+            param === "light" || param === "dark"
+              ? param
+              : stored === "light" || stored === "dark"
+                ? stored
+                : prefersLight
+                  ? "light"
+                  : "dark";
+          document.documentElement.dataset.theme = theme;
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#f5efe4" : "#000000");
+          if (param === "light" || param === "dark") {
+            window.localStorage.setItem("fizzbox-theme", theme);
+          }
+        } catch {
+          /* Keep the default theme when storage is unavailable. */
+        }
+      })();
+    </script>
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="FizzBox" />
@@ -56,6 +80,15 @@
         </nav>
 
         <div class="header-actions">
+          <button class="theme-button" type="button" data-theme-toggle aria-label="切换到浅色模式" title="切换到浅色模式">
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7" />
+              <path d="M12 2.4v2.1M12 19.5v2.1M2.4 12h2.1M19.5 12h2.1M5.2 5.2l1.5 1.5M17.3 17.3l1.5 1.5M18.8 5.2l-1.5 1.5M6.7 17.3l-1.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M20.2 14.4A8.4 8.4 0 0 1 9.6 3.8 8.6 8.6 0 1 0 20.2 14.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+            </svg>
+          </button>
           <button class="lang-button" type="button" data-lang-toggle aria-label="Switch to English">EN</button>
           <a class="header-download" href="https://github.com/CClishan/fizzbox/releases/latest/download/FizzBox-macOS.dmg">
             <span class="lang-zh">下载</span><span class="lang-en">Download</span>
@@ -103,8 +136,8 @@
 
           <div class="hero-stage">
             <div class="hero-flow">
-              <figure class="device-shot">
-                <img
+              <figure class="device-shot live-device" data-live="hero-flip">
+                <img class="live-fallback"
                   src="/fizzbox/screens/your-turn-dark.webp"
                   alt="FizzBox 显示 your turn.：迁移测试环境的数据库，等待批准。"
                   width="480"
@@ -126,8 +159,8 @@
                 </svg>
               </div>
 
-              <figure class="device-shot">
-                <img
+              <figure class="device-shot live-device" data-live="hero-allow">
+                <img class="live-fallback"
                   src="/fizzbox/screens/your-turn-allow.webp"
                   alt="FizzBox 翻面显示 allow.：要在 staging 执行迁移吗？"
                   width="480"
@@ -179,8 +212,8 @@
 
           <div class="state-list">
             <article class="state-row">
-              <div class="state-shot">
-                <img
+              <div class="state-shot live-device" data-live="on-it">
+                <img class="live-fallback"
                   src="/fizzbox/screens/on-it-obsidian.webp"
                   alt="FizzBox 处于 on it. 状态，Agent 正在处理 fizzbox 项目。"
                   width="480"
@@ -199,8 +232,8 @@
             </article>
 
             <article class="state-row">
-              <div class="state-shot">
-                <img
+              <div class="state-shot live-device" data-live="your-turn-orange">
+                <img class="live-fallback"
                   src="/fizzbox/screens/your-turn-orange.webp"
                   alt="FizzBox 处于 your turn. 状态，整屏橙色提醒需要用户批准。"
                   width="480"
@@ -219,8 +252,8 @@
             </article>
 
             <article class="state-row">
-              <div class="state-shot">
-                <img
+              <div class="state-shot live-device" data-live="all-set">
+                <img class="live-fallback"
                   src="/fizzbox/screens/all-set.webp"
                   alt="FizzBox 处于 all set. 状态，显示这一轮耗时 42 分钟。"
                   width="480"
@@ -265,40 +298,40 @@
           </div>
 
           <div class="screen-grid">
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/fireflies.webp" alt="萤火虫画面：黑暗草地和缓慢飞行的光点。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="fireflies">
+              <img class="live-fallback" src="/fizzbox/screens/fireflies.webp" alt="萤火虫画面：黑暗草地和缓慢飞行的光点。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">萤火虫</span><span class="lang-en">Fireflies</span></strong><span><span class="lang-zh">工作画面</span><span class="lang-en">Work</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/agent-weather.webp" alt="Agent 天气画面：像素雨和当前时间。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="agent-weather">
+              <img class="live-fallback" src="/fizzbox/screens/agent-weather.webp" alt="Agent 天气画面：像素雨和当前时间。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">Agent 天气</span><span class="lang-en">Agent Weather</span></strong><span><span class="lang-zh">工作画面</span><span class="lang-en">Work</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/sokoban.webp" alt="推箱子画面：三个小型推箱子关卡。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="sokoban">
+              <img class="live-fallback" src="/fizzbox/screens/sokoban.webp" alt="推箱子画面：三个小型推箱子关卡。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">推箱子</span><span class="lang-en">Sokoban</span></strong><span><span class="lang-zh">工作画面</span><span class="lang-en">Work</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/idle-clock.webp" alt="时钟画面：大号数字时间、日期和花形图案。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="clock">
+              <img class="live-fallback" src="/fizzbox/screens/idle-clock.webp" alt="时钟画面：大号数字时间、日期和花形图案。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">时钟</span><span class="lang-en">Clock</span></strong><span><span class="lang-zh">待机画面</span><span class="lang-en">Standby</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/idle-aquarium.webp" alt="鱼缸画面：纯黑背景里的像素鱼和水草。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="aquarium">
+              <img class="live-fallback" src="/fizzbox/screens/idle-aquarium.webp" alt="鱼缸画面：纯黑背景里的像素鱼和水草。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">鱼缸</span><span class="lang-en">Aquarium</span></strong><span><span class="lang-zh">待机画面</span><span class="lang-en">Standby</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/idle-garden.webp" alt="花园画面：像素花朵生长，显示 9 个已完成会话。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="garden">
+              <img class="live-fallback" src="/fizzbox/screens/idle-garden.webp" alt="花园画面：像素花朵生长，显示 9 个已完成会话。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">花园</span><span class="lang-en">Garden</span></strong><span><span class="lang-zh">待机画面</span><span class="lang-en">Standby</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/idle-sky.webp" alt="天空画面：蓝黑点阵天空和当前时间。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="sky">
+              <img class="live-fallback" src="/fizzbox/screens/idle-sky.webp" alt="天空画面：蓝黑点阵天空和当前时间。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">天空</span><span class="lang-en">Sky</span></strong><span><span class="lang-zh">待机画面</span><span class="lang-en">Standby</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/idle-lava.webp" alt="熔岩灯画面：橙色暖光团在暗色点阵中缓慢移动。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="lava">
+              <img class="live-fallback" src="/fizzbox/screens/idle-lava.webp" alt="熔岩灯画面：橙色暖光团在暗色点阵中缓慢移动。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">熔岩灯</span><span class="lang-en">Lava Lamp</span></strong><span><span class="lang-zh">待机画面</span><span class="lang-en">Standby</span></span></figcaption>
             </figure>
-            <figure class="screen-tile">
-              <img src="/fizzbox/screens/idle-matrix.webp" alt="代码雨画面：绿色字符在黑色点阵上落下。" width="480" height="480" loading="lazy" />
+            <figure class="screen-tile live-device" data-live-mini="matrix">
+              <img class="live-fallback" src="/fizzbox/screens/idle-matrix.webp" alt="代码雨画面：绿色字符在黑色点阵上落下。" width="480" height="480" loading="lazy" />
               <figcaption><strong><span class="lang-zh">代码雨</span><span class="lang-en">Matrix Rain</span></strong><span><span class="lang-zh">待机画面</span><span class="lang-en">Standby</span></span></figcaption>
             </figure>
           </div>
@@ -388,14 +421,16 @@
           </div>
 
           <div class="mirror-visual">
-            <figure class="mirror-cube">
-              <img src="/fizzbox/screens/native-glass.webp" alt="原生玻璃表壳的 FizzBox 方屏，下方是悬停控制条。" width="480" height="540" loading="lazy" />
+            <figure class="mirror-cube live-device" data-live="native-glass">
+              <img class="live-fallback" src="/fizzbox/screens/native-glass.webp" alt="原生玻璃表壳的 FizzBox 方屏，下方是悬停控制条。" width="480" height="540" loading="lazy" />
               <figcaption><span class="lang-zh">Mac 桌面方屏</span><span class="lang-en">Mac cube</span></figcaption>
             </figure>
             <div class="phone-shell" aria-label="iPhone 纯黑 OLED 副屏示意图">
               <div class="phone-screen">
                 <div class="phone-status"><span>FizzBox</span><span>09:41</span></div>
-                <img src="/fizzbox/screens/your-turn-orange.webp" alt="iPhone 副屏显示 your turn. 提醒。" width="480" height="480" loading="lazy" />
+                <div class="phone-display live-device" data-live="phone">
+                  <img class="live-fallback" src="/fizzbox/screens/your-turn-orange.webp" alt="iPhone 副屏显示 your turn. 提醒。" width="480" height="480" loading="lazy" />
+                </div>
                 <div class="phone-live"><i></i><span class="lang-zh">局域网实时</span><span class="lang-en">LAN live</span></div>
                 <div class="phone-code"><span class="lang-zh">配对码</span><span class="lang-en">Pairing</span><b>482 910</b></div>
               </div>
