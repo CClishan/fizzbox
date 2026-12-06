@@ -229,13 +229,13 @@ struct StoreMergeAndTimeoutTests {
         store.toggleHeroIndicatorStyle()
         #expect(store.preferences.heroIndicatorStyle == .asterisk)
 
-        store.triggerOctopusAction(.bounce)
+        store.triggerOctopusAction(.easterEgg)
         let first = store.octopusActionTrigger
-        #expect(first?.action == .bounce)
+        #expect(first?.action == .easterEgg)
 
-        store.triggerOctopusAction(.bounce)
+        store.triggerOctopusAction(.easterEgg)
         let second = store.octopusActionTrigger
-        #expect(second?.action == .bounce)
+        #expect(second?.action == .easterEgg)
         #expect(first?.id != second?.id)
     }
 

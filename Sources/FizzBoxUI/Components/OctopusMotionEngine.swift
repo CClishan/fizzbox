@@ -133,6 +133,21 @@ private struct StateDefinition: Sendable {
     let clips: [String]
     let expression: String
     let pinExpression: Bool
+    let settleAfter: Double?
+
+    init(
+        id: String,
+        clips: [String],
+        expression: String,
+        pinExpression: Bool,
+        settleAfter: Double? = nil
+    ) {
+        self.id = id
+        self.clips = clips
+        self.expression = expression
+        self.pinExpression = pinExpression
+        self.settleAfter = settleAfter
+    }
 }
 
 public final class OctopusMotionLibrary: Sendable {
@@ -171,6 +186,28 @@ public final class OctopusMotionLibrary: Sendable {
     public var clipCount: Int { clips.count }
     public var expressionCount: Int { expressions.count }
     public var ringCount: Int { rings.count }
+
+    static let easterEggClipNames = [
+        "Bodymoves_A",
+        "Done_C",
+        "Idle_A",
+        "Logo_A",
+        "Logo_B",
+        "Marketing_A",
+        "Marketing_B",
+        "Marketing_C",
+        "Marketing_D",
+        "Rotation_A",
+        "Rotation_B",
+        "Rotation_C",
+        "Streaming_A",
+        "Streaming_B",
+        "Streaming_C",
+        "Working_A",
+        "Working_B",
+        "Working_E",
+        "Working_F"
+    ]
 
     private init() {
         self.viewWidth = OctopusMotionData.viewWidth
@@ -267,14 +304,14 @@ public final class OctopusMotionLibrary: Sendable {
         self.clips = compiledClips
 
         self.states = [
-            "idle": StateDefinition(id: "idle", clips: ["Idle_B", "Idle_B", "Idle_D", "Idle_B", "Idle_A"], expression: "neutral", pinExpression: false),
-            "working": StateDefinition(id: "working", clips: ["Working_A", "Working_B", "Working_C", "Working_D", "Working_E", "Working_F"], expression: "neutral", pinExpression: false),
-            "curious": StateDefinition(id: "curious", clips: ["Working_B"], expression: "inspecting", pinExpression: true),
-            "notifying": StateDefinition(id: "notifying", clips: ["Done_B"], expression: "surprised", pinExpression: true),
-            "confused": StateDefinition(id: "confused", clips: ["Blocked_A"], expression: "confused", pinExpression: true),
-            "celebrate": StateDefinition(id: "celebrate", clips: ["Done_B", "Done_A", "Rotation_A"], expression: "happy", pinExpression: true),
-            "failed": StateDefinition(id: "failed", clips: ["Blocked_B"], expression: "sad", pinExpression: true),
-            "drowsy": StateDefinition(id: "drowsy", clips: ["Blocked_C"], expression: "sleepy", pinExpression: true)
+            "idle": StateDefinition(id: "idle", clips: ["Idle_B", "Idle_D"], expression: "neutral", pinExpression: false),
+            "working": StateDefinition(id: "working", clips: ["Working_D"], expression: "neutral", pinExpression: false),
+            "curious": StateDefinition(id: "curious", clips: ["Idle_B"], expression: "inspecting", pinExpression: true),
+            "notifying": StateDefinition(id: "notifying", clips: ["Done_B"], expression: "surprised", pinExpression: true, settleAfter: 1.8),
+            "confused": StateDefinition(id: "confused", clips: ["Blocked_A"], expression: "confused", pinExpression: true, settleAfter: 2.12),
+            "celebrate": StateDefinition(id: "celebrate", clips: ["Done_A"], expression: "happy", pinExpression: true, settleAfter: 3.7),
+            "failed": StateDefinition(id: "failed", clips: ["Blocked_B"], expression: "sad", pinExpression: true, settleAfter: 3.0),
+            "drowsy": StateDefinition(id: "drowsy", clips: ["Blocked_C"], expression: "sleepy", pinExpression: true, settleAfter: 1.4)
         ]
     }
 
@@ -386,8 +423,13 @@ public final class OctopusMotionLibrary: Sendable {
         return Self.sampleClip(clip, time: localTime, fallbackExpression: fallbackExpression, stateId: "clip:\(name)")
     }
 
+    func duration(named name: String) -> Double? {
+        clips[name]?.duration
+    }
+
     func sampleState(_ stateId: String, elapsed: Double) -> OctopusMotionSample {
         let state = states[stateId] ?? states["idle"]!
+        let elapsed = min(max(0, elapsed), state.settleAfter ?? .infinity)
         let fallback = state.expression
         let sourceClips = state.clips.compactMap { clips[$0] }
         guard !sourceClips.isEmpty else {
@@ -403,9 +445,15 @@ public final class OctopusMotionLibrary: Sendable {
         }
 
         let totalDuration = sourceClips.reduce(0.0) { $0 + $1.duration }
-        let cycle = totalDuration > 0 ? Int(floor(max(0, elapsed) / totalDuration)) : 0
+        let cycle = totalDuration > 0 ? Int(floor(elapsed / totalDuration)) : 0
         let orderedClips = Self.shuffleClips(sourceClips, stateId: state.id, cycle: cycle)
-        let time = totalDuration > 0 ? max(0, elapsed).truncatingRemainder(dividingBy: totalDuration) : 0
+        let isSettled = state.settleAfter.map { elapsed >= $0 - 1e-9 } ?? false
+        let time: Double
+        if isSettled {
+            time = max(0, totalDuration - 1e-6)
+        } else {
+            time = totalDuration > 0 ? elapsed.truncatingRemainder(dividingBy: totalDuration) : 0
+        }
 
         var offset = 0.0
         for index in orderedClips.indices {
@@ -788,6 +836,9 @@ final class OctopusPhysicsRig {
     private var blinkStartTime: TimeInterval = 0
     private var nextAutoBlinkTime: TimeInterval = 0
     private var spinStartTime: TimeInterval = 0
+    private var easterEggClipName: String?
+    private var easterEggStartTime: TimeInterval = 0
+    private var easterEggIndex: Int = 0
     private var lookTarget: (x: Double, y: Double) = (0, 0)
     private var nextSaccadeTime: TimeInterval = 0
     private var resetSaccadeTime: TimeInterval = 0
@@ -829,6 +880,12 @@ final class OctopusPhysicsRig {
             velocity.squashY += 1.4
         case .spin:
             spinStartTime = now
+        case .easterEgg:
+            let clipNames = OctopusMotionLibrary.easterEggClipNames
+            guard !clipNames.isEmpty else { return }
+            easterEggClipName = clipNames[easterEggIndex % clipNames.count]
+            easterEggIndex = (easterEggIndex + 1) % clipNames.count
+            easterEggStartTime = now
         }
     }
 
@@ -873,6 +930,21 @@ final class OctopusPhysicsRig {
 
         // Sample state motion clip & bridge
         var motion = library.sampleState(stateId, elapsed: max(0, now - stateStartTime))
+        if let easterEggClipName,
+           let duration = library.duration(named: easterEggClipName) {
+            let elapsed = max(0, now - easterEggStartTime)
+            if elapsed < duration {
+                motion = library.sampleClipNamed(
+                    easterEggClipName,
+                    time: elapsed,
+                    fallbackExpression: "neutral"
+                )
+            } else {
+                self.easterEggClipName = nil
+            }
+        } else {
+            easterEggClipName = nil
+        }
         if let bridgeStart = bridgeFrom {
             let progress = (now - bridgeStartTime) / OctopusMotionLibrary.bridgeSeconds
             if progress >= 1.0 {

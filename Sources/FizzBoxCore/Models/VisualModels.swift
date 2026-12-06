@@ -152,6 +152,7 @@ public enum OctopusPokeAction: String, Codable, Sendable, CaseIterable, Identifi
     case nod
     case bounce
     case spin
+    case easterEgg = "easter_egg"
 
     public var id: String { rawValue }
 
@@ -161,6 +162,7 @@ public enum OctopusPokeAction: String, Codable, Sendable, CaseIterable, Identifi
         case .nod: return "点头"
         case .bounce: return "弹跳"
         case .spin: return "转圈"
+        case .easterEgg: return "彩蛋"
         }
     }
 }

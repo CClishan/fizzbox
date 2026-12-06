@@ -443,11 +443,33 @@ struct ScreenRenderTests {
         #expect(lib.clipCount == 28)
         #expect(lib.expressionCount == 9)
         #expect(lib.ringCount == 17)
+        #expect(Set(OctopusMotionLibrary.easterEggClipNames).count == OctopusMotionLibrary.easterEggClipNames.count)
+        #expect(OctopusMotionLibrary.easterEggClipNames.count >= 12)
+        #expect(OctopusMotionLibrary.easterEggClipNames.allSatisfy { lib.duration(named: $0) != nil })
 
         let dockSize = FizzBoxCubeView.panelSize(for: .classic, shadowPadding: 18, includeDock: true)
         let compactDockSize = FizzBoxCubeView.panelSize(for: .classic, shadowPadding: 18, includeDock: false)
         #expect(dockSize.width == compactDockSize.width)
         #expect(dockSize.height > compactDockSize.height)
+    }
+
+    @Test func octopusUrgentMotionsSettleAfterOnePass() {
+        let lib = OctopusMotionLibrary.shared
+        let settledStates = [
+            ("notifying", 1.8),
+            ("confused", 2.12),
+            ("celebrate", 3.7),
+            ("failed", 3.0),
+            ("drowsy", 1.4)
+        ]
+
+        for (state, settleAfter) in settledStates {
+            let atSettle = lib.sampleState(state, elapsed: settleAfter)
+            let later = lib.sampleState(state, elapsed: settleAfter + 30)
+            #expect(abs(atSettle.rotation.y - later.rotation.y) < 0.0001)
+            #expect(abs(atSettle.position.y - later.position.y) < 0.0001)
+            #expect(atSettle.expression == later.expression)
+        }
     }
 
     @Test func officialLobeHubAgentBrandIconsLoad() {

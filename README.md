@@ -66,7 +66,7 @@ Install to `/Applications`:
 Package a distributable DMG, ZIP, and SHA-256 file:
 
 ```bash
-./scripts/package-release.sh 0.2.1 2
+./scripts/package-release.sh 0.2.2 1
 ```
 
 Artifacts are written to `dist/release/`.

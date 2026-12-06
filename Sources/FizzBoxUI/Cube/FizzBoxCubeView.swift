@@ -19,7 +19,6 @@ public struct FizzBoxCubeView: View {
     @State private var isHoverHUDVisible: Bool = false
     @State private var hoverHideTask: Task<Void, Never>?
     @State private var hoverGaze: CGPoint?
-    @State private var pokeIndex: Int = 0
 
     public init(
         store: FizzBoxStore,
@@ -226,10 +225,7 @@ public struct FizzBoxCubeView: View {
     }
 
     private func cycleOctopusPoke() {
-        let actions = OctopusPokeAction.allCases
-        let action = actions[pokeIndex % actions.count]
-        pokeIndex += 1
-        store.triggerOctopusAction(action)
+        store.triggerOctopusAction(.easterEgg)
     }
 
     private func bezelThickness(for style: BezelStyle, side: CGFloat) -> CGFloat {

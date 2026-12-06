@@ -408,17 +408,6 @@ public struct MenuBarPopoverView: View {
                         }
                     }
 
-                    chipRowLabel("小章鱼动作")
-                    HStack(spacing: 6) {
-                        ForEach(OctopusPokeAction.allCases) { action in
-                            chipButton(
-                                title: action.title,
-                                isSelected: false
-                            ) {
-                                store.triggerOctopusAction(action)
-                            }
-                        }
-                    }
                 }
 
                 // Idle themes
