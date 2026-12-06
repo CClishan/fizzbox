@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+VERSION="${FIZZBOX_VERSION:-0.2.0}"
+BUILD_NUMBER="${FIZZBOX_BUILD:-1}"
+
 INSTALL_TO_APPLICATIONS=false
 if [ "${1:-}" = "--install" ]; then
     INSTALL_TO_APPLICATIONS=true
@@ -30,7 +33,19 @@ if [ -f "$ROOT_DIR/assets/icon.svg" ]; then
     cp "$ROOT_DIR/assets/icon.svg" "$RESOURCES_DIR/icon.svg"
 fi
 
-cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
+if [ -f "$ROOT_DIR/LICENSE" ]; then
+    cp "$ROOT_DIR/LICENSE" "$RESOURCES_DIR/LICENSE.txt"
+fi
+
+if [ -f "$ROOT_DIR/THIRD_PARTY_NOTICES.md" ]; then
+    cp "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$RESOURCES_DIR/THIRD_PARTY_NOTICES.md"
+fi
+
+if [ -f "$ROOT_DIR/web/assets/agents/LICENSE-LobeHub.txt" ]; then
+    cp "$ROOT_DIR/web/assets/agents/LICENSE-LobeHub.txt" "$RESOURCES_DIR/LICENSE-LobeHub.txt"
+fi
+
+cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -52,9 +67,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>LSUIElement</key>

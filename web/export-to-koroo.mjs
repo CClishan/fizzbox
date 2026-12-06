@@ -11,7 +11,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const KOROO_ROOT = resolve(process.argv[2] || "/Users/a003/Documents/ChatGPT/koroo-blog");
+const KOROO_ROOT = resolve(process.argv[2] || process.env.KOROO_ROOT || "../koroo-blog");
 const PUBLIC = join(KOROO_ROOT, "public");
 const FIZZBOX_PUBLIC = join(PUBLIC, "fizzbox");
 
@@ -36,6 +36,20 @@ for (const name of readdirSync(screensDir).sort()) {
   files.push({
     from: join(screensDir, name),
     to: join(FIZZBOX_PUBLIC, "screens", basename(name)),
+  });
+}
+
+const agentsDir = join(HERE, "assets", "agents");
+if (!existsSync(agentsDir)) {
+  console.error(`Missing agents directory: ${agentsDir}`);
+  process.exit(1);
+}
+
+for (const name of readdirSync(agentsDir).sort()) {
+  if (!name.endsWith(".webp") && name !== "LICENSE-LobeHub.txt") continue;
+  files.push({
+    from: join(agentsDir, name),
+    to: join(FIZZBOX_PUBLIC, "agents", basename(name)),
   });
 }
 
@@ -78,14 +92,6 @@ for (const [url, sources] of [...referenced].sort(([a], [b]) => a.localeCompare(
   }
 }
 
-if (referenced.has("/fizzbox/screens/idle-clock.webp")) {
-  missingAssets.push({
-    url: "/fizzbox/screens/idle-clock.webp",
-    sources: [...referenced.get("/fizzbox/screens/idle-clock.webp")],
-    onDisk: join(FIZZBOX_PUBLIC, "screens", "idle-clock.webp"),
-  });
-}
-
 if (missingAssets.length) {
   console.error("\nAsset audit failed. Missing /fizzbox references:");
   for (const item of missingAssets) {
@@ -104,4 +110,3 @@ console.log(
   `\nExported ${files.length} files (${(bytes / 1024 / 1024).toFixed(2)} MB) to ${KOROO_ROOT}`
 );
 console.log(`Audited ${referenced.size} unique /fizzbox references across landing.html, landing.css, landing.js.`);
-console.log("No idle-clock.webp references.");

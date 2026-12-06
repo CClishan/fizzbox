@@ -1,44 +1,97 @@
 # FizzBox
 
-A native macOS 1:1 OLED desktop cube and LAN iPhone mirror for live AI coding agents.
+A 1:1 OLED display for your Mac that shows what your coding agents are doing.
+Native Swift 6, local-first, and open source.
 
-Zero third-party SwiftPM dependencies · Swift 6 · macOS 15+ (with macOS 26 Native Liquid Glass support).
+[Download for Mac](https://github.com/CClishan/fizzbox/releases/latest/download/FizzBox-macOS.dmg) ·
+[Releases](https://github.com/CClishan/fizzbox/releases) ·
+[Website](https://koroo.top/fizzbox)
 
-## What It Does
+## What it does
 
-- **Out-of-the-box read-only collectors** (`SQLITE_OPEN_READONLY`):
-  - **T3 Code** (`statev2.sqlite`)
-  - **Codex** (`state_5.sqlite` + rollout tail)
-  - **Antigravity** (`conversation_summaries.db`)
-- **Opt-in non-destructive hooks** with timestamped JSON backups before every edit:
-  - **Claude Code** (`~/.claude/settings.json`)
-  - **Cursor** (`~/.cursor/hooks.json`)
-- **Loopback HTTP ingest**: any local script or CLI can `POST` JSON status payloads to `http://127.0.0.1:41731/api/event`.
-- **10 animated OLED screens**:
-  - Work screens: **Glance Card**, **Agent Weather**, **Fireflies**, **Sokoban**
-  - Idle / standby screens: **Clock**, **Aquarium**, **Garden**, **Lava Lamp**, **Matrix Rain**, **Sky**
-- **4 hardware skins & 3 cube sizes**: `Obsidian Black`, `Ceramic White`, `Frameless Glass`, and `Native Glass` (`NSGlassEffectView` on macOS 26+, frosted `NSVisualEffectView` fallback on macOS 15), across `164pt`, `212pt`, and `260pt` with magnetic edge snapping and a click-through-when-idle below-cube dock.
-- **3D-lofted Octopus companion & Asterisk indicator**: cursor gaze tracking, click-to-poke animations (`blink`, `nod`, `bounce`, `spin`), official 96×96 brand icons, and a non-overlapping T3 orchestration badge.
-- **LAN iPhone OLED Mirror**: local HTTP/WebSocket server on port `41731` with Bonjour (`_fizzbox._tcp`), 6-digit pairing code gate, and pure-black PWA Screen Wake Lock support.
+- Shows seven agent states with large type and color: `on it.`, `your turn.`,
+  `over to you.`, `all set.`, `check in.`, `still there?`, and idle.
+- Reads **T3 Code**, **Codex**, and **Antigravity** state locally with
+  `SQLITE_OPEN_READONLY`.
+- Adds optional, non-destructive hooks for **Claude Code** and **Cursor**,
+  with timestamped backups. Any other CLI can post JSON to a loopback endpoint.
+- Includes four work screens and six standby screens, four bezels, three sizes,
+  and an optional 3D octopus companion.
+- Runs as a non-activating floating `NSPanel` that can snap to a screen edge.
+- Mirrors the same state to iPhone over a local HTTP/WebSocket server on port
+  `41731`, gated by a six-digit pairing code.
+- Has no account, cloud backend, or telemetry.
 
-## Project Structure
+## Install
 
-- `Sources/FizzBoxCore` — collectors, read-only SQLite wrapper, priority state store, hook installer, local HTTP/WebSocket server
-- `Sources/FizzBoxUI` — SwiftUI/AppKit non-activating cube panel, 10 animated screens, 3D octopus engine, menu bar popover, mobile mirror HTML
-- `Sources/FizzBoxApp` — `@main` LSUIElement menu bar app entry point
-- `Tests/` — `FizzBoxCoreTests` and `FizzBoxUITests`
-- `scripts/` — app icon generator and release app bundle packager
-- `web/` — bilingual landing page source, visual assets, and Koroo exporter
+1. Download `FizzBox-macOS.dmg` from the
+   [latest release](https://github.com/CClishan/fizzbox/releases/latest).
+2. Drag FizzBox into your Applications folder.
+3. Open it. Public builds are ad-hoc signed and not Apple-notarized, so macOS
+   may ask once. If you trust the download, open **System Settings → Privacy &
+   Security** and choose **Open Anyway**.
 
-## Build, Test & Export
+Requires Apple Silicon and macOS 15 or newer. macOS 26 gains native Liquid
+Glass.
+
+## Agents
+
+| Agent | Setup |
+| --- | --- |
+| T3 Code | Read automatically from the local database |
+| Codex | Read automatically from local state + rollout tail |
+| Antigravity | Read automatically from local summaries |
+| Claude Code | Opt-in hook from the menu bar |
+| Cursor | Opt-in hook from the menu bar |
+| Custom CLI | `POST` JSON to `http://127.0.0.1:41731/api/event` |
+
+Hook changes create a timestamped backup first and only touch entries marked
+`fizzbox-hook`. The local server binds to loopback/LAN only and requires a
+pairing code for the iPhone mirror.
+
+## Build
 
 ```bash
-# Run unit & screen render tests
 swift test
+./scripts/build-app.sh
+open dist/FizzBox.app
+```
 
-# Build FizzBox.app bundle and install to /Applications/FizzBox.app
+Install to `/Applications`:
+
+```bash
 ./scripts/build-app.sh --install
+```
 
-# Export landing page & assets to a koroo-blog checkout
+Package a distributable DMG, ZIP, and SHA-256 file:
+
+```bash
+./scripts/package-release.sh 0.2.0 1
+```
+
+Artifacts are written to `dist/release/`.
+
+## Landing page
+
+The static bilingual landing page lives in `web/`. Export it into a Koroo
+checkout with:
+
+```bash
 node web/export-to-koroo.mjs /path/to/koroo-blog
 ```
+
+## Project structure
+
+- `Sources/FizzBoxCore` — collectors, read-only SQLite, state store, hook
+  installer, local HTTP/WebSocket server
+- `Sources/FizzBoxUI` — SwiftUI/AppKit cube panel, screens, octopus motion,
+  menu bar, mobile mirror
+- `Sources/FizzBoxApp` — menu bar app entry point
+- `Tests/` — core and screenshot-render tests
+- `scripts/` — app icon, app bundle, and release packaging
+- `web/` — bilingual landing page and exported visual assets
+
+## License
+
+FizzBox is released under the MIT License. Agent brand icons are provided by
+LobeHub Icons under the MIT License; see `THIRD_PARTY_NOTICES.md`.

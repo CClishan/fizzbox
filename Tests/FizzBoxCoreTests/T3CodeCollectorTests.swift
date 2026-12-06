@@ -78,7 +78,7 @@ struct T3CodeCollectorTests {
             threadID: "thread-question",
             kind: "plan_question",
             createdAt: now.addingTimeInterval(-10),
-            payload: #"{"prompt":"Use token=very-sensitive-value to continue?"}"#
+            payload: #"{"prompt":"Use token test-token to continue?"}"#
         )
 
         try insertThread(
