@@ -153,7 +153,7 @@ public struct SokobanView: View {
                 progress = 0.54 + 0.02 * CGFloat(sin(phase * 3.0 + Double(lane)))
             case .stillThere:
                 progress = 0.36
-            case .onIt:
+            case .onIt, .teamWork:
                 let cycle = (phase * 0.24 + Double(lane) * 0.31).truncatingRemainder(dividingBy: 1.0)
                 progress = 0.14 + 0.72 * CGFloat(cycle)
             case .idle:

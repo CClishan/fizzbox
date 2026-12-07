@@ -168,11 +168,15 @@ public struct T3CodeCollector: Sendable {
             )
         }.filter { threadsByID[$0.threadID] != nil }
         let childThreadIDs = Set(subagents.compactMap(\.childThreadID))
+        let activeSubagents = Dictionary(grouping: subagents.filter { subagent in
+            subagent.isRunning && subagent.childThreadID.flatMap { openRequestByThread[$0] } == nil
+        }, by: \.threadID)
 
         var sessions: [AgentSession] = []
         for thread in threads where !childThreadIDs.contains(thread.id) {
             let run = latestRunByThread[thread.id]
             let openRequest = openRequestByThread[thread.id]
+            let runningChildren = activeSubagents[thread.id] ?? []
             guard openRequest != nil || run != nil else { continue }
 
             let status: AgentStatus
@@ -189,6 +193,15 @@ public struct T3CodeCollector: Sendable {
                 completedAt = nil
                 durationSeconds = nil
                 promptSummary = openRequest.promptSummary
+            } else if !runningChildren.isEmpty,
+                      let run, !run.status.contains("fail"), !run.status.contains("interrupt") {
+                status = .teamWork
+                startedAt = run.startedAt ?? thread.createdAt
+                let latestChildUpdate = runningChildren.compactMap { $0.updatedAt ?? $0.startedAt }.max()
+                updatedAt = max(startedAt, thread.updatedAt, latestChildUpdate ?? startedAt)
+                completedAt = nil
+                durationSeconds = nil
+                promptSummary = nil
             } else if let run {
                 let runStarted = run.startedAt ?? thread.updatedAt
                 let runCompleted = run.completedAt
@@ -249,6 +262,7 @@ public struct T3CodeCollector: Sendable {
                     durationSeconds: durationSeconds,
                     orchestratedByT3: true,
                     isSubagent: thread.id.hasPrefix("thread:delegated-task:"),
+                    activeSubagentCount: status == .teamWork ? runningChildren.count : nil,
                     targetBundleID: AgentKind.t3.defaultBundleID,
                     workspacePath: project?.workspaceRoot
                 )
@@ -263,7 +277,7 @@ public struct T3CodeCollector: Sendable {
             if let openRequest, let requestStatus = openRequest.status {
                 status = requestStatus
                 referenceDate = openRequest.createdAt
-            } else if subagent.status.contains("run") || subagent.status.contains("start") {
+            } else if subagent.isRunning {
                 status = .onIt
                 referenceDate = subagent.updatedAt ?? subagent.startedAt ?? now
             } else if subagent.status.contains("fail") {
@@ -420,4 +434,8 @@ private struct T3Subagent: Sendable {
     var completedAt: Date?
     var updatedAt: Date?
     var title: String?
+
+    var isRunning: Bool {
+        completedAt == nil && ["running", "starting", "started"].contains(status)
+    }
 }

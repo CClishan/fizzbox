@@ -2,12 +2,25 @@ import Foundation
 
 /// Self-contained single-file HTML/CSS/JS dark OLED 1:1 Glance display for iPhone/iPad via LAN mirror.
 public enum MobileMirrorHTML {
+    private static let mascotOutline = {
+        let motion = OctopusMotionLibrary.shared
+        return motion.outlinePoints.map { point in
+            let horizontal = ((point.x + motion.viewCenterX) * 10_000 / motion.viewWidth).rounded() / 100
+            let vertical = ((point.y + motion.viewCenterY) * 10_000 / motion.viewHeight).rounded() / 100
+            return "\(horizontal)% \(vertical)%"
+        }.joined(separator: ",")
+    }()
+
+    private static let agentImages = AgentBrandIcons.encodedPNGs.sorted { $0.key < $1.key }.map { agent, png in
+        "\"\(agent)\":\"data:image/png;base64,\(png)\""
+    }.joined(separator: ",")
+
     public static let html: String = #"""
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="theme-color" content="#000000" />
@@ -26,23 +39,22 @@ public enum MobileMirrorHTML {
       --all-set: #7FE65A;
       --check-in: #FF5247;
       --still-there: #9EA4B2;
+      --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color-scheme: dark;
     }
 
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
     }
 
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
-      height: 100%;
       background: var(--oled);
       color: var(--cream);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", system-ui, sans-serif;
-      overflow: hidden;
+      font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
     }
 
     body {
@@ -50,35 +62,77 @@ public enum MobileMirrorHTML {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
-      gap: 18px;
+      min-height: 100dvh;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     }
 
     .cube-shell {
+      --side: min(calc(100vw - 32px), max(160px, calc(100dvh - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom))), 416px);
       position: relative;
-      width: min(86vw, 70vh, 380px);
+      width: var(--side);
+      max-width: 100%;
       aspect-ratio: 1 / 1;
-      border-radius: 13%;
-      padding: 4.5%;
+      border-radius: 13.2%;
+      padding: calc(var(--side) * 0.052);
       background: linear-gradient(145deg, #24252A 0%, #141518 100%);
       box-shadow:
-        inset 1px 1px 0 rgba(255, 255, 255, 0.14),
-        0 20px 50px rgba(0, 0, 0, 0.85);
+        inset 0 0 0 1px #ffffff12,
+        0 10px 24px #0008;
       display: flex;
+      container-type: inline-size;
+      user-select: none;
+    }
+
+    .cube-shell[data-bezel="ceramicWhite"] {
+      background: linear-gradient(145deg, #EFEFE8, #DCDCD2);
+      box-shadow: inset 0 0 0 1px #ffffff9c, 0 10px 24px #0008;
+    }
+
+    .cube-shell[data-bezel="framelessGlass"] {
+      padding: 2px;
+      background: var(--screen);
+    }
+
+    .cube-shell[data-bezel="nativeGlass"] {
+      padding: 4px;
+      border-radius: 16.5%;
+      background: linear-gradient(150deg, #242730, #131419 75%);
+      box-shadow: inset 0 0 0 1px #ffffff26, 0 10px 24px #0008;
     }
 
     .cube-screen {
+      --u: calc(100cqw / 212);
+      --bloom: #7F97B3;
       position: relative;
       flex: 1;
-      border-radius: 10%;
-      background: var(--screen);
+      min-width: 0;
+      border-radius: 10.1%;
+      background: radial-gradient(ellipse at 78% 45%, color-mix(in srgb, var(--bloom) 11%, transparent), transparent 56%), var(--screen);
       overflow: hidden;
-      padding: 7.5%;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border: 1px solid rgba(0, 0, 0, 0.9);
-      transition: background 0.25s ease;
+      padding: calc(14 * var(--u));
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
+      box-shadow: 0 0 0 1px #030305, inset 0 1px #ffffff15;
+    }
+
+    [data-bezel="nativeGlass"] .cube-screen,
+    [data-bezel="framelessGlass"] .cube-screen { border-radius: inherit; }
+
+    [data-bezel="nativeGlass"] .cube-screen {
+      background-color: #0e1016;
+      box-shadow: inset 0 0 0 1px #ffffff0f;
+    }
+
+    [data-grid="true"] .cube-screen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0.04;
+      background: repeating-linear-gradient(#0008 0 0.5px, transparent 0.5px 3px),
+        repeating-linear-gradient(90deg, #0008 0 0.5px, transparent 0.5px 3px);
     }
 
     .cube-screen.full-orange {
@@ -90,7 +144,9 @@ public enum MobileMirrorHTML {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: clamp(11px, 3.2vw, 15px);
+      gap: calc(4 * var(--u));
+      min-width: 0;
+      font-size: calc(11 * var(--u));
       font-weight: 600;
       z-index: 2;
     }
@@ -98,19 +154,38 @@ public enum MobileMirrorHTML {
     .top-left {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: calc(5.5 * var(--u));
       min-width: 0;
+    }
+
+    .agent-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(3 * var(--u));
+      flex: none;
+    }
+
+    .agent-icon {
+      width: calc(15 * var(--u));
+      height: calc(15 * var(--u));
+      object-fit: contain;
+    }
+
+    .agent-icon.template {
+      background: var(--agent-ink, #AFC5FD);
+      -webkit-mask: var(--mark) center / contain no-repeat;
+      mask: var(--mark) center / contain no-repeat;
     }
 
     .agent-pill {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78em;
+      font-family: var(--mono);
+      font-size: calc(7.5 * var(--u));
       font-weight: 800;
-      padding: 2px 6px;
-      border-radius: 5px;
+      padding: calc(1.6 * var(--u)) calc(3.7 * var(--u));
+      border-radius: 999px;
       background: rgba(243, 238, 226, 0.12);
       color: var(--cream);
       letter-spacing: 0.04em;
@@ -125,30 +200,35 @@ public enum MobileMirrorHTML {
       color: var(--slate);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+
+    .time-phrase strong { color: var(--cream); font-weight: 600; }
 
     .full-orange .time-phrase {
       color: rgba(22, 18, 16, 0.82);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: var(--mono);
     }
 
     .pager-dots {
       display: flex;
-      gap: 5px;
+      flex: none;
+      gap: calc(4 * var(--u));
       align-items: center;
     }
 
     .dot {
-      width: 6px;
-      height: 6px;
+      width: calc(4.2 * var(--u));
+      height: calc(4.2 * var(--u));
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.24);
     }
 
     .dot.active {
       background: var(--cream);
-      width: 7px;
-      height: 7px;
+      width: calc(5.2 * var(--u));
+      height: calc(5.2 * var(--u));
     }
 
     .dot.urgent {
@@ -156,31 +236,40 @@ public enum MobileMirrorHTML {
       box-shadow: 0 0 8px var(--your-turn);
     }
 
+    #mainContent {
+      display: grid;
+      align-items: center;
+      min-width: 0;
+      min-height: 0;
+      z-index: 2;
+    }
+
     .hero-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      z-index: 2;
+      gap: calc(6 * var(--u));
     }
 
     .hero-text {
-      font-size: clamp(30px, 10.5vw, 52px);
-      font-weight: 800;
-      line-height: 0.92;
+      min-width: 0;
+      font-size: calc(41.5 * var(--u));
+      font-weight: 750;
+      line-height: 0.99;
       letter-spacing: -0.04em;
     }
 
     .hero-text.compact {
-      font-size: clamp(26px, 8.8vw, 44px);
+      font-size: calc(34 * var(--u));
     }
 
     .hero-top { color: var(--cream); }
     .full-orange .hero-top, .full-orange .hero-bottom { color: var(--orange-ink); }
+    .full-orange .hero-text { font-size: calc(45 * var(--u)); }
 
     .asterisk-wrap {
-      width: clamp(34px, 11vw, 54px);
-      height: clamp(34px, 11vw, 54px);
+      width: calc(var(--lamp, 35) * var(--u));
+      height: calc(var(--lamp, 35) * var(--u));
       display: flex;
       align-items: center;
       justify-content: center;
@@ -191,6 +280,96 @@ public enum MobileMirrorHTML {
       width: 100%;
       height: 100%;
       overflow: visible;
+    }
+
+    .mascot-group {
+      display: grid;
+      justify-items: center;
+      flex: none;
+      padding-inline-end: var(--u);
+    }
+
+    .mascot {
+      --high: #FFFAF0;
+      --mid: #F1EADD;
+      --low: #CFC5B5;
+      --eye: #161513;
+      --eye-top: 47%;
+      display: block;
+      position: relative;
+      width: calc(var(--avatar, 52) * var(--u));
+      aspect-ratio: 1.08;
+      clip-path: polygon(\#(mascotOutline));
+      background: radial-gradient(ellipse at 34% 14%, var(--high), var(--mid) 53%, var(--low) 100%);
+      transform-origin: 50% 90%;
+      animation: mascotBreathe 4s ease-in-out infinite;
+    }
+
+    .mascot[data-palette="violet"] { --base: #6438FF; --eye: #FFF8FF; }
+    .mascot[data-palette="coral"] { --base: #FF5C48; --eye: #FFF9F5; }
+    .mascot[data-palette="mint"] { --base: #0F9F7A; --eye: #F5FFF9; }
+    .mascot[data-palette="amber"] { --base: #FFBE3D; --eye: #2B1B00; }
+    .mascot[data-palette="statusSync"] { --base: var(--bloom); }
+
+    .mascot:not([data-palette="cream"]) {
+      --high: color-mix(in srgb, var(--base), white 28%);
+      --mid: color-mix(in srgb, var(--base), black 4%);
+      --low: color-mix(in srgb, var(--base), black 48%);
+    }
+
+    .mascot::before, .mascot::after {
+      content: "";
+      position: absolute;
+      top: var(--eye-top);
+      left: 34%;
+      width: 8%;
+      height: 13%;
+      border-radius: 99px;
+      background: var(--eye);
+      transform: translate(-50%, -50%);
+    }
+
+    .mascot::after { left: 61%; }
+    .mascot-group[data-mood="team_work"] .mascot:not(.mini) { --eye-top: 59%; }
+    .mascot-group[data-mood="team_work"] .mascot:not(.mini)::before { width: 15%; height: 15%; }
+    .mascot-group[data-mood="team_work"] .mascot:not(.mini)::after { width: 11%; height: 11%; }
+    .mascot-group[data-mood="still_there"] .mascot { --eye-top: 56%; }
+    .mascot-group[data-mood="still_there"] .mascot::before,
+    .mascot-group[data-mood="still_there"] .mascot::after { width: 12%; height: 3%; }
+    .mascot-group[data-mood="your_turn"] .mascot::before,
+    .mascot-group[data-mood="your_turn"] .mascot::after { width: 13%; height: 16%; }
+    .mascot-group[data-mood="all_set"] .mascot::before,
+    .mascot-group[data-mood="all_set"] .mascot::after {
+      width: 15%;
+      height: 12%;
+      border: calc(1.5 * var(--u)) solid var(--eye);
+      border-bottom: 0;
+      border-radius: 100% 100% 0 0;
+      background: transparent;
+    }
+
+    .mascot-crew {
+      display: flex;
+      align-items: center;
+      gap: calc(2 * var(--u));
+      margin-top: calc(-1 * var(--u));
+      font: 600 calc(8 * var(--u)) var(--mono);
+      color: var(--bloom);
+    }
+
+    .mascot.mini {
+      --avatar: 14;
+      animation: mascotGrow 350ms cubic-bezier(0.18, 0.84, 0.26, 1) both;
+    }
+
+    @keyframes mascotBreathe {
+      0%, 100% { transform: translateY(0) scaleY(1); }
+      50% { transform: translateY(-3%) scaleY(1.035); }
+    }
+
+    @keyframes mascotGrow {
+      from { transform: translateY(-40%) scale(0.25); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
     }
 
     .spin {
@@ -215,9 +394,7 @@ public enum MobileMirrorHTML {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      flex: 1;
-      padding: 6px 0 2px;
-      z-index: 2;
+      gap: calc(7 * var(--u));
     }
 
     .allow-head {
@@ -227,14 +404,14 @@ public enum MobileMirrorHTML {
     }
 
     .allow-title {
-      font-size: clamp(24px, 8vw, 38px);
-      font-weight: 800;
+      font-size: calc(26 * var(--u));
+      font-weight: 750;
       letter-spacing: -0.03em;
       color: var(--your-turn);
     }
 
     .allow-prompt {
-      font-size: clamp(14px, 4.3vw, 19px);
+      font-size: calc(13 * var(--u));
       font-weight: 600;
       line-height: 1.35;
       color: var(--cream);
@@ -246,27 +423,29 @@ public enum MobileMirrorHTML {
 
     .footer {
       z-index: 2;
+      min-width: 0;
     }
 
     .project-tag {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: clamp(10px, 2.7vw, 12px);
+      font-family: var(--mono);
+      font-size: calc(9.5 * var(--u));
       color: var(--slate);
-      margin-bottom: 3px;
+      margin-bottom: calc(2.5 * var(--u));
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
     .task-title {
-      font-size: clamp(12px, 3.6vw, 16px);
-      font-weight: 500;
-      line-height: 1.28;
+      font-size: calc(13 * var(--u));
+      font-weight: 600;
+      line-height: 1.24;
       color: rgba(243, 238, 226, 0.9);
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
+      overflow-wrap: anywhere;
     }
 
     .full-orange .task-title {
@@ -274,17 +453,30 @@ public enum MobileMirrorHTML {
       font-weight: 600;
     }
 
+    .alert-caret {
+      display: inline-block;
+      width: calc(2.3 * var(--u));
+      height: calc(11 * var(--u));
+      border-radius: 2px;
+      background: var(--orange-ink);
+    }
+
     .clock-stack {
-      font-size: clamp(42px, 14vw, 68px);
-      font-weight: 800;
-      line-height: 0.88;
+      font-size: calc(58 * var(--u));
+      font-weight: 750;
+      line-height: 0.94;
       letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
     }
 
     .clock-min { color: rgba(243, 238, 226, 0.74); }
-    .clock-date { font-size: clamp(12px, 3.8vw, 16px); font-weight: 600; }
+    .clock-date { font-size: calc(12.5 * var(--u)); font-weight: 600; }
     .clock-day { color: var(--all-set); font-weight: 700; margin-right: 6px; }
+    .weather-clock {
+      font-size: calc(30 * var(--u));
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
 
     #weatherCanvas {
       position: absolute;
@@ -296,27 +488,42 @@ public enum MobileMirrorHTML {
 
     .controls {
       display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px;
       justify-content: center;
+      margin-top: 12px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: #121318;
+      box-shadow: inset 0 0 0 1px #ffffff14;
     }
 
     .btn {
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(255, 255, 255, 0.06);
+      border: 0;
+      background: transparent;
       color: var(--cream);
       font-size: 12px;
       font-weight: 600;
-      padding: 8px 14px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
       border-radius: 999px;
       cursor: pointer;
     }
 
     .btn.active {
-      background: rgba(127, 230, 90, 0.16);
-      border-color: rgba(127, 230, 90, 0.45);
-      color: var(--all-set);
+      background: #9D9BFF20;
+      color: #B9B8FF;
+    }
+
+    .btn:not(:disabled):hover { background-color: #ffffff14; }
+    .btn:disabled { color: #7F8594; cursor: default; }
+    .btn:focus-visible, .code-input:focus-visible { outline: 2px solid var(--on-it); outline-offset: -2px; }
+    .btn svg { display: block; width: 18px; height: 18px; margin: auto; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mascot, .mascot.mini, .spin, .pulse { animation: none; }
     }
 
     .pairing-overlay {
@@ -356,6 +563,8 @@ public enum MobileMirrorHTML {
       color: var(--slate);
     }
 
+    .pairing-card .btn { width: 100%; }
+
     .code-input {
       width: 100%;
       padding: 12px;
@@ -368,14 +577,15 @@ public enum MobileMirrorHTML {
       background: #060608;
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 12px;
-      outline: none;
       margin-bottom: 12px;
     }
 
     .status-meta {
       font-size: 11px;
       color: var(--slate);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-top: 7px;
+      min-height: 14px;
+      text-align: center;
     }
   </style>
 </head>
@@ -389,25 +599,28 @@ public enum MobileMirrorHTML {
     </div>
   </div>
 
-  <div class="controls">
-    <button class="btn" id="themeBtn">Card</button>
-    <button class="btn" id="wakeBtn">Keep Awake</button>
-    <button class="btn" id="pairBtn">Pair Code</button>
+  <div class="controls" role="group" aria-label="Display controls">
+    <button class="btn" id="prevBtn" aria-label="Previous session" title="Previous session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button class="btn" id="nextBtn" aria-label="Next session" title="Next session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button class="btn" id="themeBtn" aria-label="Display theme" title="Display theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="14" rx="3"/><path d="M7 21h11a3 3 0 0 0 3-3V8M10 7v8m-4-4h8"/></svg></button>
+    <button class="btn" id="wakeBtn" aria-label="Keep awake" aria-pressed="false" title="Keep awake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg></button>
+    <button class="btn" id="pairBtn" aria-label="Pairing code" title="Pairing code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></button>
   </div>
-  <div class="status-meta" id="connStatus">connecting…</div>
+  <div class="status-meta" id="connStatus" role="status">Connecting…</div>
 
-  <div class="pairing-overlay" id="pairingOverlay">
-    <div class="pairing-card">
-      <h2>FizzBox Pairing</h2>
-      <p>Enter the 6-digit code shown in the FizzBox menu bar.</p>
-      <input class="code-input" id="codeInput" type="tel" maxlength="6" inputmode="numeric" placeholder="000000" />
-      <button class="btn active" id="saveCodeBtn" style="width:100%;padding:11px;">Connect</button>
-    </div>
+  <div class="pairing-overlay" id="pairingOverlay" role="dialog" aria-modal="true" aria-labelledby="pairingTitle">
+    <form class="pairing-card" id="pairingForm">
+      <h2 id="pairingTitle">FizzBox Pairing</h2>
+      <p id="pairingHint">Enter the 6-digit code shown in the FizzBox menu bar.</p>
+      <input class="code-input" id="codeInput" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" aria-label="6-digit pairing code" aria-describedby="pairingHint" required />
+      <button class="btn active" id="saveCodeBtn" type="submit">Connect</button>
+    </form>
   </div>
 
   <script>
     const ACCENTS = {
       on_it: '#9D9BFF',
+      team_work: '#9D9BFF',
       your_turn: '#FF6A2B',
       over_to_you: '#E39BFF',
       all_set: '#7FE65A',
@@ -418,6 +631,7 @@ public enum MobileMirrorHTML {
 
     const HEADLINES = {
       on_it: ['on', 'it.'],
+      team_work: ['team', 'work.'],
       your_turn: ['your', 'turn.'],
       over_to_you: ['over', 'to you.'],
       all_set: ['all', 'set.'],
@@ -426,17 +640,26 @@ public enum MobileMirrorHTML {
       idle: ['all', 'quiet.']
     };
 
-    let state = {
-      sessions: [],
-      selectedSessionID: null,
-      alertCardStyle: 'darkFlip'
-    };
-    let displayTheme = 'card'; // 'card' | 'weather'
-    let manualSessionIndex = null;
+    const AGENT_IMAGES = {\#(agentImages)};
+    const AGENT_TAGS = { claude: 'Claude', codex: 'Codex', antigravity: 'AGY', cursor: 'Cursor', t3: 'T3', generic: 'Agent' };
+    const URGENT = ['your_turn', 'over_to_you', 'check_in'];
+    const THEMES = ['mirror', 'card', 'weather'];
+    const THEME_NAMES = { mirror: 'Follow Mac', card: 'Status Card', weather: 'Agent Weather' };
+    const rendered = new WeakMap();
+    let state = { sessions: [], preferences: {} };
+    let themeOverride = 'mirror';
+    let manualSessionID = null;
     let wakeLock = null;
+    let keepAwake = false;
+    let weatherFrame = null;
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let ws = null;
+    let reconnectTimer = null;
+    let editingPairing = false;
+    let pairingRejected = false;
     let pairingCode = new URLSearchParams(location.search).get('code') || localStorage.getItem('fizzbox_code') || '';
 
+    const shellEl = document.getElementById('cubeTap');
     const screenEl = document.getElementById('screen');
     const topBarEl = document.getElementById('topBar');
     const mainEl = document.getElementById('mainContent');
@@ -444,11 +667,26 @@ public enum MobileMirrorHTML {
     const weatherCanvas = document.getElementById('weatherCanvas');
     const connStatusEl = document.getElementById('connStatus');
     const themeBtn = document.getElementById('themeBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
     const wakeBtn = document.getElementById('wakeBtn');
     const pairBtn = document.getElementById('pairBtn');
     const pairingOverlay = document.getElementById('pairingOverlay');
     const codeInput = document.getElementById('codeInput');
-    const saveCodeBtn = document.getElementById('saveCodeBtn');
+    const pairingHint = document.getElementById('pairingHint');
+    const pairingForm = document.getElementById('pairingForm');
+    const controls = document.querySelector('.controls');
+
+    function showPairing(visible) {
+      pairingOverlay.classList.toggle('visible', visible);
+      shellEl.inert = controls.inert = visible;
+    }
+
+    function updateMarkup(element, markup) {
+      if (rendered.get(element) === markup) return;
+      element.innerHTML = markup;
+      rendered.set(element, markup);
+    }
 
     function asteriskSVG(color, cls) {
       let lines = '';
@@ -467,6 +705,38 @@ public enum MobileMirrorHTML {
       return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
     }
 
+    function agentMark(session, orange = false) {
+      const tag = AGENT_TAGS[session.agent] || AGENT_TAGS.generic;
+      const image = Object.hasOwn(AGENT_IMAGES, session.agent) ? AGENT_IMAGES[session.agent] : null;
+      const ink = orange ? 'var(--orange-ink)' : (session.agent === 'cursor' ? 'var(--cream)' : '#AFC5FD');
+      const logo = image && (orange || session.agent === 'cursor' || session.agent === 'codex')
+        ? `<span class="agent-icon template" style="--mark:url(${image});--agent-ink:${ink}"></span>`
+        : image ? `<img class="agent-icon" src="${image}" alt="">` : `<span class="agent-pill">${tag}</span>`;
+      const badge = session.orchestratedByT3 && session.agent !== 't3' ? '<span class="agent-pill">T3</span>' : '';
+      return `<span class="agent-mark" role="img" aria-label="${tag}${badge ? ' via T3' : ''}">${logo}${badge}</span>`;
+    }
+
+    function companion(session, accent, compact = false, allow = false) {
+      const count = session.status === 'team_work' && Number.isInteger(session.activeSubagentCount)
+        ? Math.max(session.activeSubagentCount, 0) : 0;
+      if (state.preferences.heroIndicatorStyle !== 'octopus') {
+        const animation = ['on_it', 'team_work'].includes(session.status) ? 'spin' :
+          (['all_set', 'your_turn', 'over_to_you'].includes(session.status) ? 'pulse' : '');
+        const size = allow ? 19 : compact ? 30 : 35;
+        return `<div class="asterisk-wrap" style="--lamp:${size}" aria-hidden="true">${asteriskSVG(accent, animation)}</div>`;
+      }
+      const palette = ['cream', 'statusSync', 'violet', 'coral', 'mint', 'amber'].includes(state.preferences.octopusPalette)
+        ? state.preferences.octopusPalette : 'cream';
+      const visible = Math.min(count, 4);
+      const minis = '<span class="mascot mini" data-palette="violet"></span>'.repeat(visible);
+      const extra = count > visible ? `<span>+${count - visible}</span>` : '';
+      const size = allow ? 26 : compact ? 52 : 60;
+      return `<div class="mascot-group" data-mood="${escapeHTML(session.status)}" style="--avatar:${size}" aria-hidden="true">
+        <span class="mascot" data-palette="${palette}"></span>
+        ${visible ? `<div class="mascot-crew">${minis}${extra}</div>` : ''}
+      </div>`;
+    }
+
     function formatClock(d) {
       const hh = String(d.getHours()).padStart(2, '0');
       const mm = String(d.getMinutes()).padStart(2, '0');
@@ -475,9 +745,10 @@ public enum MobileMirrorHTML {
 
     function formatDuration(session) {
       let secs = session.durationSeconds;
-      if (secs == null || (session.status !== 'all_set' && session.status !== 'check_in')) {
+      if (secs == null || !['all_set', 'check_in'].includes(session.status)) {
         const start = session.startedAt ? new Date(session.startedAt).getTime() : Date.now();
-        secs = Math.max(0, Math.floor((Date.now() - start) / 1000));
+        const end = session.completedAt ? new Date(session.completedAt).getTime() : Date.now();
+        secs = Math.max(0, Math.floor((end - start) / 1000));
       }
       if (secs < 60) return '<1m';
       const mins = Math.floor(secs / 60);
@@ -488,105 +759,134 @@ public enum MobileMirrorHTML {
     }
 
     function activeSession() {
-      const list = state.sessions || [];
-      if (!list.length) return null;
-      if (manualSessionIndex != null && list[manualSessionIndex]) return list[manualSessionIndex];
-      return list.find(s => s.id === state.selectedSessionID) || list[0];
+      return state.sessions.find(session => session.id === manualSessionID)
+        || state.sessions.find(session => session.id === state.selectedSessionID)
+        || state.sessions[0];
+    }
+
+    function displayTheme() {
+      if (themeOverride !== 'mirror') return themeOverride;
+      if (state.preferences.pinnedIdleTheme) return 'clock';
+      return state.preferences.workTheme === 'agentWeather' ? 'weather' : 'card';
+    }
+
+    function stepSession(direction) {
+      const list = state.sessions;
+      if (list.length < 2) return;
+      const current = list.findIndex(session => session.id === activeSession()?.id);
+      manualSessionID = list[(current + direction + list.length) % list.length].id;
+      render();
     }
 
     function render() {
       const now = new Date();
       const clock = formatClock(now);
       const sess = activeSession();
-      const list = state.sessions || [];
+      const list = state.sessions;
+      const theme = displayTheme();
+      const bezel = state.preferences.bezelStyle || 'obsidianBlack';
+      shellEl.dataset.bezel = bezel;
+      shellEl.dataset.grid = String(bezel !== 'nativeGlass' && state.preferences.showPixelGridOverlay !== false);
+      prevBtn.disabled = nextBtn.disabled = list.length < 2;
+      themeBtn.classList.toggle('active', themeOverride !== 'mirror');
+      themeBtn.title = `Display: ${THEME_NAMES[themeOverride]}`;
+      themeBtn.setAttribute('aria-label', themeBtn.title);
+      const isClock = !sess || theme === 'clock';
+      const isWeather = !isClock && theme === 'weather';
+      const isFullOrange = !isClock && !isWeather && sess.status === 'your_turn' && state.preferences.alertCardStyle === 'fullOrange';
+      const accent = isClock ? ACCENTS.idle : (ACCENTS[sess.status] || ACCENTS.on_it);
+      weatherCanvas.style.display = isWeather ? 'block' : 'none';
+      if (isWeather && weatherFrame === null && !document.hidden) {
+        weatherFrame = requestAnimationFrame(drawWeatherLoop);
+      } else if (!isWeather && weatherFrame !== null) {
+        cancelAnimationFrame(weatherFrame);
+        weatherFrame = null;
+      }
+      screenEl.classList.toggle('full-orange', isFullOrange);
+      screenEl.style.setProperty('--bloom', accent);
 
-      weatherCanvas.style.display = (displayTheme === 'weather' && sess) ? 'block' : 'none';
-      themeBtn.textContent = displayTheme === 'card' ? 'Card' : 'Weather';
-
-      if (!sess) {
-        screenEl.className = 'cube-screen';
+      if (isClock) {
         const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
         const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        topBarEl.innerHTML = `<div class="top-left"><span style="color:var(--slate)">✳</span><span class="time-phrase">no sessions</span></div>`;
-        mainEl.innerHTML = `
+        updateMarkup(topBarEl, `<div class="top-left"><div class="asterisk-wrap" style="--lamp:13" aria-hidden="true">${asteriskSVG(ACCENTS.idle, '')}</div><span class="time-phrase">${sess ? 'standby' : 'no sessions'}</span></div>`);
+        updateMarkup(mainEl, `
           <div class="hero-row">
             <div class="clock-stack">
               <div>${clock.hh}</div>
               <div class="clock-min">${clock.mm}</div>
             </div>
-            <div class="asterisk-wrap">${asteriskSVG('#333A48', '')}</div>
-          </div>`;
-        footerEl.innerHTML = `<div class="clock-date"><span class="clock-day">${days[now.getDay()]}</span><span>${months[now.getMonth()]} ${now.getDate()}</span></div>`;
+            <div class="asterisk-wrap" style="--lamp:50" aria-hidden="true">${asteriskSVG('#353D4B', '')}</div>
+          </div>`);
+        updateMarkup(footerEl, `<div class="clock-date"><span class="clock-day">${days[now.getDay()]}</span><span>${months[now.getMonth()]} ${now.getDate()}</span></div>`);
         return;
       }
 
-      if (displayTheme === 'weather') {
-        screenEl.className = 'cube-screen';
-        const urgent = list.filter(s => ['your_turn', 'over_to_you', 'check_in'].includes(s.status)).length;
+      if (isWeather) {
+        const urgent = list.filter(s => URGENT.includes(s.status)).length;
         const working = list.filter(s => s.status === 'on_it').length;
-        topBarEl.innerHTML = `<div class="top-left"><span style="color:${urgent ? 'var(--your-turn)' : 'var(--on-it)'}">${urgent ? urgent + ' ask you' : Math.max(1, working) + ' working'}</span></div>`;
-        mainEl.innerHTML = '';
-        footerEl.innerHTML = `<div style="font-family:ui-monospace,monospace;font-size:clamp(22px,7vw,34px);font-weight:800;">${clock.full}</div>`;
+        const label = urgent ? `${urgent} ask you` : working ? `${working} working` : 'all quiet';
+        updateMarkup(topBarEl, `<div class="top-left"><div class="asterisk-wrap" style="--lamp:12" aria-hidden="true">${asteriskSVG(urgent ? ACCENTS.your_turn : ACCENTS.on_it, '')}</div><span style="color:${urgent ? 'var(--your-turn)' : 'var(--on-it)'}">${label}</span></div>`);
+        updateMarkup(mainEl, '');
+        updateMarkup(footerEl, `<div class="weather-clock">${clock.full}</div>`);
         return;
       }
 
-      const isFullOrange = sess.status === 'your_turn' && state.alertCardStyle === 'fullOrange';
-      screenEl.className = isFullOrange ? 'cube-screen full-orange' : 'cube-screen';
-
-      const agentTag = (sess.agent || 'agent').toUpperCase();
       if (isFullOrange) {
-        const tag = (sess.projectName || agentTag).toUpperCase();
-        topBarEl.innerHTML = `<div class="top-left"><span class="agent-pill">${escapeHTML(tag)}</span></div><span class="time-phrase">${clock.full}</span>`;
-        mainEl.innerHTML = `<div class="hero-row"><div class="hero-text"><div class="hero-top">your</div><div class="hero-bottom">turn.</div></div></div>`;
-        footerEl.innerHTML = `<div class="task-title">${escapeHTML(sess.title)} ▍</div>`;
+        const tag = (sess.projectName || AGENT_TAGS[sess.agent] || 'Agent').toUpperCase();
+        updateMarkup(topBarEl, `<div class="top-left">${agentMark(sess, true)}<span class="time-phrase">${escapeHTML(tag)}</span></div><span class="time-phrase">${clock.full}</span>`);
+        updateMarkup(mainEl, '<div class="hero-row"><div class="hero-text"><div class="hero-top">your</div><div class="hero-bottom">turn.</div></div></div>');
+        updateMarkup(footerEl, `<div class="task-title">${escapeHTML(sess.title)} <span class="alert-caret" aria-hidden="true"></span></div>`);
         return;
       }
 
-      const dur = formatDuration(sess);
-      const phrase = (sess.status === 'all_set' || sess.status === 'check_in') ? `took ${dur}` : `${dur} so far`;
+      const dur = escapeHTML(formatDuration(sess));
+      const completed = ['all_set', 'check_in'].includes(sess.status);
+      let phrase = completed ? `took <strong>${dur}</strong>` : `<strong>${dur}</strong> so far`;
+      if (sess.status === 'team_work' && sess.activeSubagentCount > 0) {
+        const count = sess.activeSubagentCount;
+        phrase = count === 1 ? '<strong>1 subagent</strong>' : `<strong>${escapeHTML(count)} subagents</strong>`;
+      }
       const dots = list.length > 1
-        ? `<div class="pager-dots">${list.slice(0, 5).map(item => {
-            const cls = item.id === sess.id ? 'active' : (['your_turn','over_to_you','check_in'].includes(item.status) ? 'urgent' : '');
+        ? `<div class="pager-dots" aria-hidden="true">${list.slice(0, 5).map(item => {
+            const cls = item.id === sess.id ? 'active' : (URGENT.includes(item.status) ? 'urgent' : '');
             return `<span class="dot ${cls}"></span>`;
           }).join('')}</div>`
         : '';
 
-      topBarEl.innerHTML = `<div class="top-left"><span class="agent-pill">${escapeHTML(agentTag)}</span><span class="time-phrase">${escapeHTML(phrase)}</span></div>${dots}`;
+      updateMarkup(topBarEl, `<div class="top-left">${agentMark(sess)}<span class="time-phrase">${phrase}</span></div>${dots}`);
 
       const canFlip = sess.status === 'your_turn' && sess.promptSummary && sess.promptSummary.trim().length > 0;
       const showAllow = canFlip && (Math.floor(Date.now() / 3500) % 2 === 1);
-      const accent = ACCENTS[sess.status] || '#9D9BFF';
 
       if (showAllow) {
-        mainEl.innerHTML = `
+        updateMarkup(mainEl, `
           <div class="allow-wrap">
             <div class="allow-head">
               <div class="allow-title">allow.</div>
-              <div class="asterisk-wrap" style="width:28px;height:28px;">${asteriskSVG('#FF6A2B', 'pulse')}</div>
+              ${companion(sess, accent, true, true)}
             </div>
             <div class="allow-prompt">${escapeHTML(sess.promptSummary)}</div>
-          </div>`;
-        footerEl.innerHTML = `<div class="project-tag">${escapeHTML(sess.title)}</div>`;
+          </div>`);
+        updateMarkup(footerEl, `<div class="project-tag">${escapeHTML(sess.title)}</div>`);
       } else {
         const [topWord, bottomWord] = HEADLINES[sess.status] || ['on', 'it.'];
-        const compact = (sess.status === 'over_to_you' || sess.status === 'still_there') ? 'compact' : '';
-        const animCls = sess.status === 'on_it' ? 'spin' : (['all_set','your_turn','over_to_you'].includes(sess.status) ? 'pulse' : '');
-        mainEl.innerHTML = `
+        const compact = ['over_to_you', 'still_there', 'team_work'].includes(sess.status);
+        updateMarkup(mainEl, `
           <div class="hero-row">
-            <div class="hero-text ${compact}">
+            <div class="hero-text${compact ? ' compact' : ''}">
               <div class="hero-top">${escapeHTML(topWord)}</div>
               <div class="hero-bottom" style="color:${accent}">${escapeHTML(bottomWord)}</div>
             </div>
-            <div class="asterisk-wrap">${asteriskSVG(accent, animCls)}</div>
-          </div>`;
-        footerEl.innerHTML = `
+            ${companion(sess, accent, compact)}
+          </div>`);
+        updateMarkup(footerEl, `
           ${sess.projectName ? `<div class="project-tag">${escapeHTML(sess.projectName)}</div>` : ''}
-          <div class="task-title">${escapeHTML(sess.title)}</div>`;
+          <div class="task-title">${escapeHTML(sess.title)}</div>`);
       }
     }
 
     function drawWeatherLoop(ts) {
-      if (displayTheme === 'weather' && activeSession()) {
+      if (!document.hidden) {
         const rect = weatherCanvas.getBoundingClientRect();
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         if (weatherCanvas.width !== Math.floor(rect.width * dpr)) {
@@ -601,7 +901,7 @@ public enum MobileMirrorHTML {
         const cols = 22, rows = 20;
         const cw = w / cols, ch = h / rows;
         const r = Math.min(cw, ch) * 0.31;
-        const phase = ts / 1000;
+        const phase = reduceMotion.matches ? 0 : ts / 1000;
 
         for (let row = 0; row < rows; row++) {
           for (let col = 0; col < cols; col++) {
@@ -626,131 +926,179 @@ public enum MobileMirrorHTML {
           }
         }
       }
-      requestAnimationFrame(drawWeatherLoop);
+      weatherFrame = document.hidden || reduceMotion.matches ? null : requestAnimationFrame(drawWeatherLoop);
+    }
+
+    function updateWakeButton(active) {
+      wakeBtn.classList.toggle('active', active);
+      wakeBtn.setAttribute('aria-pressed', String(active));
     }
 
     async function requestWakeLock() {
-      if (!('wakeLock' in navigator)) {
-        wakeBtn.textContent = 'No WakeLock';
-        return;
-      }
+      if (!keepAwake || wakeLock || document.hidden) return;
       try {
-        wakeLock = await navigator.wakeLock.request('screen');
-        wakeBtn.classList.add('active');
-        wakeBtn.textContent = 'Awake On';
-        wakeLock.addEventListener('release', () => {
-          wakeBtn.classList.remove('active');
-          wakeBtn.textContent = 'Keep Awake';
-        });
-      } catch (_) {}
+        const lock = await navigator.wakeLock.request('screen');
+        if (!keepAwake) {
+          await lock.release();
+          return;
+        }
+        wakeLock = lock;
+        updateWakeButton(true);
+        lock.addEventListener('release', () => {
+          if (wakeLock !== lock) return;
+          wakeLock = null;
+          updateWakeButton(false);
+        }, { once: true });
+      } catch (_) {
+        keepAwake = false;
+        updateWakeButton(false);
+        connStatusEl.textContent = 'Could not keep the screen awake.';
+      }
     }
 
     function applySnapshot(payload) {
-      if (!payload) return;
-      if (payload.snapshot) {
-        state.sessions = payload.snapshot.sessions || [];
-        state.selectedSessionID = payload.snapshot.selectedSessionID;
-      } else if (Array.isArray(payload.sessions)) {
-        state.sessions = payload.sessions;
-        state.selectedSessionID = payload.selectedSessionID;
+      const snapshot = payload?.snapshot ?? payload;
+      if (!Array.isArray(snapshot?.sessions)) return;
+      const selected = snapshot.sessions.find(session => session.id === snapshot.selectedSessionID);
+      if ((state.selectedSessionID !== selected?.id && URGENT.includes(selected?.status)) ||
+          !snapshot.sessions.some(session => session.id === manualSessionID)) {
+        manualSessionID = null;
       }
-      if (payload.preferences && payload.preferences.alertCardStyle) {
-        state.alertCardStyle = payload.preferences.alertCardStyle;
-      }
+      state = { ...snapshot, preferences: payload.preferences ?? snapshot.preferences ?? {} };
       render();
     }
 
     async function pollState() {
+      if (!pairingCode || editingPairing || pairingRejected) return;
+      const code = pairingCode;
       try {
-        const qs = pairingCode ? `?code=${encodeURIComponent(pairingCode)}` : '';
-        const res = await fetch(`/api/state${qs}`);
+        const res = await fetch(`/api/state?code=${encodeURIComponent(code)}`);
+        if (code !== pairingCode || editingPairing) return;
         if (res.status === 401 || res.status === 403) {
-          pairingOverlay.classList.add('visible');
-          connStatusEl.textContent = 'pairing required';
+          pairingRejected = true;
+          closeSocket();
+          showPairing(true);
+          pairingHint.textContent = 'That code did not match. Check the code on your Mac.';
+          connStatusEl.textContent = 'Pairing required.';
           return;
         }
-        if (res.ok) {
-          const data = await res.json();
-          applySnapshot(data);
-          connStatusEl.textContent = `connected · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (code !== pairingCode || editingPairing) return;
+        applySnapshot(data);
+        showPairing(false);
+        connStatusEl.textContent = '';
       } catch (_) {
-        connStatusEl.textContent = 'reconnecting…';
+        if (code === pairingCode && ws?.readyState !== WebSocket.OPEN) {
+          connStatusEl.textContent = 'Reconnecting to your Mac…';
+        }
       }
+    }
+
+    function closeSocket() {
+      clearTimeout(reconnectTimer);
+      const socket = ws;
+      ws = null;
+      if (socket) socket.close();
     }
 
     function connectWS() {
-      if (!pairingCode) {
-        pairingOverlay.classList.add('visible');
-        return;
-      }
-      if (ws) { try { ws.close(); } catch (_) {} }
+      closeSocket();
+      if (!pairingCode || pairingRejected) return;
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${proto}//${location.host}/ws?code=${encodeURIComponent(pairingCode)}`);
-      ws.onopen = () => {
-        pairingOverlay.classList.remove('visible');
-        connStatusEl.textContent = 'live · websocket';
+      const socket = new WebSocket(`${proto}//${location.host}/ws?code=${encodeURIComponent(pairingCode)}`);
+      ws = socket;
+      socket.onopen = () => {
+        if (socket !== ws || editingPairing) return;
+        showPairing(false);
+        connStatusEl.textContent = '';
       };
-      ws.onmessage = (ev) => {
+      socket.onmessage = (event) => {
+        if (socket !== ws) return;
         try {
-          applySnapshot(JSON.parse(ev.data));
-        } catch (_) {}
+          applySnapshot(JSON.parse(event.data));
+        } catch (_) {
+          connStatusEl.textContent = 'Could not read the live update.';
+        }
       };
-      ws.onclose = () => {
-        connStatusEl.textContent = 'polling fallback';
-        setTimeout(connectWS, 3000);
+      socket.onclose = () => {
+        if (socket !== ws) return;
+        ws = null;
+        reconnectTimer = setTimeout(connectWS, 3000);
+        pollState();
       };
     }
 
-    document.getElementById('cubeTap').addEventListener('click', () => {
-      if (!state.sessions || state.sessions.length < 2) return;
-      if (manualSessionIndex == null) {
-        const cur = state.sessions.findIndex(s => s.id === state.selectedSessionID);
-        manualSessionIndex = ((cur >= 0 ? cur : 0) + 1) % state.sessions.length;
-      } else {
-        manualSessionIndex = (manualSessionIndex + 1) % state.sessions.length;
-      }
-      render();
-    });
+    shellEl.addEventListener('click', () => stepSession(1));
+    prevBtn.addEventListener('click', () => stepSession(-1));
+    nextBtn.addEventListener('click', () => stepSession(1));
 
     themeBtn.addEventListener('click', () => {
-      displayTheme = displayTheme === 'card' ? 'weather' : 'card';
+      themeOverride = THEMES[(THEMES.indexOf(themeOverride) + 1) % THEMES.length];
+      if (themeOverride === 'mirror') manualSessionID = null;
       render();
     });
 
-    wakeBtn.addEventListener('click', requestWakeLock);
-
-    pairBtn.addEventListener('click', () => {
-      codeInput.value = pairingCode;
-      pairingOverlay.classList.add('visible');
+    if (!('wakeLock' in navigator)) {
+      wakeBtn.disabled = true;
+      wakeBtn.title = 'Keep awake is unavailable in this browser or connection';
+      wakeBtn.setAttribute('aria-label', wakeBtn.title);
+    }
+    wakeBtn.addEventListener('click', async () => {
+      keepAwake = !keepAwake;
+      if (keepAwake) await requestWakeLock();
+      else if (wakeLock) await wakeLock.release();
     });
 
-    saveCodeBtn.addEventListener('click', () => {
+    pairBtn.addEventListener('click', () => {
+      editingPairing = true;
+      codeInput.value = pairingCode;
+      showPairing(true);
+      codeInput.focus();
+    });
+
+    function cancelPairing() {
+      if (!editingPairing) return;
+      editingPairing = false;
+      showPairing(false);
+      pairBtn.focus();
+    }
+    pairingOverlay.addEventListener('click', event => {
+      if (event.target === pairingOverlay) cancelPairing();
+    });
+    pairingOverlay.addEventListener('keydown', event => {
+      if (event.key === 'Escape') cancelPairing();
+    });
+
+    pairingForm.addEventListener('submit', event => {
+      event.preventDefault();
       const val = codeInput.value.trim();
-      if (!val) return;
+      if (!/^[0-9]{6}$/.test(val)) return;
+      editingPairing = pairingRejected = false;
       pairingCode = val;
       localStorage.setItem('fizzbox_code', val);
-      pairingOverlay.classList.remove('visible');
+      codeInput.blur();
+      pairingHint.textContent = 'Connecting to your Mac…';
       pollState();
       connectWS();
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && wakeLock == null) {
+      if (!document.hidden) {
+        pollState();
         requestWakeLock();
       }
     });
 
     setInterval(render, 500);
     setInterval(pollState, 4000);
-    requestAnimationFrame(drawWeatherLoop);
     render();
     if (pairingCode) {
       localStorage.setItem('fizzbox_code', pairingCode);
       pollState();
       connectWS();
     } else {
-      pairingOverlay.classList.add('visible');
+      showPairing(true);
     }
   </script>
 </body>

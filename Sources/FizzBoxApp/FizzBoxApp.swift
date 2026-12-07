@@ -90,28 +90,33 @@ struct FizzBoxApp: App {
 private struct MenuBarStatusLabel: View {
     var store: FizzBoxStore
 
+    private static let octopus = makeIcon()
+    private static let attentionOctopus = makeIcon(tint: NSColor(GlancePalette.yourTurnCoral))
+
     var body: some View {
         let urgent = store.snapshot.needsAttentionCount
         let working = store.snapshot.workingCount
 
         HStack(spacing: 4) {
-            if urgent > 0 {
-                Image(systemName: "exclamationmark.circle.fill")
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, Color(hex: 0xFF6A2B))
-                Text("\(urgent)")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+            Image(nsImage: urgent > 0 ? Self.attentionOctopus : Self.octopus)
+                .accessibilityHidden(true)
+            if urgent > 0 || working > 0 {
+                Text("\(urgent > 0 ? urgent : working)")
+                    .font(.system(size: 11, weight: urgent > 0 ? .bold : .semibold, design: .rounded))
                     .monospacedDigit()
-            } else if working > 0 {
-                Image(systemName: "sparkle")
-                Text("\(working)")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-            } else if !store.snapshot.isIdle {
-                Image(systemName: "checkmark.circle.fill")
-            } else {
-                Image(systemName: "square.grid.2x2")
             }
         }
+        .accessibilityLabel(urgent > 0 ? "FizzBox，\(urgent) 项需要关注" : "FizzBox，\(working) 项运行中")
+    }
+
+    private static func makeIcon(tint: NSColor? = nil) -> NSImage {
+        let color = (tint ?? .black).cgColor
+        let image = NSImage(size: NSSize(width: 17, height: 16), flipped: false) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            OctopusMark.draw(in: context, bounds: rect.insetBy(dx: 0.75, dy: 0.75), color: color)
+            return true
+        }
+        image.isTemplate = tint == nil
+        return image
     }
 }

@@ -326,6 +326,18 @@ public final class LocalServer: @unchecked Sendable {
             }
             sendSnapshot(context: context, snapshot: configuration.snapshot())
 
+        case ("GET", "/api/glance"):
+            guard isAuthorized(context: context, queryCode: query["code"], headers: request.headers) else {
+                sendUnauthorized(context)
+                return
+            }
+            let session = configuration.snapshot().activeSession
+            let status = session?.status ?? .idle
+            let headline = "\(status.headlineTop) \(status.headlineBottom)"
+            let text = [headline, session?.activeSubagentSummary, session?.title]
+                .compactMap { $0 }.joined(separator: "\n")
+            sendHTTP(context: context, status: 200, contentType: "text/plain; charset=utf-8", body: Data(text.utf8))
+
         case ("POST", "/api/event"):
             guard isLoopback(context.connection) else {
                 sendHTTP(

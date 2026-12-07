@@ -209,10 +209,54 @@ struct T3CodeCollectorTests {
         #expect(subagent.isSubagent)
         #expect(subagent.orchestratedByT3)
         #expect(subagent.agent == .claude)
+        let parent = try #require(result.sessions.first { $0.id == "t3-thread-thread-parent" })
+        #expect(parent.status == .teamWork)
+        #expect(parent.activeSubagentCount == 1)
+        #expect(running.activeSubagentCount == nil)
 
         #expect(result.completedCount == 1)
         #expect(result.askedYouCount == 2)
         #expect(result.activeSessionsToday >= 5)
+    }
+
+    @Test func tracksOnlyRunningChildrenAndKeepsUserRequestsFirst() throws {
+        let database = try TempSQLite()
+        try createSchema(database)
+        let now = testNoon()
+        let startedAt = now.addingTimeInterval(-720)
+        try insertThread(database, id: "parent", title: "Parent", updatedAt: startedAt)
+        try insertRun(database, id: "run-parent", threadID: "parent", ordinal: 1,
+                      status: "completed", startedAt: startedAt, completedAt: startedAt)
+        for child in ["first", "second", "finished"] {
+            try insertSubagent(database, id: child, threadID: "parent", childThreadID: child,
+                               provider: "codex", status: child == "finished" ? "completed" : "running",
+                               startedAt: startedAt, completedAt: child == "finished" ? now : nil, payload: "{}")
+        }
+
+        let collector = T3CodeCollector(dbPath: database.url.path)
+        func parent() throws -> AgentSession {
+            try #require(collector.collect(now: now).sessions.first { $0.id == "t3-thread-parent" })
+        }
+
+        #expect(try parent().status == .teamWork)
+        #expect(try parent().activeSubagentCount == 2)
+        try insertRequest(database, id: "child-request", threadID: "second", kind: "permission_request",
+                          createdAt: now, payload: "{}")
+        #expect(try parent().activeSubagentCount == 1)
+        let child = try #require(collector.collect(now: now).sessions.first { $0.id == "t3-subagent-second" })
+        #expect(child.status == .yourTurn)
+
+        try insertRequest(database, id: "parent-request", threadID: "parent", kind: "plan_question",
+                          createdAt: now, payload: "{}")
+        #expect(try parent().status == .overToYou)
+        #expect(try parent().activeSubagentCount == nil)
+
+        try database.execute("""
+            UPDATE orchestration_v2_projection_runtime_requests SET resolved_at = \(sqlLiteral(isoString(now)));
+            UPDATE orchestration_v2_projection_subagents SET status = 'completed', completed_at = \(sqlLiteral(isoString(now)));
+            """)
+        #expect(try parent().status == .allSet)
+        #expect(try parent().activeSubagentCount == nil)
     }
 
     @Test func missingDatabaseAndMissingTablesReturnEmpty() throws {

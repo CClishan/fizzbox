@@ -145,6 +145,26 @@ struct LocalServerTests {
         #expect(decoded.pairingCode == "112233")
     }
 
+    @Test func servesSelectedCardAsPlainTextForShortcuts() async throws {
+        let team = AgentSession(id: "team", agent: .codex, source: .t3Code, status: .teamWork,
+                                title: "发布检查", activeSubagentCount: 2)
+        let other = AgentSession(id: "other", agent: .claude, source: .claudeHook, status: .onIt, title: "Other task")
+        let snapshot = LockedBox(FizzBoxSnapshot(sessions: [other, team], selectedSessionID: team.id))
+        let server = LocalServer(preferredPort: 0, snapshotProvider: { snapshot.value })
+        let port = try server.start()
+        defer { server.stop() }
+        let url = try #require(URL(string: "http://127.0.0.1:\(port)/api/glance"))
+
+        let (data, response) = try await URLSession.shared.data(from: url)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        #expect(response.mimeType == "text/plain")
+        #expect(String(decoding: data, as: UTF8.self) == "team work.\n2 subagents\n发布检查")
+
+        snapshot.withValue { $0.sessions = [] }
+        let (idleData, _) = try await URLSession.shared.data(from: url)
+        #expect(String(decoding: idleData, as: UTF8.self) == "all quiet.")
+    }
+
     @Test func fallsBackWhenPreferredPortIsOccupied() throws {
         let first = LocalServer(preferredPort: 0)
         let firstPort = try first.start()

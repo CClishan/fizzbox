@@ -42,7 +42,7 @@ public struct AsteriskSpinner: View {
 
     private var shouldAnimate: Bool {
         switch status {
-        case .onIt, .allSet, .yourTurn, .overToYou:
+        case .onIt, .teamWork, .allSet, .yourTurn, .overToYou:
             return true
         case .checkIn, .stillThere, .idle:
             return false
@@ -53,12 +53,12 @@ public struct AsteriskSpinner: View {
     private func renderFlower(phase: Double) -> some View {
         let baseColor = colorOverride ?? status.accentColor
         let bloomColor = colorOverride ?? status.glowColor
-        let rotationRadians: Double = (status == .onIt) ? (phase * 1.45) : 0.0
+        let rotationRadians = (status == .onIt || status == .teamWork) ? phase * 1.45 : 0.0
         let pulse: Double = {
             switch status {
             case .allSet, .yourTurn, .overToYou:
                 return 0.5 + 0.5 * sin(phase * 2.4)
-            case .onIt:
+            case .onIt, .teamWork:
                 return 0.65 + 0.35 * sin(phase * 3.1)
             default:
                 return 0.45

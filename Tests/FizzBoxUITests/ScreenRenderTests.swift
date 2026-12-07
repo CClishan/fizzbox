@@ -378,6 +378,25 @@ struct ScreenRenderTests {
                 phaseOverride: nil,
                 forceShowHoverDock: false,
                 colorfulWallpaperBackdrop: true
+            ),
+            RenderCase(
+                filename: "26_octopus_team_work.png",
+                label: "26 octopus team work",
+                snapshot: snap([
+                    AgentSession(
+                        id: "s-team-work",
+                        agent: .codex,
+                        source: .t3Code,
+                        status: .teamWork,
+                        title: "Release Preflight",
+                        projectName: "fizzbox",
+                        orchestratedByT3: true,
+                        activeSubagentCount: 2
+                    )
+                ]),
+                preferences: prefs(indicator: .octopus),
+                forceFlipSide: nil,
+                phaseOverride: 0.25
             )
         ]
 
@@ -485,6 +504,8 @@ struct ScreenRenderTests {
         #expect(html.contains("navigator.wakeLock"))
         #expect(html.contains("/api/state"))
         #expect(html.contains("/ws?code="))
+        #expect(html.contains("clip-path: polygon("))
+        #expect(html.contains(#""codex":"data:image/png;base64,"#))
     }
 
     private func writePNG(cgImage: CGImage, to url: URL) throws {

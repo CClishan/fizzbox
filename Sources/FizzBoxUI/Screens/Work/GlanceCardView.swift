@@ -2,6 +2,7 @@ import FizzBoxCore
 import SwiftUI
 
 public struct GlanceCardView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public let session: AgentSession
     public let allSessions: [AgentSession]
     public let preferences: FizzBoxPreferences
@@ -239,8 +240,13 @@ public struct GlanceCardView: View {
     @ViewBuilder
     private func statusPhraseView(scale s: CGFloat) -> some View {
         let dur = session.formattedDuration(at: now)
-        switch session.status {
-        case .allSet, .checkIn:
+        switch (session.status, session.activeSubagentSummary) {
+        case (.teamWork, let summary?):
+            Text(summary)
+                .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
+                .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
+                .monospacedDigit()
+        case (.allSet, _), (.checkIn, _):
             HStack(spacing: 3 * s) {
                 Text("took")
                     .foregroundStyle(GlancePalette.slateTimePhrase)
@@ -285,7 +291,7 @@ public struct GlanceCardView: View {
 
     @ViewBuilder
     private func heroFrontContent(scale s: CGFloat) -> some View {
-        let isLongBottom = session.status == .overToYou || session.status == .stillThere
+        let isLongBottom = session.status == .overToYou || session.status == .stillThere || session.status == .teamWork
         let heroSize = (isLongBottom ? 34.0 : 41.5) * s
         let verticalSpacing = (isLongBottom ? -7.0 : -9.0) * s
         let asteriskSize = (isLongBottom ? 30.0 : 35.0) * s
@@ -310,18 +316,8 @@ public struct GlanceCardView: View {
             Spacer(minLength: 2 * s)
 
             if preferences.heroIndicatorStyle == .octopus {
-                OctopusMascotView(
-                    status: session.status,
-                    palette: preferences.octopusPalette,
-                    size: (isLongBottom ? 44.0 : 52.0) * s,
-                    isAllowSide: false,
-                    gaze: gaze,
-                    actionTrigger: octopusActionTrigger,
-                    phaseOverride: phaseOverride,
-                    isLiveAnimated: isLiveAnimated,
-                    onPoke: onPokeOctopus
-                )
-                .padding(.trailing, 1 * s)
+                octopusCompanion(scale: s, compact: isLongBottom)
+                    .padding(.trailing, 1 * s)
             } else {
                 AsteriskSpinner(
                     status: session.status,
@@ -332,6 +328,43 @@ public struct GlanceCardView: View {
                 .padding(.trailing, 2 * s)
             }
         }
+    }
+
+    private func octopusCompanion(scale: CGFloat, compact: Bool) -> some View {
+        let count = max(0, session.activeSubagentCount ?? 0)
+        let visibleCount = min(count, 4)
+        return VStack(spacing: 0) {
+            OctopusMascotView(
+                status: session.status,
+                palette: preferences.octopusPalette,
+                size: (compact ? 44.0 : 52.0) * scale,
+                gaze: count > 0 ? CGPoint(x: 0, y: 1) : gaze,
+                actionTrigger: octopusActionTrigger,
+                phaseOverride: phaseOverride,
+                isLiveAnimated: isLiveAnimated && (count == 0 || !reduceMotion),
+                onPoke: onPokeOctopus
+            )
+
+            HStack(spacing: 2 * scale) {
+                ForEach(0..<visibleCount, id: \.self) { index in
+                    OctopusMascotView(
+                        status: .onIt,
+                        palette: .violet,
+                        size: 14 * scale,
+                        phaseOverride: 0.18 * Double(index),
+                        isLiveAnimated: false
+                    )
+                    .transition(.scale(scale: 0.15, anchor: .top).combined(with: .opacity))
+                }
+                if count > visibleCount {
+                    Text("+\(count - visibleCount)")
+                        .font(GlancePalette.monoFont(size: 8 * scale))
+                        .foregroundStyle(session.status.accentColor)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .animation(isLiveAnimated && !reduceMotion ? .spring(response: 0.4, dampingFraction: 0.7) : nil, value: count)
     }
 
     @ViewBuilder

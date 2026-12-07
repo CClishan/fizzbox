@@ -182,6 +182,8 @@ public struct MenuBarPopoverView: View {
     private var headerStatus: AgentStatus {
         if store.snapshot.needsAttentionCount > 0 {
             return .yourTurn
+        } else if store.snapshot.activeSession?.status == .teamWork {
+            return .teamWork
         } else if store.snapshot.workingCount > 0 {
             return .onIt
         } else if let active = store.snapshot.activeSession {
@@ -199,6 +201,9 @@ public struct MenuBarPopoverView: View {
         if attention > 0 {
             text = "等你 \(attention)"
             color = GlancePalette.yourTurnCoral
+        } else if let count = store.snapshot.activeSession?.activeSubagentCount, count > 0 {
+            text = "子代理在跑 \(count)"
+            color = GlancePalette.onItLavender
         } else if working > 0 {
             text = "在跑 \(working)"
             color = GlancePalette.onItLavender

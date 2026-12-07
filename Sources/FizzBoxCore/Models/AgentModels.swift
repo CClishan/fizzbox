@@ -44,6 +44,7 @@ public enum AgentKind: String, Codable, Sendable, CaseIterable, Hashable {
 
 public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
     case onIt = "on_it"
+    case teamWork = "team_work"
     case yourTurn = "your_turn"
     case overToYou = "over_to_you"
     case allSet = "all_set"
@@ -56,6 +57,7 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
         case .yourTurn: return 100
         case .overToYou: return 90
         case .checkIn: return 80
+        case .teamWork: return 65
         case .onIt: return 60
         case .stillThere: return 40
         case .allSet: return 20
@@ -67,7 +69,7 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
         switch self {
         case .yourTurn, .overToYou, .checkIn:
             return true
-        case .onIt, .allSet, .stillThere, .idle:
+        case .onIt, .teamWork, .allSet, .stillThere, .idle:
             return false
         }
     }
@@ -78,7 +80,7 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
 
     public var isActiveWork: Bool {
         switch self {
-        case .onIt, .yourTurn, .overToYou, .checkIn, .stillThere:
+        case .onIt, .teamWork, .yourTurn, .overToYou, .checkIn, .stillThere:
             return true
         case .allSet, .idle:
             return false
@@ -88,6 +90,7 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
     public var headlineTop: String {
         switch self {
         case .onIt: return "on"
+        case .teamWork: return "team"
         case .yourTurn: return "your"
         case .overToYou: return "over"
         case .allSet: return "all"
@@ -100,6 +103,7 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
     public var headlineBottom: String {
         switch self {
         case .onIt: return "it."
+        case .teamWork: return "work."
         case .yourTurn: return "turn."
         case .overToYou: return "to you."
         case .allSet: return "set."
@@ -112,6 +116,7 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
     public var chineseLabel: String {
         switch self {
         case .onIt: return "在跑"
+        case .teamWork: return "子代理在跑"
         case .yourTurn: return "轮到你了"
         case .overToYou: return "等你回答"
         case .allSet: return "跑完了"
@@ -146,6 +151,7 @@ public struct AgentSession: Identifiable, Codable, Sendable, Equatable, Hashable
     public var durationSeconds: Int?
     public var orchestratedByT3: Bool
     public var isSubagent: Bool
+    public var activeSubagentCount: Int?
     public var targetBundleID: String?
     public var workspacePath: String?
 
@@ -163,6 +169,7 @@ public struct AgentSession: Identifiable, Codable, Sendable, Equatable, Hashable
         durationSeconds: Int? = nil,
         orchestratedByT3: Bool = false,
         isSubagent: Bool = false,
+        activeSubagentCount: Int? = nil,
         targetBundleID: String? = nil,
         workspacePath: String? = nil
     ) {
@@ -179,6 +186,7 @@ public struct AgentSession: Identifiable, Codable, Sendable, Equatable, Hashable
         self.durationSeconds = durationSeconds
         self.orchestratedByT3 = orchestratedByT3
         self.isSubagent = isSubagent
+        self.activeSubagentCount = activeSubagentCount
         self.targetBundleID = targetBundleID
         self.workspacePath = workspacePath
     }
@@ -214,6 +222,11 @@ public struct AgentSession: Identifiable, Codable, Sendable, Equatable, Hashable
             return "\(dur) so far"
         }
     }
+
+    public var activeSubagentSummary: String? {
+        guard let activeSubagentCount, activeSubagentCount > 0 else { return nil }
+        return activeSubagentCount == 1 ? "1 subagent" : "\(activeSubagentCount) subagents"
+    }
 }
 
 public struct DailyStats: Codable, Sendable, Equatable {
@@ -239,6 +252,7 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
     public var generatedAt: Date
     public var sessions: [AgentSession]
     public var selectedSessionID: String?
+    public var preferences: FizzBoxPreferences?
     public var stats: DailyStats
     public var serverPort: Int
     public var lanURL: String?
@@ -248,6 +262,7 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
         generatedAt: Date = Date(),
         sessions: [AgentSession] = [],
         selectedSessionID: String? = nil,
+        preferences: FizzBoxPreferences? = nil,
         stats: DailyStats = DailyStats(),
         serverPort: Int = 41731,
         lanURL: String? = nil,
@@ -256,6 +271,7 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
         self.generatedAt = generatedAt
         self.sessions = sessions
         self.selectedSessionID = selectedSessionID
+        self.preferences = preferences
         self.stats = stats
         self.serverPort = serverPort
         self.lanURL = lanURL

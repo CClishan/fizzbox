@@ -319,6 +319,8 @@ public final class OctopusMotionLibrary: Sendable {
         switch status {
         case .onIt:
             return "working"
+        case .teamWork:
+            return "curious"
         case .yourTurn:
             return isAllowSide ? "curious" : "notifying"
         case .overToYou:
@@ -339,6 +341,8 @@ public final class OctopusMotionLibrary: Sendable {
         switch status {
         case .onIt:
             return 1.9 + p * 0.9
+        case .teamWork:
+            return 1.05 + p * 0.25
         case .yourTurn:
             return isAllowSide ? (1.05 + p * 0.25) : (0.34 + p * 0.16)
         case .overToYou:
@@ -1056,7 +1060,8 @@ final class OctopusPhysicsRig {
     static func staticFrame(
         for status: AgentStatus,
         isAllowSide: Bool,
-        phase: Double
+        phase: Double,
+        gaze: CGPoint? = nil
     ) -> (pose: OctopusPose, expression: OctopusExpressionPreset) {
         let lib = OctopusMotionLibrary.shared
         let motion: OctopusMotionSample
@@ -1074,15 +1079,15 @@ final class OctopusPhysicsRig {
         let zoom = motion.scale.map { OctopusMotionLibrary.clamp($0 / 0.6, 0.72, 1.28) } ?? 1.0
 
         let pose = OctopusPose(
-            yaw: OctopusPose.base.yaw + motion.rotation.y * 0.8,
-            pitch: OctopusPose.base.pitch + motion.rotation.x * 0.55,
+            yaw: OctopusPose.base.yaw + motion.rotation.y * 0.8 + Double(gaze?.x ?? 0) * 16,
+            pitch: OctopusPose.base.pitch + motion.rotation.x * 0.55 - Double(gaze?.y ?? 0) * 10,
             roll: motion.rotation.z * 0.55,
             offsetX: motion.position.x * 60.0,
             lift: motion.position.y * 60.0,
             squashX: motion.squash.x,
             squashY: motion.squash.y,
-            eyeX: 0,
-            eyeY: 0,
+            eyeX: Double(gaze?.x ?? 0) * 0.95,
+            eyeY: Double(gaze?.y ?? 0) * 0.65,
             eyeOpen: 1.0 - motion.lids,
             zoom: zoom
         )

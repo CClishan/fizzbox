@@ -62,13 +62,20 @@ struct StoreMergeAndTimeoutTests {
             updatedAt: now.addingTimeInterval(-299)
         )
 
-        store.applyCollection(CollectionBatch(sessions: [stale, fresh]), now: now)
+        var team = session(id: "team", source: .t3Code, status: .teamWork, updatedAt: stale.updatedAt)
+        team.activeSubagentCount = 1
+        var child = session(id: "child", source: .t3Code, status: .onIt, updatedAt: stale.updatedAt)
+        child.isSubagent = true
+
+        store.applyCollection(CollectionBatch(sessions: [stale, fresh, team, child]), now: now)
 
         let statuses = Dictionary(
             uniqueKeysWithValues: store.snapshot.sessions.map { ($0.id, $0.status) }
         )
         #expect(statuses["stale"] == .stillThere)
         #expect(statuses["fresh"] == .onIt)
+        #expect(statuses["team"] == .teamWork)
+        #expect(statuses["child"] == .onIt)
     }
 
     @Test func autoFocusesNewUrgentSessionUnlessManuallyPinned() {
@@ -110,6 +117,7 @@ struct StoreMergeAndTimeoutTests {
     @Test func demoPresetsExposeExpectedStatuses() {
         let expected: [(DemoPreset, AgentStatus?)] = [
             (.onIt, .onIt),
+            (.teamWork, .teamWork),
             (.yourTurn, .yourTurn),
             (.overToYou, .overToYou),
             (.allSet, .allSet),
@@ -237,6 +245,39 @@ struct StoreMergeAndTimeoutTests {
         let second = store.octopusActionTrigger
         #expect(second?.action == .easterEgg)
         #expect(first?.id != second?.id)
+    }
+
+    @Test func mirrorPublishesDisplayPreferencesOnConnectAndChange() async throws {
+        let store = makeStore()
+        store.setDemoPreset(.teamWork)
+        store.preferences.heroIndicatorStyle = .octopus
+        store.start()
+        defer { store.stop() }
+
+        let port = store.snapshot.serverPort
+        let url = try #require(URL(string: "http://127.0.0.1:\(port)/api/state"))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let (data, _) = try await URLSession.shared.data(from: url)
+        let initial = try decoder.decode(FizzBoxSnapshot.self, from: data)
+        #expect(initial.preferences?.heroIndicatorStyle == .octopus)
+        #expect(initial.activeSession?.activeSubagentCount == 2)
+
+        let socketURL = try #require(URL(string: "ws://127.0.0.1:\(port)/ws"))
+        let socket = URLSession.shared.webSocketTask(with: URLRequest(url: socketURL, timeoutInterval: 5))
+        socket.resume()
+        defer { socket.cancel(with: .goingAway, reason: nil) }
+        _ = try await socket.receive()
+
+        store.preferences.bezelStyle = .ceramicWhite
+        let message = try await socket.receive()
+        guard case .string(let text) = message else {
+            Issue.record("Missing WebSocket preference update")
+            return
+        }
+        let updated = try decoder.decode(FizzBoxSnapshot.self, from: Data(text.utf8))
+        #expect(updated.preferences?.bezelStyle == .ceramicWhite)
+        #expect(updated.selectedSessionID == initial.selectedSessionID)
     }
 
     private func makeStore() -> FizzBoxStore {

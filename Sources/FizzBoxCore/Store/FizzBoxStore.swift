@@ -4,6 +4,7 @@ import Observation
 
 public enum DemoPreset: String, CaseIterable, Identifiable, Sendable {
     case onIt
+    case teamWork
     case yourTurn
     case overToYou
     case allSet
@@ -17,6 +18,7 @@ public enum DemoPreset: String, CaseIterable, Identifiable, Sendable {
     public var title: String {
         switch self {
         case .onIt: return "on it."
+        case .teamWork: return "team work."
         case .yourTurn: return "your turn."
         case .overToYou: return "over to you."
         case .allSet: return "all set."
@@ -43,13 +45,10 @@ struct CollectionBatch: Sendable {
 public final class FizzBoxStore {
     public var snapshot: FizzBoxSnapshot {
         didSet {
-            snapshotBox.set(snapshot)
             if persistChanges {
                 savePairingCode(snapshot.pairingCode)
             }
-            if isStarted {
-                server?.broadcast(snapshot: snapshot)
-            }
+            publishMirrorSnapshot()
         }
     }
 
@@ -57,6 +56,9 @@ public final class FizzBoxStore {
         didSet {
             if persistChanges {
                 persistPreferences()
+            }
+            if preferences != oldValue {
+                publishMirrorSnapshot()
             }
         }
     }
@@ -163,10 +165,19 @@ public final class FizzBoxStore {
         self.snapshotBox = SnapshotBox(snapshot: resolvedSnapshot)
     }
 
+    private func publishMirrorSnapshot() {
+        var mirrorSnapshot = snapshot
+        mirrorSnapshot.preferences = preferences
+        snapshotBox.set(mirrorSnapshot)
+        if isStarted {
+            server?.broadcast(snapshot: mirrorSnapshot)
+        }
+    }
+
     public func start() {
         guard !isStarted else { return }
         isStarted = true
-        snapshotBox.set(snapshot)
+        publishMirrorSnapshot()
 
         let snapshotBox = snapshotBox
         let htmlProviderBox = htmlProviderBox
@@ -429,6 +440,7 @@ public final class FizzBoxStore {
         let preset: DemoPreset
         switch status {
         case .onIt: preset = .onIt
+        case .teamWork: preset = .teamWork
         case .yourTurn: preset = .yourTurn
         case .overToYou: preset = .overToYou
         case .allSet: preset = .allSet
@@ -454,7 +466,9 @@ public final class FizzBoxStore {
         var sessions = batch.sessions + Array(hookSessions.values)
         sessions = deduplicated(sessions)
         for index in sessions.indices where sessions[index].status == .onIt {
-            if now.timeIntervalSince(sessions[index].updatedAt) > Self.stillThereInterval {
+            let session = sessions[index]
+            if !(session.source == .t3Code && session.isSubagent),
+               now.timeIntervalSince(session.updatedAt) > Self.stillThereInterval {
                 sessions[index].status = .stillThere
             }
         }
@@ -699,6 +713,20 @@ public final class FizzBoxStore {
                     updatedAt: now,
                     orchestratedByT3: true,
                     targetBundleID: AgentKind.t3.defaultBundleID
+                )
+            ]
+        case .teamWork:
+            sessions = [
+                AgentSession(
+                    id: "demo-team-work",
+                    agent: .codex,
+                    source: .demo,
+                    status: .teamWork,
+                    title: "重构支付接口",
+                    projectName: "fizzbox",
+                    startedAt: now.addingTimeInterval(-720),
+                    orchestratedByT3: true,
+                    activeSubagentCount: 2
                 )
             ]
         case .yourTurn:

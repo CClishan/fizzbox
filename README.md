@@ -9,8 +9,10 @@ Native Swift 6, local-first, and open source.
 
 ## What it does
 
-- Shows seven agent states with large type and color: `on it.`, `your turn.`,
+- Shows eight agent states with large type and color: `on it.`, `team work.`, `your turn.`,
   `over to you.`, `all set.`, `check in.`, `still there?`, and idle.
+- Shows how many T3 subagents are still running for a thread. With the octopus
+  enabled, the main octopus looks down at a row of mini octopuses.
 - Reads **T3 Code**, **Codex**, and **Antigravity** state locally with
   `SQLITE_OPEN_READONLY`.
 - Adds optional, non-destructive hooks for **Claude Code** and **Cursor**,
@@ -19,7 +21,9 @@ Native Swift 6, local-first, and open source.
   and an optional 3D octopus companion.
 - Runs as a non-activating floating `NSPanel` that can snap to a screen edge.
 - Mirrors the same state to iPhone over a local HTTP/WebSocket server on port
-  `41731`, gated by a six-digit pairing code.
+  `41731`, gated by a six-digit pairing code. The mirror follows the Mac’s
+  bezel, status card styling, and star or octopus companion. Its dock lets you
+  browse sessions and switch between the status card and Agent Weather.
 - Has no account, cloud backend, or telemetry.
 
 ## Install
@@ -49,6 +53,18 @@ Hook changes create a timestamped backup first and only touch entries marked
 `fizzbox-hook`. The local server binds to loopback/LAN only and requires a
 pairing code for the iPhone mirror.
 
+## Apple Watch shortcut
+
+On iPhone, create a shortcut with **Get Contents of URL** (GET) followed by
+**Show Result**. Copy the link from FizzBox’s phone mirror panel and insert
+`/api/glance` before `?code=`. The response is plain text with the current card’s
+status, active subagent count when available, and task title.
+
+Turn on **Show on Apple Watch** in the shortcut’s details. Run it from Shortcuts
+on the watch or add it to a watch face as a Shortcuts complication. Keep FizzBox
+running and the watch able to reach the Mac on your local network. The shortcut
+fetches the status when opened.
+
 ## Build
 
 ```bash
@@ -66,7 +82,7 @@ Install to `/Applications`:
 Package a distributable DMG, ZIP, and SHA-256 file:
 
 ```bash
-./scripts/package-release.sh 0.2.2 1
+./scripts/package-release.sh 0.2.3 1
 ```
 
 Artifacts are written to `dist/release/`.

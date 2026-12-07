@@ -51,7 +51,8 @@ public struct OctopusMascotView: View {
                 let frame = OctopusPhysicsRig.staticFrame(
                     for: status,
                     isAllowSide: isAllowSide,
-                    phase: phaseOverride
+                    phase: phaseOverride,
+                    gaze: gaze
                 )
                 renderMascot(
                     pose: frame.pose,
@@ -83,7 +84,8 @@ public struct OctopusMascotView: View {
                 let frame = OctopusPhysicsRig.staticFrame(
                     for: status,
                     isAllowSide: isAllowSide,
-                    phase: 0.25
+                    phase: 0.25,
+                    gaze: gaze
                 )
                 renderMascot(
                     pose: frame.pose,

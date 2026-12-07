@@ -109,7 +109,7 @@ public enum GlancePalette {
 public extension AgentStatus {
     var accentColor: Color {
         switch self {
-        case .onIt:
+        case .onIt, .teamWork:
             return GlancePalette.onItLavender
         case .yourTurn:
             return GlancePalette.yourTurnCoral
@@ -128,7 +128,7 @@ public extension AgentStatus {
 
     var glowColor: Color {
         switch self {
-        case .onIt:
+        case .onIt, .teamWork:
             return GlancePalette.onItBloomOrchid
         case .yourTurn:
             return Color(hex: 0xFF8347)
@@ -147,7 +147,7 @@ public extension AgentStatus {
 
     var secondaryTextColor: Color {
         switch self {
-        case .onIt:
+        case .onIt, .teamWork:
             return GlancePalette.slateTimePhrase
         case .yourTurn:
             return Color(hex: 0xFFA27A)
