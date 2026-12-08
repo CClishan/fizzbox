@@ -114,13 +114,24 @@ public enum AlertCardStyle: String, Codable, Sendable, CaseIterable, Identifiabl
 public enum HeroIndicatorStyle: String, Codable, Sendable, CaseIterable, Identifiable {
     case asterisk
     case octopus
+    case cloud
 
     public var id: String { rawValue }
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        if raw == "sun" {
+            self = .cloud
+        } else {
+            self = HeroIndicatorStyle(rawValue: raw) ?? .asterisk
+        }
+    }
 
     public var title: String {
         switch self {
         case .asterisk: return "星花旋转"
         case .octopus: return "3D 小章鱼"
+        case .cloud: return "云朵"
         }
     }
 }
@@ -139,6 +150,30 @@ public enum OctopusColorPalette: String, Codable, Sendable, CaseIterable, Identi
         switch self {
         case .cream: return "奶油"
         case .statusSync: return "随状态"
+        case .violet: return "紫罗兰"
+        case .coral: return "珊瑚"
+        case .mint: return "薄荷"
+        case .amber: return "琥珀"
+        }
+    }
+}
+
+public enum CloudColorPalette: String, Codable, Sendable, CaseIterable, Identifiable {
+    case statusSync
+    case ink
+    case cream
+    case violet
+    case coral
+    case mint
+    case amber
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .statusSync: return "随状态"
+        case .ink: return "墨云"
+        case .cream: return "奶油"
         case .violet: return "紫罗兰"
         case .coral: return "珊瑚"
         case .mint: return "薄荷"
@@ -186,6 +221,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
     public var alertCardStyle: AlertCardStyle
     public var heroIndicatorStyle: HeroIndicatorStyle
     public var octopusPalette: OctopusColorPalette
+    public var cloudPalette: CloudColorPalette
     public var pinnedIdleTheme: IdleScreenTheme?
     public var autoRotateSessions: Bool
     public var snapToScreenEdges: Bool
@@ -201,6 +237,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         alertCardStyle: AlertCardStyle = .darkFlip,
         heroIndicatorStyle: HeroIndicatorStyle = .asterisk,
         octopusPalette: OctopusColorPalette = .cream,
+        cloudPalette: CloudColorPalette = .statusSync,
         pinnedIdleTheme: IdleScreenTheme? = nil,
         autoRotateSessions: Bool = true,
         snapToScreenEdges: Bool = true,
@@ -215,6 +252,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.alertCardStyle = alertCardStyle
         self.heroIndicatorStyle = heroIndicatorStyle
         self.octopusPalette = octopusPalette
+        self.cloudPalette = cloudPalette
         self.pinnedIdleTheme = pinnedIdleTheme
         self.autoRotateSessions = autoRotateSessions
         self.snapToScreenEdges = snapToScreenEdges
@@ -233,6 +271,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.alertCardStyle = try container.decodeIfPresent(AlertCardStyle.self, forKey: .alertCardStyle) ?? defaults.alertCardStyle
         self.heroIndicatorStyle = try container.decodeIfPresent(HeroIndicatorStyle.self, forKey: .heroIndicatorStyle) ?? defaults.heroIndicatorStyle
         self.octopusPalette = try container.decodeIfPresent(OctopusColorPalette.self, forKey: .octopusPalette) ?? defaults.octopusPalette
+        self.cloudPalette = try container.decodeIfPresent(CloudColorPalette.self, forKey: .cloudPalette) ?? defaults.cloudPalette
         self.pinnedIdleTheme = try container.decodeIfPresent(IdleScreenTheme.self, forKey: .pinnedIdleTheme) ?? defaults.pinnedIdleTheme
         self.autoRotateSessions = try container.decodeIfPresent(Bool.self, forKey: .autoRotateSessions) ?? defaults.autoRotateSessions
         self.snapToScreenEdges = try container.decodeIfPresent(Bool.self, forKey: .snapToScreenEdges) ?? defaults.snapToScreenEdges

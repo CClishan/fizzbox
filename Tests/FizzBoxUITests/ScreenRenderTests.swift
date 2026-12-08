@@ -143,7 +143,8 @@ struct ScreenRenderTests {
             bezel: BezelStyle = .obsidianBlack,
             alert: AlertCardStyle = .darkFlip,
             indicator: HeroIndicatorStyle = .asterisk,
-            octopusPalette: OctopusColorPalette = .cream
+            octopusPalette: OctopusColorPalette = .cream,
+            cloudPalette: CloudColorPalette = .statusSync
         ) -> FizzBoxPreferences {
             FizzBoxPreferences(
                 workTheme: work,
@@ -154,6 +155,7 @@ struct ScreenRenderTests {
                 alertCardStyle: alert,
                 heroIndicatorStyle: indicator,
                 octopusPalette: octopusPalette,
+                cloudPalette: cloudPalette,
                 autoRotateSessions: true,
                 snapToScreenEdges: true,
                 showPixelGridOverlay: true,
@@ -397,6 +399,68 @@ struct ScreenRenderTests {
                 preferences: prefs(indicator: .octopus),
                 forceFlipSide: nil,
                 phaseOverride: 0.25
+            ),
+            RenderCase(
+                filename: "28_cloud_indicator.png",
+                label: "28 cloud indicator",
+                snapshot: snap([onItSession, yourTurnSession, allSetSession]),
+                preferences: prefs(indicator: .cloud),
+                forceFlipSide: nil,
+                phaseOverride: 0.25
+            ),
+            RenderCase(
+                filename: "29_cloud_team_work.png",
+                label: "29 cloud team work",
+                snapshot: snap([
+                    AgentSession(
+                        id: "s-team-work",
+                        agent: .codex,
+                        source: .t3Code,
+                        status: .teamWork,
+                        title: "Release Preflight",
+                        projectName: "fizzbox",
+                        orchestratedByT3: true,
+                        activeSubagentCount: 2
+                    )
+                ]),
+                preferences: prefs(indicator: .cloud),
+                forceFlipSide: nil,
+                phaseOverride: 0.25
+            ),
+            RenderCase(
+                filename: "30_cloud_ink.png",
+                label: "30 cloud ink",
+                snapshot: snap([onItSession, yourTurnSession, allSetSession]),
+                preferences: prefs(indicator: .cloud, cloudPalette: .ink),
+                forceFlipSide: nil,
+                phaseOverride: 0.25
+            ),
+            RenderCase(
+                filename: "31_cloud_coral.png",
+                label: "31 cloud coral",
+                snapshot: snap([onItSession, yourTurnSession, allSetSession]),
+                preferences: prefs(indicator: .cloud, cloudPalette: .coral),
+                forceFlipSide: nil,
+                phaseOverride: 0.25
+            ),
+            RenderCase(
+                filename: "32_cloud_team_coral.png",
+                label: "32 cloud team coral",
+                snapshot: snap([
+                    AgentSession(
+                        id: "s-team-work",
+                        agent: .codex,
+                        source: .t3Code,
+                        status: .teamWork,
+                        title: "Release Preflight",
+                        projectName: "fizzbox",
+                        orchestratedByT3: true,
+                        activeSubagentCount: 2
+                    )
+                ]),
+                preferences: prefs(indicator: .cloud, cloudPalette: .coral),
+                forceFlipSide: nil,
+                phaseOverride: 0.25
             )
         ]
 
@@ -506,6 +570,8 @@ struct ScreenRenderTests {
         #expect(html.contains("/ws?code="))
         #expect(html.contains("clip-path: polygon("))
         #expect(html.contains(#""codex":"data:image/png;base64,"#))
+        #expect(html.contains("M13.09 87.25"))
+        #expect(html.contains("cloud-crew"))
     }
 
     private func writePNG(cgImage: CGImage, to url: URL) throws {

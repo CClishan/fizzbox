@@ -28,6 +28,18 @@ public struct NativeGlassSurface: View {
                     cornerRadius: cornerRadius,
                     tintOpacity: tintOpacity
                 )
+                // Liquid Glass alone follows the wallpaper luminance and washes out
+                // light content on bright desktops, so smoke the glass toward dark.
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            Color(hex: 0x181C26).opacity(0.48),
+                            Color(hex: 0x0D1018).opacity(0.60)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
             } else {
                 // Translucent frosted optical glass approximation for deterministic ImageRenderer checks
                 shape
@@ -61,14 +73,14 @@ public struct NativeGlassSurface: View {
             VStack(spacing: 0) {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(0.24),
-                        Color.white.opacity(0.06),
+                        Color.white.opacity(0.12),
+                        Color.white.opacity(0.03),
                         .clear
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: max(24, cornerRadius * 1.65))
+                .frame(height: max(24, cornerRadius * 1.15))
                 Spacer(minLength: 0)
             }
             .clipShape(shape)
@@ -96,8 +108,7 @@ public struct NativeGlassSurface: View {
                 .stroke(Color.black.opacity(0.28), lineWidth: 0.65)
                 .allowsHitTesting(false)
         }
-        .shadow(color: Color.black.opacity(0.34), radius: 14, x: 0, y: 8)
-        .shadow(color: Color.black.opacity(0.16), radius: 3, x: 0, y: 2)
+        .shadow(color: Color.black.opacity(0.24), radius: 16, x: 0, y: 8)
     }
 }
 
@@ -114,6 +125,17 @@ public struct NativeGlassCapsuleBackground: View {
             if isLiveInteractive {
                 LiveBackdropGlass(cornerRadius: 999, tintOpacity: 0.34)
                     .clipShape(Capsule())
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(hex: 0x181C26).opacity(0.48),
+                                Color(hex: 0x0D1018).opacity(0.60)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
             } else {
                 Capsule()
                     .fill(
@@ -138,7 +160,7 @@ public struct NativeGlassCapsuleBackground: View {
                     lineWidth: 0.9
                 )
         }
-        .shadow(color: .black.opacity(0.35), radius: 7, x: 0, y: 3)
+        .shadow(color: .black.opacity(0.28), radius: 10, x: 0, y: 3)
     }
 }
 
@@ -167,6 +189,7 @@ private struct LiquidGlassNSView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSGlassEffectView {
         let view = NSGlassEffectView()
         view.style = .regular
+        view.appearance = NSAppearance(named: .darkAqua)
         view.cornerRadius = cornerRadius
         view.tintColor = NSColor(srgbRed: 0.04, green: 0.05, blue: 0.09, alpha: tintOpacity)
         return view
@@ -174,6 +197,7 @@ private struct LiquidGlassNSView: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSGlassEffectView, context: Context) {
         nsView.style = .regular
+        nsView.appearance = NSAppearance(named: .darkAqua)
         nsView.cornerRadius = cornerRadius
         nsView.tintColor = NSColor(srgbRed: 0.04, green: 0.05, blue: 0.09, alpha: tintOpacity)
     }
@@ -185,6 +209,7 @@ private struct HUDVisualEffectNSView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
+        view.appearance = NSAppearance(named: .darkAqua)
         view.material = .hudWindow
         view.blendingMode = .behindWindow
         view.state = .active

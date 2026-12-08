@@ -1027,9 +1027,9 @@ final class OctopusPhysicsRig {
         let zoom = motion.scale.map { OctopusMotionLibrary.clamp($0 / 0.6, 0.72, 1.28) } ?? 1.0
 
         let target = OctopusPose(
-            yaw: OctopusPose.base.yaw + rotation.y * 0.8 + gazeX * 16.0 * gazeScale,
-            pitch: OctopusPose.base.pitch + rotation.x * 0.55 - gazeY * 10.0 * gazeScale,
-            roll: rotation.z * 0.55 + gazeX * 0.9 * gazeScale,
+            yaw: OctopusPose.base.yaw + rotation.y + gazeX * 16.0 * gazeScale,
+            pitch: OctopusPose.base.pitch + rotation.x - gazeY * 10.0 * gazeScale,
+            roll: rotation.z + gazeX * 0.9 * gazeScale,
             offsetX: motion.position.x * 60.0 + gazeX * 0.8 * gazeScale,
             lift: motion.position.y * 60.0 + breathe * 0.4,
             squashX: motion.squash.x - breathe * 0.0015,
@@ -1079,9 +1079,9 @@ final class OctopusPhysicsRig {
         let zoom = motion.scale.map { OctopusMotionLibrary.clamp($0 / 0.6, 0.72, 1.28) } ?? 1.0
 
         let pose = OctopusPose(
-            yaw: OctopusPose.base.yaw + motion.rotation.y * 0.8 + Double(gaze?.x ?? 0) * 16,
-            pitch: OctopusPose.base.pitch + motion.rotation.x * 0.55 - Double(gaze?.y ?? 0) * 10,
-            roll: motion.rotation.z * 0.55,
+            yaw: OctopusPose.base.yaw + motion.rotation.y + Double(gaze?.x ?? 0) * 16,
+            pitch: OctopusPose.base.pitch + motion.rotation.x - Double(gaze?.y ?? 0) * 10,
+            roll: motion.rotation.z,
             offsetX: motion.position.x * 60.0,
             lift: motion.position.y * 60.0,
             squashX: motion.squash.x,

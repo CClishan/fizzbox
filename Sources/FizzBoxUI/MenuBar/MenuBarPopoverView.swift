@@ -61,17 +61,25 @@ public struct MenuBarPopoverView: View {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .stroke(Color.white.opacity(0.14), lineWidth: 0.75)
                         )
-                    if store.preferences.heroIndicatorStyle == .octopus {
+                    switch store.preferences.heroIndicatorStyle {
+                    case .octopus:
                         OctopusMascotView(
                             status: headerStatus,
                             palette: store.preferences.octopusPalette,
                             size: 17,
                             isLiveAnimated: false
                         )
-                    } else {
+                    case .asterisk:
                         AsteriskSpinner(
                             status: headerStatus,
                             size: 14,
+                            isLiveAnimated: false
+                        )
+                    case .cloud:
+                        CloudIndicator(
+                            status: headerStatus,
+                            size: 23,
+                            palette: store.preferences.cloudPalette,
                             isLiveAnimated: false
                         )
                     }
@@ -413,6 +421,23 @@ public struct MenuBarPopoverView: View {
                         }
                     }
 
+                }
+
+                if store.preferences.heroIndicatorStyle == .cloud {
+                    chipRowLabel("云朵配色")
+                    LazyVGrid(
+                        columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())],
+                        spacing: 6
+                    ) {
+                        ForEach(CloudColorPalette.allCases) { palette in
+                            chipButton(
+                                title: palette.title,
+                                isSelected: store.preferences.cloudPalette == palette
+                            ) {
+                                store.preferences.cloudPalette = palette
+                            }
+                        }
+                    }
                 }
 
                 // Idle themes

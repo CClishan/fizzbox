@@ -330,7 +330,10 @@ public final class FizzBoxStore {
     }
 
     public func toggleHeroIndicatorStyle() {
-        preferences.heroIndicatorStyle = (preferences.heroIndicatorStyle == .octopus) ? .asterisk : .octopus
+        let styles = HeroIndicatorStyle.allCases
+        if let index = styles.firstIndex(of: preferences.heroIndicatorStyle) {
+            preferences.heroIndicatorStyle = styles[(index + 1) % styles.count]
+        }
         if !snapshot.isIdle {
             preferences.pinnedIdleTheme = nil
             preferences.workTheme = .glanceCard

@@ -192,6 +192,7 @@ struct StoreMergeAndTimeoutTests {
         #expect(decoded.bezelStyle == .ceramicWhite)
         #expect(decoded.heroIndicatorStyle == .asterisk)
         #expect(decoded.octopusPalette == .cream)
+        #expect(decoded.cloudPalette == .statusSync)
         #expect(decoded.pinnedIdleTheme == nil)
     }
 
@@ -229,11 +230,21 @@ struct StoreMergeAndTimeoutTests {
         #expect(visited == expected)
     }
 
+    @Test func legacySunIndicatorDecodesAsCloud() throws {
+        let decoded = try JSONDecoder().decode(
+            FizzBoxPreferences.self,
+            from: Data(#"{"heroIndicatorStyle":"sun"}"#.utf8)
+        )
+        #expect(decoded.heroIndicatorStyle == .cloud)
+    }
+
     @Test func triggerOctopusActionAndToggleIndicatorStyle() {
         let store = makeStore()
         #expect(store.preferences.heroIndicatorStyle == .asterisk)
         store.toggleHeroIndicatorStyle()
         #expect(store.preferences.heroIndicatorStyle == .octopus)
+        store.toggleHeroIndicatorStyle()
+        #expect(store.preferences.heroIndicatorStyle == .cloud)
         store.toggleHeroIndicatorStyle()
         #expect(store.preferences.heroIndicatorStyle == .asterisk)
 

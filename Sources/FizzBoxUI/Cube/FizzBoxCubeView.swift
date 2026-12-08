@@ -19,6 +19,7 @@ public struct FizzBoxCubeView: View {
     @State private var isHoverHUDVisible: Bool = false
     @State private var hoverHideTask: Task<Void, Never>?
     @State private var hoverGaze: CGPoint?
+    @State private var cloudPokeIndex: Int = 0
 
     public init(
         store: FizzBoxStore,
@@ -228,6 +229,20 @@ public struct FizzBoxCubeView: View {
         store.triggerOctopusAction(.easterEgg)
     }
 
+    private func cycleCloudPoke() {
+        let actions: [OctopusPokeAction] = [.bounce, .blink, .nod, .spin]
+        store.triggerOctopusAction(actions[cloudPokeIndex % actions.count])
+        cloudPokeIndex += 1
+    }
+
+    private func cycleHeroPoke() {
+        if store.preferences.heroIndicatorStyle == .cloud {
+            cycleCloudPoke()
+        } else {
+            cycleOctopusPoke()
+        }
+    }
+
     private func bezelThickness(for style: BezelStyle, side: CGFloat) -> CGFloat {
         switch style {
         case .obsidianBlack, .ceramicWhite:
@@ -342,7 +357,7 @@ public struct FizzBoxCubeView: View {
                     phaseOverride: phaseOverride,
                     gaze: isInteractive ? hoverGaze : nil,
                     octopusActionTrigger: isInteractive ? store.octopusActionTrigger : nil,
-                    onPokeOctopus: isInteractive ? { cycleOctopusPoke() } : nil
+                    onPokeOctopus: isInteractive ? { cycleHeroPoke() } : nil
                 )
             case .agentWeather:
                 AgentWeatherView(
@@ -401,12 +416,17 @@ public struct FizzBoxCubeView: View {
             }
 
             if !store.snapshot.isIdle {
+                let indicatorSymbol = switch store.preferences.heroIndicatorStyle {
+                case .octopus: "face.smiling"
+                case .asterisk: "asterisk"
+                case .cloud: "cloud"
+                }
                 hudButton(
-                    symbol: store.preferences.heroIndicatorStyle == .octopus ? "face.smiling" : "asterisk",
+                    symbol: indicatorSymbol,
                     side: btnSide,
                     iconSize: iconSize,
                     isHighlighted: isOctopusOnCard,
-                    helpText: "切换星花 / 3D 小章鱼"
+                    helpText: "切换右侧动态图标"
                 ) {
                     store.toggleHeroIndicatorStyle()
                 }

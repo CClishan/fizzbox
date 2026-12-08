@@ -315,10 +315,11 @@ public struct GlanceCardView: View {
 
             Spacer(minLength: 2 * s)
 
-            if preferences.heroIndicatorStyle == .octopus {
+            switch preferences.heroIndicatorStyle {
+            case .octopus:
                 octopusCompanion(scale: s, compact: isLongBottom)
                     .padding(.trailing, 1 * s)
-            } else {
+            case .asterisk:
                 AsteriskSpinner(
                     status: session.status,
                     size: asteriskSize,
@@ -326,6 +327,8 @@ public struct GlanceCardView: View {
                     isLiveAnimated: isLiveAnimated
                 )
                 .padding(.trailing, 2 * s)
+            case .cloud:
+                cloudCompanion(scale: s, compact: isLongBottom)
             }
         }
     }
@@ -367,6 +370,44 @@ public struct GlanceCardView: View {
         .animation(isLiveAnimated && !reduceMotion ? .spring(response: 0.4, dampingFraction: 0.7) : nil, value: count)
     }
 
+    private func cloudCompanion(scale: CGFloat, compact: Bool) -> some View {
+        let count = max(0, session.activeSubagentCount ?? 0)
+        let visibleCount = min(count, 4)
+        return VStack(spacing: 0) {
+            CloudIndicator(
+                status: session.status,
+                size: (compact ? 62.0 : 74.0) * scale,
+                palette: preferences.cloudPalette,
+                phaseOverride: phaseOverride,
+                isLiveAnimated: isLiveAnimated && !reduceMotion,
+                actionTrigger: octopusActionTrigger,
+                onPoke: onPokeOctopus
+            )
+
+            if visibleCount > 0 {
+                HStack(spacing: 2 * scale) {
+                    ForEach(0..<visibleCount, id: \.self) { index in
+                        CloudIndicator(
+                            status: .onIt,
+                            size: 15 * scale,
+                            palette: preferences.cloudPalette,
+                            phaseOverride: 0.18 * Double(index),
+                            isLiveAnimated: false
+                        )
+                    }
+                    if count > visibleCount {
+                        Text("+\(count - visibleCount)")
+                            .font(GlancePalette.monoFont(size: 8 * scale))
+                            .foregroundStyle(GlancePalette.creamInk.opacity(0.8))
+                    }
+                }
+                .offset(y: -5 * scale)
+            }
+        }
+        .padding(.trailing, 1 * scale)
+        .animation(isLiveAnimated && !reduceMotion ? .spring(response: 0.4, dampingFraction: 0.7) : nil, value: count)
+    }
+
     @ViewBuilder
     private func allowBackContent(scale s: CGFloat, contentWidth: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 8 * s) {
@@ -379,7 +420,8 @@ public struct GlanceCardView: View {
 
                 Spacer(minLength: 4 * s)
 
-                if preferences.heroIndicatorStyle == .octopus {
+                switch preferences.heroIndicatorStyle {
+                case .octopus:
                     OctopusMascotView(
                         status: .yourTurn,
                         palette: preferences.octopusPalette,
@@ -392,12 +434,23 @@ public struct GlanceCardView: View {
                         onPoke: onPokeOctopus
                     )
                     .padding(.trailing, 2 * s)
-                } else {
+                case .asterisk:
                     AsteriskSpinner(
                         status: .yourTurn,
                         size: 19 * s,
                         phaseOverride: phaseOverride,
                         isLiveAnimated: isLiveAnimated
+                    )
+                    .padding(.trailing, 4 * s)
+                case .cloud:
+                    CloudIndicator(
+                        status: .yourTurn,
+                        size: 36 * s,
+                        palette: preferences.cloudPalette,
+                        phaseOverride: phaseOverride,
+                        isLiveAnimated: isLiveAnimated,
+                        actionTrigger: octopusActionTrigger,
+                        onPoke: onPokeOctopus
                     )
                     .padding(.trailing, 4 * s)
                 }
@@ -454,7 +507,6 @@ public struct GlanceCardView: View {
         .frame(width: contentWidth, alignment: .leading)
     }
 }
-
 private struct BlinkingCaret: View {
     let color: Color
     let width: CGFloat

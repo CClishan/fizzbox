@@ -282,6 +282,12 @@ public enum MobileMirrorHTML {
       overflow: visible;
     }
 
+    .sky-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
     .mascot-group {
       display: grid;
       justify-items: center;
@@ -357,6 +363,21 @@ public enum MobileMirrorHTML {
       color: var(--bloom);
     }
 
+    .cloud-crew {
+      display: flex;
+      align-items: center;
+      gap: calc(2 * var(--u));
+      margin-top: calc(-5 * var(--u));
+      font: 600 calc(8 * var(--u)) var(--mono);
+      color: var(--cream);
+    }
+
+    .cloud-mini {
+      width: calc(15 * var(--u));
+      height: calc(15 * var(--u));
+      display: block;
+    }
+
     .mascot.mini {
       --avatar: 14;
       animation: mascotGrow 350ms cubic-bezier(0.18, 0.84, 0.26, 1) both;
@@ -380,6 +401,10 @@ public enum MobileMirrorHTML {
       animation: pulseFlower 2.4s ease-in-out infinite;
     }
 
+    .cloud-drift {
+      animation: cloudDrift 3.8s ease-in-out infinite;
+    }
+
     @keyframes spinFlower {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
@@ -388,6 +413,11 @@ public enum MobileMirrorHTML {
     @keyframes pulseFlower {
       0%, 100% { transform: scale(0.97); opacity: 0.92; }
       50% { transform: scale(1.06); opacity: 1; }
+    }
+
+    @keyframes cloudDrift {
+      0%, 100% { transform: translateX(-2%); }
+      50% { transform: translateX(2%); }
     }
 
     .allow-wrap {
@@ -629,6 +659,15 @@ public enum MobileMirrorHTML {
       idle: '#7F97B3'
     };
 
+    const CLOUD_PALETTES = {
+      ink: { body: '#3B3547', eye: '#FFFDF7' },
+      cream: { body: '#F1EADD', eye: '#161513' },
+      violet: { body: '#6438FF', eye: '#FFF8FF' },
+      coral: { body: '#FF5C48', eye: '#FFF9F5' },
+      mint: { body: '#0F9F7A', eye: '#F5FFF9' },
+      amber: { body: '#FFBE3D', eye: '#2B1B00' }
+    };
+
     const HEADLINES = {
       on_it: ['on', 'it.'],
       team_work: ['team', 'work.'],
@@ -701,6 +740,27 @@ public enum MobileMirrorHTML {
       return `<svg class="asterisk-svg ${cls}" viewBox="0 0 100 100" style="filter:drop-shadow(0 0 10px ${color}66)">${lines}<circle cx="50" cy="50" r="9" fill="${color}"/></svg>`;
     }
 
+    function cloudSVG(color, cls, eye) {
+      const body = 'M13.09 87.25L12.95 82.84L13.40 78.93L15.49 72.33L17.69 68.40L20.51 64.84L23.93 61.72L28.85 58.68L30.00 48.27L31.37 44.08L34.37 38.42L38.85 33.11L43.97 29.18L50.24 26.22L58.43 24.59L65.21 24.91L71.19 26.46L75.03 28.17L81.75 32.47L85.86 31.22L90.16 30.63L94.53 30.74L98.86 31.55L104.79 33.94L108.50 36.39L113.06 40.91L116.64 46.84L118.53 52.98L119.31 61.68L123.94 65.72L127.72 70.99L130.11 76.89L131.07 83.12L130.48 89.83L129.24 93.97L127.61 97.45L123.62 102.87L118.81 106.91L114.95 109.01L108.84 110.92L101.81 111.31L95.76 110.32L93.85 110.93L89.12 114.70L83.65 117.42L77.25 119.11L72.98 119.47L66.83 118.95L60.92 117.24L57.10 115.42L51.79 111.64L50.12 110.96L43.98 112.26L37.36 112.14L32.95 111.17L27.04 108.60L21.55 104.46L17.50 99.56L14.66 93.89Z';
+      const eyes = [
+        'M60.05 62.65L61.81 63.54L63.20 64.93L64.09 66.69L64.40 68.63L64.40 83.64L64.09 85.58L63.20 87.34L61.81 88.73L60.05 89.62L58.11 89.93L56.16 89.62L54.41 88.73L53.02 87.34L52.12 85.58L51.81 83.64L51.81 68.63L52.12 66.69L53.02 64.93L54.41 63.54L56.16 62.65L58.11 62.34Z',
+        'M87.84 62.65L89.59 63.54L90.98 64.93L91.88 66.69L92.19 68.63L92.19 83.64L91.88 85.58L90.98 87.34L89.59 88.73L87.84 89.62L85.89 89.93L83.95 89.62L82.19 88.73L80.80 87.34L79.91 85.58L79.60 83.64L79.60 68.63L79.91 66.69L80.80 64.93L82.19 63.54L83.95 62.65L85.89 62.34Z'
+      ];
+      const ink = eye || eyeInk(color);
+      const eyePaths = eyes.map(d => `<path d="${d}" fill="${ink}"/>`).join('');
+      return `<svg class="sky-svg ${cls}" viewBox="11 22 122 100"><path d="${body}" fill="${color}"/>${eyePaths}</svg>`;
+    }
+
+    function eyeInk(color) {
+      const match = /^#?([0-9a-f]{6})$/i.exec(String(color).trim());
+      if (!match) return '#161513';
+      const value = parseInt(match[1], 16);
+      const r = (value >> 16) / 255;
+      const g = ((value >> 8) & 255) / 255;
+      const b = (value & 255) / 255;
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.42 ? '#161513' : '#FFFDF7';
+    }
+
     function escapeHTML(str) {
       return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
     }
@@ -719,9 +779,27 @@ public enum MobileMirrorHTML {
     function companion(session, accent, compact = false, allow = false) {
       const count = session.status === 'team_work' && Number.isInteger(session.activeSubagentCount)
         ? Math.max(session.activeSubagentCount, 0) : 0;
-      if (state.preferences.heroIndicatorStyle !== 'octopus') {
-        const animation = ['on_it', 'team_work'].includes(session.status) ? 'spin' :
-          (['all_set', 'your_turn', 'over_to_you'].includes(session.status) ? 'pulse' : '');
+      const style = state.preferences.heroIndicatorStyle;
+      const animation = ['on_it', 'team_work'].includes(session.status) ? 'spin' :
+        (['all_set', 'your_turn', 'over_to_you'].includes(session.status) ? 'pulse' : '');
+      if (style === 'cloud') {
+        const size = allow ? 36 : compact ? 62 : 74;
+        const visible = Math.min(count, 4);
+        const cloudClass = animation === 'pulse' ? 'pulse' : 'cloud-drift';
+        const palette = CLOUD_PALETTES[state.preferences.cloudPalette];
+        const body = palette ? palette.body : accent;
+        const eye = palette ? palette.eye : eyeInk(accent);
+        const crew = visible
+          ? `<div class="cloud-crew">${Array.from({ length: visible }, () =>
+              `<span class="cloud-mini">${cloudSVG(body, '', eye)}</span>`
+            ).join('')}${count > visible ? `<span>+${count - visible}</span>` : ''}</div>`
+          : '';
+        return `<div class="mascot-group" data-mood="${escapeHTML(session.status)}" style="--avatar:${size}" aria-hidden="true">
+          <div class="asterisk-wrap" style="--lamp:${size}">${cloudSVG(body, cloudClass, eye)}</div>
+          ${crew}
+        </div>`;
+      }
+      if (style !== 'octopus') {
         const size = allow ? 19 : compact ? 30 : 35;
         return `<div class="asterisk-wrap" style="--lamp:${size}" aria-hidden="true">${asteriskSVG(accent, animation)}</div>`;
       }
@@ -730,8 +808,8 @@ public enum MobileMirrorHTML {
       const visible = Math.min(count, 4);
       const minis = '<span class="mascot mini" data-palette="violet"></span>'.repeat(visible);
       const extra = count > visible ? `<span>+${count - visible}</span>` : '';
-      const size = allow ? 26 : compact ? 52 : 60;
-      return `<div class="mascot-group" data-mood="${escapeHTML(session.status)}" style="--avatar:${size}" aria-hidden="true">
+      const mascotSize = allow ? 26 : compact ? 52 : 60;
+      return `<div class="mascot-group" data-mood="${escapeHTML(session.status)}" style="--avatar:${mascotSize}" aria-hidden="true">
         <span class="mascot" data-palette="${palette}"></span>
         ${visible ? `<div class="mascot-crew">${minis}${extra}</div>` : ''}
       </div>`;
