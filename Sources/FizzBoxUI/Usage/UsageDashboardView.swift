@@ -3,6 +3,8 @@ import Foundation
 import SwiftUI
 
 public struct UsageDashboardView: View {
+    @Environment(\.appFontStyle) private var appFontStyle
+
     public var store: FizzBoxStore
     public var now: Date
     public var isLiveInteractive: Bool
@@ -104,7 +106,7 @@ public struct UsageDashboardView: View {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 8.5, weight: .bold))
                         Text(s.tasksLabel)
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 10.5, weight: .semibold, style: appFontStyle))
                     }
                     .foregroundStyle(UsagePalette.ink.opacity(0.85))
                     .padding(.horizontal, 8)
@@ -119,12 +121,12 @@ public struct UsageDashboardView: View {
             } else {
                 HStack(spacing: 6) {
                     Text(s.dashboardTitle)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 14, weight: .bold, style: appFontStyle))
                         .foregroundStyle(UsagePalette.ink)
 
                     if snapshot?.isDemoData == true {
                         Text(s.demoBadge)
-                            .font(.system(size: 7.5, weight: .black, design: .monospaced))
+                            .font(GlancePalette.monoFont(size: 7.5, weight: .black, style: appFontStyle))
                             .tracking(0.6)
                             .foregroundStyle(UsagePalette.emerald)
                             .padding(.horizontal, 5)
@@ -258,7 +260,7 @@ public struct UsageDashboardView: View {
                     Image(systemName: compactListMode ? "list.bullet.rectangle" : "circle.grid.2x2")
                         .font(.system(size: 9, weight: .semibold))
                     Text(s.overview)
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 10, weight: .semibold, style: appFontStyle))
                         .fixedSize(horizontal: true, vertical: false)
                 }
                 .foregroundStyle(selectedProvider == nil ? UsagePalette.ink : UsagePalette.muted)
@@ -335,7 +337,7 @@ public struct UsageDashboardView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) {
                     Text(provider.displayName)
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 10, weight: .bold, style: appFontStyle))
                         .foregroundStyle(UsagePalette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -388,17 +390,17 @@ public struct UsageDashboardView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(String(format: "%.2f", balance))
-                        .font(.system(size: 21, weight: .bold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 21, weight: .bold, style: appFontStyle))
                         .monospacedDigit()
                         .foregroundStyle(UsagePalette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(provider.balanceCurrency ?? "USD")
-                        .font(.system(size: 8, weight: .bold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 8, weight: .bold, style: appFontStyle))
                         .foregroundStyle(UsagePalette.muted)
                 }
                 Text(s.balanceLabel)
-                    .font(.system(size: 8, weight: .medium))
+                    .font(AppFontRegistry.font(size: 8, weight: .medium, style: appFontStyle))
                     .foregroundStyle(UsagePalette.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -446,14 +448,14 @@ public struct UsageDashboardView: View {
                     .padding(7)
 
                 Text("\(Int(remaining.rounded()))%")
-                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 9.5, weight: .bold, style: appFontStyle))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink)
             }
             .frame(width: 46, height: 46)
 
             Text(caption)
-                .font(.system(size: 7, weight: .semibold))
+                .font(AppFontRegistry.font(size: 7, weight: .semibold, style: appFontStyle))
                 .foregroundStyle(UsagePalette.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -495,7 +497,7 @@ public struct UsageDashboardView: View {
                 }
 
                 Text("\(Int(centerPercent.rounded()))%")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 11, weight: .bold, style: appFontStyle))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink)
             }
@@ -551,7 +553,7 @@ public struct UsageDashboardView: View {
                     .rotationEffect(.degrees(-90))
                     .shadow(color: tint.opacity(0.5), radius: 3)
                 Text(text)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 13, weight: .bold, style: appFontStyle))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink)
                     .minimumScaleFactor(0.6)
@@ -560,7 +562,7 @@ public struct UsageDashboardView: View {
             .frame(width: 56, height: 56)
 
             Text(windowLabel(s, provider: provider, window: window))
-                .font(.system(size: 7.5, weight: .semibold))
+                .font(AppFontRegistry.font(size: 7.5, weight: .semibold, style: appFontStyle))
                 .foregroundStyle(UsagePalette.muted)
                 .lineLimit(1)
         }
@@ -580,7 +582,7 @@ public struct UsageDashboardView: View {
     private func tokenOverview(_ s: AppStrings, snapshot: UsageDashboardSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(s.tokenOverview)
-                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                .font(AppFontRegistry.font(size: 10.5, weight: .bold, style: appFontStyle))
                 .foregroundStyle(UsagePalette.ink.opacity(0.9))
 
             HStack(spacing: 6) {
@@ -597,10 +599,11 @@ public struct UsageDashboardView: View {
     private func tokenMetric(label: String, tokens: Int64) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 8, weight: .medium))
+                .font(AppFontRegistry.font(size: 8, weight: .medium, style: appFontStyle))
                 .foregroundStyle(UsagePalette.muted)
+                .shadow(color: .black.opacity(0.45), radius: 1.5, x: 0, y: 0.5)
             Text(UsageFormatter.compactTokens(tokens))
-                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .font(AppFontRegistry.font(size: 16, weight: .bold, style: appFontStyle))
                 .monospacedDigit()
                 .foregroundStyle(UsagePalette.ink)
                 .lineLimit(1)
@@ -615,7 +618,7 @@ public struct UsageDashboardView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(s.shareTitle)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 10.5, weight: .bold, style: appFontStyle))
                     .foregroundStyle(UsagePalette.ink.opacity(0.9))
 
                 Spacer(minLength: 0)
@@ -625,14 +628,11 @@ public struct UsageDashboardView: View {
                         shareRange = range
                     } label: {
                         Text(range.rawValue)
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .foregroundStyle(shareRange == range ? UsagePalette.ink : UsagePalette.muted)
+                            .font(GlancePalette.monoFont(size: 8, weight: .bold, style: appFontStyle))
+                            .foregroundStyle(shareRange == range ? Color.white : Color.white.opacity(0.80))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
-                            .background(
-                                Capsule()
-                                    .fill(Color.white.opacity(shareRange == range ? 0.14 : 0.04))
-                            )
+                            .background(segmentedPillBackground(isSelected: shareRange == range))
                     }
                     .buttonStyle(.plain)
                 }
@@ -662,8 +662,10 @@ public struct UsageDashboardView: View {
                             .frame(width: 4.5, height: 4.5)
                         Text(s.sourceShortName(slice.provider))
                             .foregroundStyle(UsagePalette.muted)
+                            .shadow(color: .black.opacity(0.45), radius: 1.5, x: 0, y: 0.5)
                         Text("\(Int(slice.sharePercent.rounded()))%")
                             .foregroundStyle(UsagePalette.ink.opacity(0.9))
+                            .shadow(color: .black.opacity(0.45), radius: 1.5, x: 0, y: 0.5)
                     }
                     .font(.system(size: 8.5, weight: .semibold, design: .rounded))
                     .lineLimit(1)
@@ -676,6 +678,7 @@ public struct UsageDashboardView: View {
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink.opacity(0.8))
                     .lineLimit(1)
+                    .shadow(color: .black.opacity(0.45), radius: 1.5, x: 0, y: 0.5)
             }
             .minimumScaleFactor(0.72)
         }
@@ -739,7 +742,7 @@ public struct UsageDashboardView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(s.activityTitle)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 10.5, weight: .bold, style: appFontStyle))
                     .foregroundStyle(UsagePalette.ink.opacity(0.9))
 
                 Spacer(minLength: 0)
@@ -749,14 +752,11 @@ public struct UsageDashboardView: View {
                         heatmapMode = mode
                     } label: {
                         Text(s.heatmapMode(mode))
-                            .font(.system(size: 8, weight: .bold, design: .rounded))
-                            .foregroundStyle(heatmapMode == mode ? UsagePalette.ink : UsagePalette.muted)
+                            .font(AppFontRegistry.font(size: 8, weight: .bold, style: appFontStyle))
+                            .foregroundStyle(heatmapMode == mode ? Color.white : Color.white.opacity(0.80))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
-                            .background(
-                                Capsule()
-                                    .fill(Color.white.opacity(heatmapMode == mode ? 0.14 : 0.04))
-                            )
+                            .background(segmentedPillBackground(isSelected: heatmapMode == mode))
                     }
                     .buttonStyle(.plain)
                 }
@@ -786,9 +786,10 @@ public struct UsageDashboardView: View {
         return HStack(spacing: 0) {
             ForEach(labels, id: \.0) { label in
                 Text(label.1)
-                    .font(.system(size: 7.5, weight: .medium))
+                    .font(AppFontRegistry.font(size: 7.5, weight: .medium, style: appFontStyle))
                     .foregroundStyle(UsagePalette.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .shadow(color: .black.opacity(0.45), radius: 1.5, x: 0, y: 0.5)
             }
         }
     }
@@ -802,7 +803,7 @@ public struct UsageDashboardView: View {
                     HStack(spacing: 6) {
                         AgentIconView(agent: provider.provider.agentKind, size: 15)
                         Text(provider.displayName)
-                            .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                            .font(AppFontRegistry.font(size: 11.5, weight: .bold, style: appFontStyle))
                             .foregroundStyle(UsagePalette.ink)
                         if let plan = provider.planLabel {
                             Text(plan)
@@ -812,7 +813,7 @@ public struct UsageDashboardView: View {
                         Spacer(minLength: 0)
                         if isBalanceOnly, let balance = provider.balanceAmount {
                             Text("\(s.balanceShort) \(UsageFormatter.currency(balance, code: provider.balanceCurrency ?? "USD"))")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .font(AppFontRegistry.font(size: 10, weight: .bold, style: appFontStyle))
                                 .monospacedDigit()
                                 .foregroundStyle(UsagePalette.ink.opacity(0.9))
                         }
@@ -839,14 +840,14 @@ public struct UsageDashboardView: View {
         let countdownText = countdown == "soon" ? s.soonLabel : (countdown ?? "—")
         return HStack(spacing: 7) {
             Text(s.windowLabel(window.label))
-                .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                .font(AppFontRegistry.font(size: 9.5, weight: .semibold, style: appFontStyle))
                 .foregroundStyle(UsagePalette.ink.opacity(0.85))
                 .frame(width: 58, alignment: .leading)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
             Text(countdownText)
-                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                .font(GlancePalette.monoFont(size: 8.5, weight: .medium, style: appFontStyle))
                 .foregroundStyle(UsagePalette.muted)
                 .frame(width: 42, alignment: .trailing)
 
@@ -867,7 +868,7 @@ public struct UsageDashboardView: View {
             .frame(height: 5)
 
             Text("\(Int(remaining.rounded()))%")
-                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .font(AppFontRegistry.font(size: 10, weight: .bold, style: appFontStyle))
                 .monospacedDigit()
                 .foregroundStyle(UsagePalette.ink)
                 .frame(width: 30, alignment: .trailing)
@@ -898,7 +899,7 @@ public struct UsageDashboardView: View {
             HStack(spacing: 6) {
                 AgentIconView(agent: provider.provider.agentKind, size: 16)
                 Text(provider.displayName)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 14, weight: .bold, style: appFontStyle))
                     .foregroundStyle(UsagePalette.ink)
                 if !provider.hasLiveQuota {
                     Text(s.localTelemetry)
@@ -927,7 +928,7 @@ public struct UsageDashboardView: View {
 
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(percentText)
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(AppFontRegistry.font(size: 26, weight: .bold, style: appFontStyle))
                             .monospacedDigit()
                             .foregroundStyle(UsagePalette.ink)
                             .lineLimit(1)
@@ -1063,7 +1064,7 @@ public struct UsageDashboardView: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(UsagePalette.muted)
                 Text(UsageFormatter.currency(provider.estimatedCost30dUSD))
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 20, weight: .bold, style: appFontStyle))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink)
                     .lineLimit(1)
@@ -1114,7 +1115,7 @@ public struct UsageDashboardView: View {
                     .font(.system(size: 8, weight: .medium))
                     .foregroundStyle(UsagePalette.muted)
                 Text(UsageFormatter.currency(provider.estimatedCostLatestUSD))
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 16, weight: .bold, style: appFontStyle))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink)
                     .lineLimit(1)
@@ -1135,8 +1136,9 @@ public struct UsageDashboardView: View {
                     ? s.sourcesCount(snapshot.providers.count)
                     : s.updatedAt(GlancePalette.formattedClock(snapshot.updatedAt))
             )
-            .font(.system(size: 8.5, weight: .medium, design: .rounded))
+            .font(AppFontRegistry.font(size: 8.5, weight: .medium, style: appFontStyle))
             .foregroundStyle(UsagePalette.muted)
+            .shadow(color: .black.opacity(0.45), radius: 1.5, x: 0, y: 0.5)
 
             Spacer(minLength: 0)
 
@@ -1182,7 +1184,7 @@ public struct UsageDashboardView: View {
                 .fill(Color.white.opacity(0.14))
                 .frame(width: 6, height: 6)
             Text(s.scanning)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .font(AppFontRegistry.font(size: 10, weight: .medium, style: appFontStyle))
                 .foregroundStyle(UsagePalette.muted)
         }
         .frame(maxWidth: .infinity)
@@ -1234,6 +1236,14 @@ public struct UsageDashboardView: View {
         UsageProviderPalette.color(for: provider)
     }
 
+    private func segmentedPillBackground(isSelected: Bool) -> some View {
+        let fill = isSelected ? Color.white.opacity(0.22) : Color.black.opacity(0.28)
+        let stroke = isSelected ? Color.white.opacity(0.32) : Color.white.opacity(0.14)
+        return Capsule()
+            .fill(fill)
+            .overlay(Capsule().stroke(stroke, lineWidth: 0.6))
+    }
+
     private func localArc(provider: ProviderUsageSummary, maxMonthTokens: Int64) -> Double {
         UsageProviderPalette.localArc(tokens: provider.monthTokens, maxTokens: maxMonthTokens)
     }
@@ -1260,7 +1270,7 @@ enum UsageProviderPalette {
 
 private enum UsagePalette {
     static let ink = Color(hex: 0xF5F7FA)
-    static let muted = Color(hex: 0x8E95A4)
+    static let muted = Color.white.opacity(0.78)
     static let emerald = Color(hex: 0x00EE4E)
     static let amber = Color(hex: 0xD4D91E)
     static let coral = Color(hex: 0xF04438)
@@ -1294,6 +1304,7 @@ private struct UsageHeatmapCanvas: View {
                 )
                 let rect = CGRect(origin: origin, size: CGSize(width: cell, height: cell))
                 let path = Path(roundedRect: rect, cornerRadius: cell * 0.24)
+                context.fill(path, with: .color(Color.black.opacity(0.26)))
                 let raw = index < values.count ? values[index] : 0
                 let intensity = maxValue > 0 ? raw / maxValue : 0
                 let columnFade = 0.45 + 0.55 * min(1, Double(column) / 6.0)

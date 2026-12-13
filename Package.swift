@@ -18,7 +18,8 @@ let package = Package(
         ),
         .target(
             name: "FizzBoxUI",
-            dependencies: ["FizzBoxCore"]
+            dependencies: ["FizzBoxCore"],
+            resources: [.process("Resources")]
         ),
         .executableTarget(
             name: "FizzBoxApp",

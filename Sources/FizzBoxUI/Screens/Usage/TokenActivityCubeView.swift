@@ -2,6 +2,8 @@ import FizzBoxCore
 import SwiftUI
 
 public struct TokenActivityCubeView: View {
+    @Environment(\.appFontStyle) private var appFontStyle
+
     public var usage: UsageDashboardSnapshot?
     public var now: Date
     public var isGlassBackdrop: Bool
@@ -34,7 +36,7 @@ public struct TokenActivityCubeView: View {
                 } else {
                     Spacer()
                     Text(strings.scanning)
-                        .font(.system(size: max(7, 8.5 * s), weight: .medium, design: .rounded))
+                        .font(AppFontRegistry.font(size: max(7, 8.5 * s), weight: .medium, style: appFontStyle))
                         .foregroundStyle(Color.white.opacity(0.58))
                     Spacer()
                 }
@@ -48,7 +50,7 @@ public struct TokenActivityCubeView: View {
         VStack(alignment: .leading, spacing: 2 * s) {
             HStack(spacing: 5 * s) {
                 Text(strings.tokensHeader)
-                    .font(.system(size: max(6.5, 7.5 * s), weight: .bold, design: .monospaced))
+                    .font(GlancePalette.monoFont(size: max(6.5, 7.5 * s), weight: .bold, style: appFontStyle))
                     .tracking(0.8)
                     .foregroundStyle(Color.white.opacity(0.55))
 
@@ -56,10 +58,10 @@ public struct TokenActivityCubeView: View {
 
                 HStack(spacing: 3 * s) {
                     Text("1D")
-                        .font(.system(size: max(6, 7 * s), weight: .bold, design: .monospaced))
+                        .font(GlancePalette.monoFont(size: max(6, 7 * s), weight: .bold, style: appFontStyle))
                         .foregroundStyle(Color.white.opacity(0.5))
                     Text(UsageFormatter.compactTokens(usage?.totals.day ?? 0))
-                        .font(.system(size: max(6.5, 7.5 * s), weight: .bold, design: .rounded))
+                        .font(AppFontRegistry.font(size: max(6.5, 7.5 * s), weight: .bold, style: appFontStyle))
                         .monospacedDigit()
                         .foregroundStyle(Color.white.opacity(0.86))
                 }
@@ -73,7 +75,7 @@ public struct TokenActivityCubeView: View {
             }
 
             Text(UsageFormatter.compactTokens(usage?.totals.month ?? 0))
-                .font(.system(size: max(14, 22 * s), weight: .bold, design: .rounded))
+                .font(AppFontRegistry.font(size: max(14, 22 * s), weight: .bold, style: appFontStyle))
                 .monospacedDigit()
                 .foregroundStyle(Color.white)
                 .lineLimit(1)
@@ -126,7 +128,7 @@ public struct TokenActivityCubeView: View {
             .frame(height: 14 * s)
 
             Text(legend(shares: shares, strings: strings))
-                .font(.system(size: max(6.5, 7.5 * s), weight: .medium, design: .rounded))
+                .font(AppFontRegistry.font(size: max(6.5, 7.5 * s), weight: .medium, style: appFontStyle))
                 .foregroundStyle(Color.white.opacity(0.56))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

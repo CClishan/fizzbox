@@ -32,16 +32,27 @@ public enum GlancePalette {
         max(0.6, sideLength / 212.0)
     }
 
-    public static func heroFont(size: CGFloat) -> Font {
-        .system(size: size, weight: .bold, design: .rounded)
+    public static func heroFont(size: CGFloat, style: AppFontStyle = .systemRounded) -> Font {
+        AppFontRegistry.font(size: size, weight: .bold, style: style)
     }
 
-    public static func uiFont(size: CGFloat, weight: Font.Weight = .medium) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+    public static func uiFont(
+        size: CGFloat,
+        weight: Font.Weight = .medium,
+        style: AppFontStyle = .systemRounded
+    ) -> Font {
+        AppFontRegistry.font(size: size, weight: weight, style: style)
     }
 
-    public static func monoFont(size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+    public static func monoFont(
+        size: CGFloat,
+        weight: Font.Weight = .semibold,
+        style: AppFontStyle = .systemRounded
+    ) -> Font {
+        guard style != .systemRounded else {
+            return .system(size: size, weight: weight, design: .monospaced)
+        }
+        return AppFontRegistry.font(size: size, weight: weight, style: style, monospacedDigits: true)
     }
 
     public static func formattedClock(_ date: Date) -> String {

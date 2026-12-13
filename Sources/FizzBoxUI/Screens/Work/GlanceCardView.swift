@@ -138,7 +138,7 @@ public struct GlanceCardView: View {
                     )
 
                     Text(tagText)
-                        .font(GlancePalette.uiFont(size: 10.5 * s, weight: .bold))
+                        .font(GlancePalette.uiFont(size: 10.5 * s, weight: .bold, style: preferences.fontStyle))
                         .tracking(0.5 * s)
                         .foregroundStyle(GlancePalette.fullOrangeInk.opacity(0.9))
                         .lineLimit(1)
@@ -148,13 +148,13 @@ public struct GlanceCardView: View {
                     if isLiveAnimated {
                         TimelineView(.everyMinute) { context in
                             Text(GlancePalette.formattedClock(context.date))
-                                .font(GlancePalette.monoFont(size: 10.5 * s, weight: .bold))
+                                .font(GlancePalette.monoFont(size: 10.5 * s, weight: .bold, style: preferences.fontStyle))
                                 .monospacedDigit()
                                 .foregroundStyle(GlancePalette.fullOrangeInk.opacity(0.84))
                         }
                     } else {
                         Text(GlancePalette.formattedClock(now))
-                            .font(GlancePalette.monoFont(size: 10.5 * s, weight: .bold))
+                            .font(GlancePalette.monoFont(size: 10.5 * s, weight: .bold, style: preferences.fontStyle))
                             .monospacedDigit()
                             .foregroundStyle(GlancePalette.fullOrangeInk.opacity(0.84))
                     }
@@ -164,12 +164,12 @@ public struct GlanceCardView: View {
 
                 VStack(alignment: .leading, spacing: -10 * s) {
                     Text(session.status.headlineTop)
-                        .font(GlancePalette.heroFont(size: 45 * s))
+                        .font(GlancePalette.heroFont(size: 45 * s, style: preferences.fontStyle))
                         .tracking(-1.8 * s)
                         .foregroundStyle(GlancePalette.fullOrangeInk)
                         .lineLimit(1)
                     Text(session.status.headlineBottom)
-                        .font(GlancePalette.heroFont(size: 45 * s))
+                        .font(GlancePalette.heroFont(size: 45 * s, style: preferences.fontStyle))
                         .tracking(-1.8 * s)
                         .foregroundStyle(GlancePalette.fullOrangeInk)
                         .lineLimit(1)
@@ -179,7 +179,7 @@ public struct GlanceCardView: View {
 
                 HStack(alignment: .bottom, spacing: 4 * s) {
                     Text(session.title)
-                        .font(GlancePalette.uiFont(size: 13 * s, weight: .semibold))
+                        .font(GlancePalette.uiFont(size: 13 * s, weight: .semibold, style: preferences.fontStyle))
                         .foregroundStyle(GlancePalette.fullOrangeInk.opacity(0.95))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -290,7 +290,7 @@ public struct GlanceCardView: View {
         switch (session.status, session.activeSubagentSummary) {
         case (.teamWork, let summary?):
             Text(summary)
-                .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
+                .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold, style: preferences.fontStyle))
                 .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
                 .monospacedDigit()
         case (.allSet, _), (.checkIn, _):
@@ -327,7 +327,7 @@ public struct GlanceCardView: View {
                     .foregroundStyle(GlancePalette.slateTimePhrase)
             }
         }
-        .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
+        .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold, style: preferences.fontStyle))
         .monospacedDigit()
     }
 
@@ -389,14 +389,14 @@ public struct GlanceCardView: View {
         HStack(alignment: .center, spacing: 6 * s) {
             VStack(alignment: .leading, spacing: verticalSpacing) {
                 Text(session.status.headlineTop)
-                    .font(GlancePalette.heroFont(size: heroSize))
+                    .font(GlancePalette.heroFont(size: heroSize, style: preferences.fontStyle))
                     .tracking(-1.4 * s)
                     .foregroundStyle(GlancePalette.creamInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
 
                 Text(session.status.headlineBottom)
-                    .font(GlancePalette.heroFont(size: heroSize))
+                    .font(GlancePalette.heroFont(size: heroSize, style: preferences.fontStyle))
                     .tracking(-1.4 * s)
                     .foregroundStyle(session.status.accentColor)
                     .lineLimit(1)
@@ -452,7 +452,7 @@ public struct GlanceCardView: View {
                 }
                 if count > visibleCount {
                     Text("+\(count - visibleCount)")
-                        .font(GlancePalette.monoFont(size: 8 * scale))
+                        .font(GlancePalette.monoFont(size: 8 * scale, style: preferences.fontStyle))
                         .foregroundStyle(session.status.accentColor)
                 }
             }
@@ -488,7 +488,7 @@ public struct GlanceCardView: View {
                     }
                     if count > visibleCount {
                         Text("+\(count - visibleCount)")
-                            .font(GlancePalette.monoFont(size: 8 * scale))
+                            .font(GlancePalette.monoFont(size: 8 * scale, style: preferences.fontStyle))
                             .foregroundStyle(GlancePalette.creamInk.opacity(0.8))
                     }
                 }
@@ -505,7 +505,7 @@ public struct GlanceCardView: View {
         VStack(alignment: .leading, spacing: 8 * s) {
             HStack(alignment: .center, spacing: 6 * s) {
                 Text("allow.")
-                    .font(GlancePalette.heroFont(size: 26 * s))
+                    .font(GlancePalette.heroFont(size: 26 * s, style: preferences.fontStyle))
                     .tracking(-0.9 * s)
                     .foregroundStyle(GlancePalette.yourTurnCoral)
                     .lineLimit(1)
@@ -553,7 +553,7 @@ public struct GlanceCardView: View {
             if let summary = session.promptSummary?.trimmingCharacters(in: .whitespacesAndNewlines),
                !summary.isEmpty {
                 let summaryText = Text(summary)
-                    .font(GlancePalette.uiFont(size: 13 * s, weight: .semibold))
+                    .font(GlancePalette.uiFont(size: 13 * s, weight: .semibold, style: preferences.fontStyle))
                     .foregroundStyle(GlancePalette.creamInk)
                     .lineSpacing(2.5 * s)
                     .lineLimit(3)
@@ -604,7 +604,7 @@ public struct GlanceCardView: View {
             Spacer(minLength: 4 * s)
 
             Text(session.title)
-                .font(GlancePalette.uiFont(size: 11 * s, weight: .medium))
+                .font(GlancePalette.uiFont(size: 11 * s, weight: .medium, style: preferences.fontStyle))
                 .foregroundStyle(
                     isGlass
                         ? GlancePalette.creamInk.opacity(0.78)
@@ -624,7 +624,7 @@ public struct GlanceCardView: View {
             if let projectName = session.projectName?.trimmingCharacters(in: .whitespacesAndNewlines),
                !projectName.isEmpty {
                 Text(projectName)
-                    .font(GlancePalette.monoFont(size: 9.5 * s, weight: .medium))
+                    .font(GlancePalette.monoFont(size: 9.5 * s, weight: .medium, style: preferences.fontStyle))
                     .foregroundStyle(
                         preferences.bezelStyle == .nativeGlass
                             ? GlancePalette.creamInk.opacity(0.72)
@@ -636,7 +636,7 @@ public struct GlanceCardView: View {
             }
 
             Text(session.title)
-                .font(GlancePalette.uiFont(size: 13 * s, weight: .semibold))
+                .font(GlancePalette.uiFont(size: 13 * s, weight: .semibold, style: preferences.fontStyle))
                 .foregroundStyle(GlancePalette.creamInk.opacity(0.95))
                 .lineSpacing(1.5 * s)
                 .lineLimit(2)

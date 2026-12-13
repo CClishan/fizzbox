@@ -155,6 +155,34 @@ public enum WindowLevelMode: String, Codable, Sendable, CaseIterable, Identifiab
     }
 }
 
+public enum AppFontStyle: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
+    case allo
+    case alloFriendly
+    case systemRounded
+    case monospaced
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .allo: return "Allo"
+        case .alloFriendly: return "Allo 圆润"
+        case .systemRounded: return "系统圆体"
+        case .monospaced: return "等宽"
+        }
+    }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .allo: return "Allo"
+        case .alloFriendly: return "Allo Friendly"
+        case .systemRounded: return "SF Rounded"
+        case .monospaced: return "SF Mono"
+        }
+    }
+}
+
 public enum AlertCardStyle: String, Codable, Sendable, CaseIterable, Identifiable {
     case darkFlip
     case fullOrange
@@ -329,6 +357,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
     public var demoMode: Bool
     public var cubeUsageOverlay: CubeUsageOverlayMode
     public var language: AppLanguage
+    public var fontStyle: AppFontStyle
 
     public init(
         workTheme: WorkScreenTheme = .glanceCard,
@@ -346,7 +375,8 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         showPixelGridOverlay: Bool = true,
         demoMode: Bool = false,
         cubeUsageOverlay: CubeUsageOverlayMode = .none,
-        language: AppLanguage = .zhHans
+        language: AppLanguage = .zhHans,
+        fontStyle: AppFontStyle = .allo
     ) {
         self.workTheme = workTheme
         self.idleTheme = idleTheme
@@ -364,6 +394,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.demoMode = demoMode
         self.cubeUsageOverlay = cubeUsageOverlay
         self.language = language
+        self.fontStyle = fontStyle
     }
 
     public init(from decoder: Decoder) throws {
@@ -385,6 +416,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.demoMode = try container.decodeIfPresent(Bool.self, forKey: .demoMode) ?? defaults.demoMode
         self.cubeUsageOverlay = try container.decodeIfPresent(CubeUsageOverlayMode.self, forKey: .cubeUsageOverlay) ?? defaults.cubeUsageOverlay
         self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? defaults.language
+        self.fontStyle = try container.decodeIfPresent(AppFontStyle.self, forKey: .fontStyle) ?? .allo
     }
 }
 

@@ -2,6 +2,8 @@ import FizzBoxCore
 import SwiftUI
 
 public struct ClockStandbyView: View {
+    @Environment(\.appFontStyle) private var appFontStyle
+
     public let stats: DailyStats
     public let now: Date
     public var isLiveAnimated: Bool
@@ -60,7 +62,7 @@ public struct ClockStandbyView: View {
                             colorOverride: GlancePalette.slateTimePhrase.opacity(0.82)
                         )
                         Text("no sessions")
-                            .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
+                            .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold, style: appFontStyle))
                             .foregroundStyle(GlancePalette.slateTimePhrase)
                             .padding(.horizontal, isGlassBackdrop ? 6.5 * s : 0)
                             .padding(.vertical, isGlassBackdrop ? 2.5 * s : 0)
@@ -95,7 +97,7 @@ public struct ClockStandbyView: View {
                     HStack(alignment: .center, spacing: 4 * s) {
                         VStack(alignment: .leading, spacing: -15 * s) {
                             Text(GlancePalette.formattedClockHours(date))
-                                .font(GlancePalette.heroFont(size: 58 * s))
+                                .font(GlancePalette.heroFont(size: 58 * s, style: appFontStyle))
                                 .monospacedDigit()
                                 .tracking(-2.4 * s)
                                 .foregroundStyle(
@@ -119,7 +121,7 @@ public struct ClockStandbyView: View {
                                     y: 1
                                 )
                             Text(GlancePalette.formattedClockMinutes(date))
-                                .font(GlancePalette.heroFont(size: 58 * s))
+                                .font(GlancePalette.heroFont(size: 58 * s, style: appFontStyle))
                                 .monospacedDigit()
                                 .tracking(-2.4 * s)
                                 .foregroundStyle(
@@ -180,7 +182,7 @@ public struct ClockStandbyView: View {
 
                     HStack(spacing: 5 * s) {
                         Text(GlancePalette.formattedWeekday(date))
-                            .font(GlancePalette.uiFont(size: 12.5 * s, weight: .bold))
+                            .font(GlancePalette.uiFont(size: 12.5 * s, weight: .bold, style: appFontStyle))
                             .foregroundStyle(GlancePalette.allSetLime)
                             .shadow(
                                 color: .black.opacity(isGlassBackdrop ? 0.45 : 0),
@@ -189,7 +191,7 @@ public struct ClockStandbyView: View {
                                 y: 0.5 * s
                             )
                         Text(GlancePalette.formattedMonthDay(date))
-                            .font(GlancePalette.uiFont(size: 12.5 * s, weight: .medium))
+                            .font(GlancePalette.uiFont(size: 12.5 * s, weight: .medium, style: appFontStyle))
                             .foregroundStyle(GlancePalette.creamInk.opacity(0.9))
                             .shadow(
                                 color: .black.opacity(isGlassBackdrop ? 0.45 : 0),

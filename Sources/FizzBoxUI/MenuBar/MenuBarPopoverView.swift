@@ -25,6 +25,8 @@ public enum PopoverTab: String, CaseIterable, Identifiable, Sendable {
 }
 
 public struct MenuBarPopoverView: View {
+    @Environment(\.appFontStyle) private var appFontStyle
+
     @Bindable public var store: FizzBoxStore
     public var onToggleCube: (() -> Void)?
     public var onSnapToBottomCenter: (() -> Void)?
@@ -88,6 +90,7 @@ public struct MenuBarPopoverView: View {
             }
         }
         .foregroundStyle(GlancePalette.creamInk)
+        .environment(\.appFontStyle, store.preferences.fontStyle)
         .preferredColorScheme(.dark)
         .onDisappear {
             copyResetTask?.cancel()
@@ -165,7 +168,7 @@ public struct MenuBarPopoverView: View {
 
             HStack(spacing: 6) {
                 Text("FizzBox")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: 14, weight: .bold, style: appFontStyle))
                     .foregroundStyle(GlancePalette.creamInk)
 
                 statusPill
@@ -209,7 +212,7 @@ public struct MenuBarPopoverView: View {
                     selectTab(tab)
                 } label: {
                     Text(tab.title(in: language))
-                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 9.5, weight: .semibold, style: appFontStyle))
                         .foregroundStyle(
                             selectedTab == tab
                                 ? GlancePalette.creamInk
@@ -276,7 +279,7 @@ public struct MenuBarPopoverView: View {
         }
 
         return Text(text)
-            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .font(AppFontRegistry.font(size: 10, weight: .bold, style: appFontStyle))
             .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -452,7 +455,7 @@ public struct MenuBarPopoverView: View {
                             .foregroundStyle(GlancePalette.slateTimePhrase)
 
                         Text(s.activeSessionsTitle(store.snapshot.sessions.count))
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(AppFontRegistry.font(size: 11, weight: .bold, style: appFontStyle))
                             .foregroundStyle(GlancePalette.mutedCreamInk)
 
                         if !isSessionsExpanded {
@@ -532,7 +535,7 @@ public struct MenuBarPopoverView: View {
                                             .frame(width: 6, height: 6)
 
                                         Text(session.status.label(in: language))
-                                            .font(.system(size: 10.5, weight: .bold))
+                                            .font(AppFontRegistry.font(size: 10.5, weight: .bold, style: appFontStyle))
                                             .foregroundStyle(session.status.accentColor)
 
                                         if session.orchestratedByT3 {
@@ -548,7 +551,7 @@ public struct MenuBarPopoverView: View {
 
                                         if let proj = session.projectName, !proj.isEmpty {
                                             Text(proj)
-                                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                                .font(GlancePalette.monoFont(size: 10, weight: .medium, style: appFontStyle))
                                                 .foregroundStyle(GlancePalette.slateTimePhrase)
                                                 .lineLimit(1)
                                         }
@@ -556,13 +559,13 @@ public struct MenuBarPopoverView: View {
                                         Spacer()
 
                                         Text(session.formattedDuration())
-                                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                            .font(GlancePalette.monoFont(size: 10, weight: .semibold, style: appFontStyle))
                                             .monospacedDigit()
                                             .foregroundStyle(GlancePalette.mutedCreamInk)
                                     }
 
                                     Text(session.title)
-                                        .font(.system(size: 11.5, weight: .medium))
+                                        .font(AppFontRegistry.font(size: 11.5, weight: .medium, style: appFontStyle))
                                         .foregroundStyle(GlancePalette.creamInk)
                                         .lineLimit(1)
                                         .truncationMode(.tail)
@@ -731,6 +734,18 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
+                chipRowLabel(s.fontStyleLabel)
+                HStack(spacing: 6) {
+                    ForEach(AppFontStyle.allCases) { style in
+                        chipButton(
+                            title: style.title(in: language),
+                            isSelected: store.preferences.fontStyle == style
+                        ) {
+                            store.preferences.fontStyle = style
+                        }
+                    }
+                }
+
                 chipRowLabel(s.alertStyleLabel)
                 HStack(spacing: 6) {
                     ForEach(AlertCardStyle.allCases) { alertStyle in
@@ -813,7 +828,7 @@ public struct MenuBarPopoverView: View {
                 .fill(found ? GlancePalette.allSetLime : Color.white.opacity(0.24))
                 .frame(width: 6, height: 6)
             Text(name)
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(AppFontRegistry.font(size: 10.5, weight: .semibold, style: appFontStyle))
                 .foregroundStyle(found ? GlancePalette.creamInk : GlancePalette.stillThereMist)
                 .lineLimit(1)
         }
@@ -850,7 +865,7 @@ public struct MenuBarPopoverView: View {
                     .fill(installed ? GlancePalette.allSetLime : GlancePalette.stillThereMist.opacity(0.5))
                     .frame(width: 6, height: 6)
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(AppFontRegistry.font(size: 11.5, weight: .medium, style: appFontStyle))
                     .foregroundStyle(GlancePalette.creamInk)
             }
 
@@ -893,7 +908,7 @@ public struct MenuBarPopoverView: View {
                             NSWorkspace.shared.open(url)
                         } label: {
                             Text(baseURL)
-                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .font(GlancePalette.monoFont(size: 11, weight: .semibold, style: appFontStyle))
                                 .foregroundStyle(GlancePalette.onItLavender)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -902,7 +917,7 @@ public struct MenuBarPopoverView: View {
                         .help(s.openPhoneMirrorHelp)
                     } else {
                         Text(baseURL)
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .font(GlancePalette.monoFont(size: 11, weight: .semibold, style: appFontStyle))
                             .foregroundStyle(GlancePalette.onItLavender)
                     }
 
@@ -940,7 +955,7 @@ public struct MenuBarPopoverView: View {
                         .foregroundStyle(GlancePalette.slateTimePhrase)
 
                     Text(store.snapshot.pairingCode)
-                        .font(.system(size: 13, weight: .bold, design: .monospaced))
+                        .font(GlancePalette.monoFont(size: 13, weight: .bold, style: appFontStyle))
                         .tracking(1.6)
                         .foregroundStyle(GlancePalette.creamInk)
                         .padding(.horizontal, 8)
@@ -1013,7 +1028,7 @@ public struct MenuBarPopoverView: View {
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(GlancePalette.slateTimePhrase)
                     Text(title)
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(AppFontRegistry.font(size: 11, weight: .bold, style: appFontStyle))
                         .foregroundStyle(GlancePalette.mutedCreamInk)
                 }
 
@@ -1025,7 +1040,7 @@ public struct MenuBarPopoverView: View {
 
     private func chipRowLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 10, weight: .semibold))
+            .font(AppFontRegistry.font(size: 10, weight: .semibold, style: appFontStyle))
             .foregroundStyle(GlancePalette.slateTimePhrase)
     }
 
@@ -1096,7 +1111,7 @@ public struct MenuBarPopoverView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
                 }
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .font(AppFontRegistry.font(size: 10.5, weight: .semibold, style: appFontStyle))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
                 .padding(.horizontal, 6)

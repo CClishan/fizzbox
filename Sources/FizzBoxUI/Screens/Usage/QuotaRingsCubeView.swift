@@ -2,6 +2,8 @@ import FizzBoxCore
 import SwiftUI
 
 public struct QuotaRingsCubeView: View {
+    @Environment(\.appFontStyle) private var appFontStyle
+
     public var usage: UsageDashboardSnapshot?
     public var now: Date
     public var isGlassBackdrop: Bool
@@ -45,7 +47,7 @@ public struct QuotaRingsCubeView: View {
     private func header(scale s: CGFloat, strings: AppStrings) -> some View {
         HStack(spacing: 4 * s) {
             Text(strings.quotaHeader)
-                .font(.system(size: max(6.5, 7.5 * s), weight: .bold, design: .monospaced))
+                .font(GlancePalette.monoFont(size: max(6.5, 7.5 * s), weight: .bold, style: appFontStyle))
                 .tracking(0.8)
                 .foregroundStyle(Color.white.opacity(0.55))
 
@@ -57,7 +59,7 @@ public struct QuotaRingsCubeView: View {
             Spacer(minLength: 0)
 
             Image(systemName: "arrow.up.left.and.arrow.down.right")
-                .font(.system(size: max(7, 8 * s), weight: .semibold))
+                .font(AppFontRegistry.font(size: max(7, 8 * s), weight: .semibold, style: appFontStyle))
                 .foregroundStyle(Color.white.opacity(0.45))
         }
     }
@@ -124,7 +126,7 @@ public struct QuotaRingsCubeView: View {
                     .shadow(color: tint.opacity(0.5), radius: 2.5 * s)
 
                 Text(ringText(provider: provider, primary: primary, isBalance: isBalance))
-                    .font(.system(size: max(8, 12 * s), weight: .bold, design: .rounded))
+                    .font(AppFontRegistry.font(size: max(8, 12 * s), weight: .bold, style: appFontStyle))
                     .monospacedDigit()
                     .foregroundStyle(Color(hex: 0xF5F7FA))
                     .lineLimit(1)
@@ -135,7 +137,7 @@ public struct QuotaRingsCubeView: View {
 
             HStack(spacing: 3 * s) {
                 Text(provider.provider.shortName)
-                    .font(.system(size: max(6.5, 8 * s), weight: .semibold, design: .rounded))
+                    .font(AppFontRegistry.font(size: max(6.5, 8 * s), weight: .semibold, style: appFontStyle))
                     .foregroundStyle(Color.white.opacity(0.66))
                     .lineLimit(1)
 
@@ -161,13 +163,13 @@ public struct QuotaRingsCubeView: View {
         let cost = snapshot.providers.first(where: \.isPrimary)?.estimatedCost30dUSD ?? 0
         return HStack(spacing: 4 * s) {
             Text(strings.activityToday(UsageFormatter.compactTokens(snapshot.totals.day)))
-                .font(.system(size: max(6.5, 8 * s), weight: .semibold, design: .rounded))
+                .font(AppFontRegistry.font(size: max(6.5, 8 * s), weight: .semibold, style: appFontStyle))
                 .foregroundStyle(Color.white.opacity(0.52))
 
             Spacer(minLength: 0)
 
             Text(cost > 0 ? UsageFormatter.currency(cost) : strings.activity30d(UsageFormatter.compactTokens(snapshot.totals.month)))
-                .font(.system(size: max(6.5, 8 * s), weight: .bold, design: .rounded))
+                .font(AppFontRegistry.font(size: max(6.5, 8 * s), weight: .bold, style: appFontStyle))
                 .monospacedDigit()
                 .foregroundStyle(Color.white.opacity(0.82))
         }
@@ -179,7 +181,7 @@ public struct QuotaRingsCubeView: View {
                 .fill(Color.white.opacity(0.12))
                 .frame(width: max(5, 6 * s), height: max(5, 6 * s))
             Text(strings.scanning)
-                .font(.system(size: max(7, 8.5 * s), weight: .medium, design: .rounded))
+                .font(AppFontRegistry.font(size: max(7, 8.5 * s), weight: .medium, style: appFontStyle))
                 .foregroundStyle(Color.white.opacity(0.58))
         }
     }

@@ -99,6 +99,7 @@ public struct FizzBoxCubeView: View {
             scale: scale
         )
         .background(Color.clear)
+        .environment(\.appFontStyle, store.preferences.fontStyle)
     }
 
     @ViewBuilder

@@ -40,7 +40,9 @@ private struct UsageDashboardPanelRootView: View {
         return ZStack(alignment: .top) {
             NativeGlassPopoverBackdrop(
                 isLiveInteractive: true,
-                translucentGradient: true
+                translucentGradient: true,
+                cornerRadius: Self.cornerRadius,
+                showsBorder: true
             )
 
             if layout.contentHeight > layout.maxAllowedHeight {
@@ -53,20 +55,7 @@ private struct UsageDashboardPanelRootView: View {
         }
         .frame(width: Self.panelWidth, height: height, alignment: .top)
         .clipShape(shape)
-        .overlay(
-            shape.stroke(
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(0.34),
-                        Color.white.opacity(0.10),
-                        Color.white.opacity(0.24)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 1.0
-            )
-        )
+        .environment(\.appFontStyle, store.preferences.fontStyle)
         .onChange(of: height, initial: true) { _, newHeight in
             onHeightChange(newHeight)
         }

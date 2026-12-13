@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-VERSION="${FIZZBOX_VERSION:-0.3.1}"
+VERSION="${FIZZBOX_VERSION:-0.3.2}"
 BUILD_NUMBER="${FIZZBOX_BUILD:-1}"
 
 INSTALL_TO_APPLICATIONS=false
@@ -43,6 +43,19 @@ fi
 
 if [ -f "$ROOT_DIR/web/assets/agents/LICENSE-LobeHub.txt" ]; then
     cp "$ROOT_DIR/web/assets/agents/LICENSE-LobeHub.txt" "$RESOURCES_DIR/LICENSE-LobeHub.txt"
+fi
+
+if [ -d "$ROOT_DIR/.build/release/FizzBox_FizzBoxUI.bundle" ]; then
+    cp -R "$ROOT_DIR/.build/release/FizzBox_FizzBoxUI.bundle" "$RESOURCES_DIR/"
+fi
+
+if [ -f "$ROOT_DIR/Sources/FizzBoxUI/Resources/Fonts/AlloVariable.ttf" ]; then
+    mkdir -p "$RESOURCES_DIR/Fonts"
+    cp "$ROOT_DIR/Sources/FizzBoxUI/Resources/Fonts/AlloVariable.ttf" "$RESOURCES_DIR/Fonts/AlloVariable.ttf"
+fi
+
+if [ -f "$ROOT_DIR/Sources/FizzBoxUI/Resources/Fonts/OFL-Allo.txt" ]; then
+    cp "$ROOT_DIR/Sources/FizzBoxUI/Resources/Fonts/OFL-Allo.txt" "$RESOURCES_DIR/OFL-Allo.txt"
 fi
 
 cat > "$CONTENTS_DIR/Info.plist" <<PLIST

@@ -178,6 +178,7 @@ public struct AppStrings: Sendable {
     public var cloudPaletteLabel: String { zh ? "云朵配色" : "Cloud colors" }
     public var idleScreenLabel: String { zh ? "待机画面" : "Idle screen" }
     public var sizeLabel: String { zh ? "尺寸" : "Size" }
+    public var fontStyleLabel: String { zh ? "字体" : "Font" }
     public var windowLevelLabel: String { zh ? "窗口层级" : "Window level" }
     public var alertStyleLabel: String { zh ? "提醒风格" : "Alert style" }
     public var autoRotateLabel: String { zh ? "多会话自动轮播" : "Auto-rotate sessions" }

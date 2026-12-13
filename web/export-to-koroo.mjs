@@ -47,6 +47,20 @@ for (const name of readdirSync(agentsDir).sort()) {
   });
 }
 
+const fontsDir = join(HERE, "assets", "fonts");
+if (!existsSync(fontsDir)) {
+  console.error(`Missing fonts directory: ${fontsDir}`);
+  process.exit(1);
+}
+
+for (const name of readdirSync(fontsDir).sort()) {
+  if (!name.endsWith(".woff2") && name !== "OFL-Allo.txt") continue;
+  files.push({
+    from: join(fontsDir, name),
+    to: join(FIZZBOX_PUBLIC, "fonts", basename(name)),
+  });
+}
+
 const missingSources = files.filter((file) => !existsSync(file.from));
 if (missingSources.length) {
   console.error("Missing source files:");

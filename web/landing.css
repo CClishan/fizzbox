@@ -1,3 +1,19 @@
+@font-face {
+  font-family: "Allo";
+  src: url("/fizzbox/fonts/AlloVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Allo Friendly";
+  src: url("/fizzbox/fonts/AlloVariableFriendly.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --paper: #000;
   --paper-soft: #050505;
@@ -49,7 +65,7 @@
   --orange: #f06a28;
   --green: #7ce3a8;
   --max: 1120px;
-  --sans: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", sans-serif;
+  --sans: "Allo", "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -101,6 +117,10 @@ html[data-theme="light"] {
   --tile-shadow: rgba(15, 23, 42, 0.14);
 }
 
+html[data-font="friendly"] {
+  --sans: "Allo Friendly", "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", sans-serif;
+}
+
 *,
 *::before,
 *::after {
@@ -123,6 +143,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 500 16px/1.55 var(--sans);
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
