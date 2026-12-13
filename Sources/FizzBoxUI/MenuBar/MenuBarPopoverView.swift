@@ -1121,11 +1121,11 @@ private struct PopoverUsageDashboard: View {
 
     var body: some View {
         Group {
-            if isLiveInteractive, contentHeight > 680 {
+            if isLiveInteractive, contentHeight > 660 {
                 ScrollView(.vertical, showsIndicators: false) {
                     dashboard
                 }
-                .frame(height: 680)
+                .frame(height: 660)
             } else {
                 dashboard
             }

@@ -307,25 +307,41 @@ public struct NativeGlassPopoverBackdrop: View {
     public var statusAccent: Color?
     public var isLiveInteractive: Bool
     public var translucentGradient: Bool
+    public var cornerRadius: CGFloat
+    public var contentWidth: CGFloat
+    public var contentHeight: CGFloat?
+    public var anchorsToMenuBar: Bool
 
     public init(
         statusAccent: Color? = nil,
         isLiveInteractive: Bool = true,
-        translucentGradient: Bool = true
+        translucentGradient: Bool = true,
+        cornerRadius: CGFloat = 16,
+        contentWidth: CGFloat = 432,
+        contentHeight: CGFloat? = nil,
+        anchorsToMenuBar: Bool = false
     ) {
         self.statusAccent = statusAccent
         self.isLiveInteractive = isLiveInteractive
         self.translucentGradient = translucentGradient
+        self.cornerRadius = cornerRadius
+        self.contentWidth = contentWidth
+        self.contentHeight = contentHeight
+        self.anchorsToMenuBar = anchorsToMenuBar
     }
 
     public var body: some View {
         ZStack {
             if isLiveInteractive {
-                WindowGlassAccessor()
+                WindowGlassAccessor(
+                    contentWidth: contentWidth,
+                    contentHeight: contentHeight,
+                    anchorsToMenuBar: anchorsToMenuBar
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
 
-                PopoverGlassHost()
+                PopoverGlassHost(cornerRadius: cornerRadius)
 
                 smokeGradient
 
@@ -338,6 +354,21 @@ public struct NativeGlassPopoverBackdrop: View {
                     startRadius: 1,
                     endRadius: 340
                 )
+
+                popoverShape
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.24),
+                                Color.white.opacity(0.08),
+                                Color.white.opacity(0.16)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.9
+                    )
+                    .allowsHitTesting(false)
             } else {
                 smokeGradient
 
@@ -351,7 +382,7 @@ public struct NativeGlassPopoverBackdrop: View {
                     endRadius: 300
                 )
 
-                Rectangle()
+                popoverShape
                     .fill(
                         LinearGradient(
                             colors: [
@@ -365,7 +396,7 @@ public struct NativeGlassPopoverBackdrop: View {
                     .frame(height: 20)
                     .frame(maxHeight: .infinity, alignment: .top)
 
-                Rectangle()
+                popoverShape
                     .fill(
                         LinearGradient(
                             colors: [
@@ -379,7 +410,7 @@ public struct NativeGlassPopoverBackdrop: View {
                     .frame(height: 1)
                     .frame(maxHeight: .infinity, alignment: .bottom)
 
-                Rectangle()
+                popoverShape
                     .strokeBorder(
                         LinearGradient(
                             colors: [
@@ -406,10 +437,15 @@ public struct NativeGlassPopoverBackdrop: View {
                 )
             }
         }
+        .clipShape(popoverShape)
+    }
+
+    private var popoverShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     }
 
     private var smokeGradient: some View {
-        Rectangle()
+        popoverShape
             .fill(
                 LinearGradient(
                     stops: smokeStops,
@@ -546,17 +582,21 @@ private struct HUDGlassHost: NSViewRepresentable {
 }
 
 private struct PopoverGlassHost: View {
+    let cornerRadius: CGFloat
+
     var body: some View {
         if #available(macOS 26.0, *) {
-            PopoverGlassNSView()
+            PopoverGlassNSView(cornerRadius: cornerRadius)
         } else {
-            PopoverVisualEffectNSView()
+            PopoverVisualEffectNSView(cornerRadius: cornerRadius)
         }
     }
 }
 
 @available(macOS 26.0, *)
 private struct PopoverGlassNSView: NSViewRepresentable {
+    let cornerRadius: CGFloat
+
     func makeNSView(context: Context) -> NSGlassEffectView {
         let view = NSGlassEffectView()
         configure(view)
@@ -570,6 +610,7 @@ private struct PopoverGlassNSView: NSViewRepresentable {
     private func configure(_ view: NSGlassEffectView) {
         view.style = .clear
         view.appearance = NSAppearance(named: .darkAqua)
+        view.cornerRadius = cornerRadius
         view.tintColor = nil
         if #available(macOS 27.0, *) {
             view.effectIsInteractive = false
@@ -578,6 +619,8 @@ private struct PopoverGlassNSView: NSViewRepresentable {
 }
 
 private struct PopoverVisualEffectNSView: NSViewRepresentable {
+    let cornerRadius: CGFloat
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.appearance = NSAppearance(named: .darkAqua)
@@ -585,20 +628,84 @@ private struct PopoverVisualEffectNSView: NSViewRepresentable {
         view.blendingMode = .behindWindow
         view.state = .active
         view.wantsLayer = true
+        view.layer?.cornerRadius = cornerRadius
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
         return view
     }
 
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.layer?.cornerRadius = cornerRadius
+        nsView.layer?.cornerCurve = .continuous
+        nsView.layer?.masksToBounds = true
+    }
+}
+
+enum PopoverGlassFrame {
+    static func target(
+        current: NSRect,
+        visibleFrame: NSRect,
+        targetWidth: CGFloat,
+        targetHeight: CGFloat?
+    ) -> NSRect {
+        let menuBarGap = visibleFrame.maxY - current.maxY
+        let topY = menuBarGap > 10 ? visibleFrame.maxY - 6 : min(current.maxY, visibleFrame.maxY)
+        let requestedHeight = ceil(targetHeight ?? current.height)
+        let availableHeight = max(240, topY - visibleFrame.minY - 8)
+        let clampedHeight = min(requestedHeight, availableHeight)
+        return NSRect(
+            x: current.origin.x,
+            y: topY - clampedHeight,
+            width: targetWidth,
+            height: clampedHeight
+        )
+    }
+
+    static func requiresUpdate(current: NSRect, target: NSRect) -> Bool {
+        let deltas = [
+            abs(target.origin.x - current.origin.x),
+            abs(target.origin.y - current.origin.y),
+            abs(target.width - current.width),
+            abs(target.height - current.height)
+        ]
+        return deltas.contains { $0 > 0.5 }
+    }
 }
 
 private final class WindowGlassHostingView: NSView {
+    var targetWidth: CGFloat = 432
+    var targetHeight: CGFloat?
+    var anchorsToMenuBar: Bool = false
+    private var isApplyingFrame: Bool = false
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         nil
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self)
         applyWindowGlass()
+        window?.invalidateShadow()
+        guard let window else { return }
+        let notifications: [Notification.Name] = [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didResizeNotification,
+            NSWindow.didMoveNotification
+        ]
+        for name in notifications {
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(windowFrameDidChange),
+                name: name,
+                object: window
+            )
+        }
+        schedulePin()
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     func applyWindowGlass() {
@@ -606,16 +713,65 @@ private final class WindowGlassHostingView: NSView {
         window.isOpaque = false
         window.backgroundColor = .clear
     }
+
+    func syncTargets(width: CGFloat, height: CGFloat?) {
+        targetWidth = width
+        targetHeight = height
+        pinToMenuBar()
+        schedulePin()
+    }
+
+    func pinToMenuBar() {
+        guard let window else { return }
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        guard anchorsToMenuBar else { return }
+        guard let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else {
+            return
+        }
+        let target = PopoverGlassFrame.target(
+            current: window.frame,
+            visibleFrame: visibleFrame,
+            targetWidth: targetWidth,
+            targetHeight: targetHeight
+        )
+        guard PopoverGlassFrame.requiresUpdate(current: window.frame, target: target) else { return }
+        isApplyingFrame = true
+        defer { isApplyingFrame = false }
+        window.setFrame(target, display: true, animate: false)
+        window.invalidateShadow()
+    }
+
+    @objc private func windowFrameDidChange() {
+        guard !isApplyingFrame else { return }
+        schedulePin()
+    }
+
+    private func schedulePin() {
+        DispatchQueue.main.async { [weak self] in
+            self?.pinToMenuBar()
+        }
+    }
 }
 
 private struct WindowGlassAccessor: NSViewRepresentable {
+    let contentWidth: CGFloat
+    let contentHeight: CGFloat?
+    let anchorsToMenuBar: Bool
+
     func makeNSView(context: Context) -> WindowGlassHostingView {
         let view = WindowGlassHostingView()
+        view.targetWidth = contentWidth
+        view.targetHeight = contentHeight
+        view.anchorsToMenuBar = anchorsToMenuBar
         view.applyWindowGlass()
+        view.pinToMenuBar()
         return view
     }
 
     func updateNSView(_ nsView: WindowGlassHostingView, context: Context) {
+        nsView.anchorsToMenuBar = anchorsToMenuBar
         nsView.applyWindowGlass()
+        nsView.syncTargets(width: contentWidth, height: contentHeight)
     }
 }

@@ -82,7 +82,7 @@ Install to `/Applications`:
 Package a distributable DMG, ZIP, and SHA-256 file:
 
 ```bash
-./scripts/package-release.sh 0.3.0 1
+./scripts/package-release.sh 0.3.1 1
 ```
 
 Artifacts are written to `dist/release/`.

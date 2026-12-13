@@ -54,6 +54,7 @@ final class FizzBoxAppDelegate: NSObject, NSApplicationDelegate {
 struct FizzBoxApp: App {
     @NSApplicationDelegateAdaptor(FizzBoxAppDelegate.self) private var appDelegate
     @State private var menuTab: PopoverTab = .usage
+    @State private var popoverContentHeight: CGFloat = 0
 
     private var runtime: AppRuntime {
         FizzBoxAppDelegate.sharedRuntime
@@ -120,12 +121,27 @@ struct FizzBoxApp: App {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { height in
+                if abs(popoverContentHeight - height) > 0.5 {
+                    popoverContentHeight = height
+                }
+            }
             .background {
                 NativeGlassPopoverBackdrop(
                     statusAccent: popoverAccent,
-                    translucentGradient: menuTab == .usage
+                    translucentGradient: menuTab == .usage,
+                    cornerRadius: 16,
+                    contentWidth: 432,
+                    contentHeight: popoverContentHeight > 80 ? popoverContentHeight : nil,
+                    anchorsToMenuBar: true
                 )
             }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(width: 432, alignment: .top)
+            .frame(maxHeight: .infinity, alignment: .top)
             .containerBackground(Color.clear, for: .window)
             .preferredColorScheme(.dark)
         } label: {

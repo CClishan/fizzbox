@@ -8,7 +8,7 @@
     <title>FizzBox — 轮到你了，还告诉你在等什么</title>
     <meta
       name="description"
-      content="Mac 桌面上的 1:1 OLED 小方屏：实时 Agent 状态、本地 Quota / Token 看板、原生 Liquid Glass、EN / 中切换与 iPhone 局域网副屏。"
+      content="一块放在 Mac 桌面角落的小方屏：谁在干活、谁卡住等你点允许、额度还剩多少，抬眼就知道。纯本地运行，中英双语。"
     />
     <link rel="canonical" href="https://koroo.top/fizzbox" />
     <link rel="icon" type="image/svg+xml" href="/fizzbox/favicon.svg" />
@@ -27,7 +27,7 @@
                   ? "light"
                   : "dark";
           document.documentElement.dataset.theme = theme;
-          document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#f5efe4" : "#000000");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#f6f8fc" : "#000000");
           if (param === "light" || param === "dark") {
             window.localStorage.setItem("fizzbox-theme", theme);
           }
@@ -42,7 +42,7 @@
     <meta property="og:title" content="FizzBox — 轮到你了，还告诉你在等什么" />
     <meta
       property="og:description"
-      content="一块放在 Mac 桌面上的 OLED 小方屏：Agent 状态、本地 Quota / Token 用量、原生 Liquid Glass 与 EN / 中切换，抬眼就知道。"
+      content="一块放在 Mac 桌面角落的小方屏：谁在干活、谁等你点允许、额度还剩多少，抬眼就知道。纯本地运行。"
     />
     <meta property="og:image" content="https://koroo.top/previews/lab/fizzbox.webp" />
     <meta property="og:image:width" content="1280" />
@@ -53,7 +53,7 @@
     <meta name="twitter:title" content="FizzBox — 轮到你了，还告诉你在等什么" />
     <meta
       name="twitter:description"
-      content="一块放在 Mac 桌面上的 OLED 小方屏：Agent 状态、本地 Quota / Token 用量、原生 Liquid Glass 与 EN / 中切换，抬眼就知道。"
+      content="一块放在 Mac 桌面角落的小方屏：谁在干活、谁等你点允许、额度还剩多少，抬眼就知道。纯本地运行。"
     />
     <meta name="twitter:image" content="https://koroo.top/previews/lab/fizzbox.webp" />
 
@@ -101,8 +101,8 @@
         <div class="container">
           <p class="eyebrow">
             <span class="eyebrow-star" aria-hidden="true">✳</span>
-            <span class="lang-zh">不只是提醒</span>
-            <span class="lang-en">More than a notification</span>
+            <span class="lang-zh">不只是个提醒弹窗</span>
+            <span class="lang-en">More than a popup</span>
           </p>
 
           <h1>
@@ -111,26 +111,26 @@
           </h1>
 
           <p class="hero-lede">
-            <span class="lang-zh">它坐在 Mac 桌面上，实时看着你常用的编码 Agent，也在本地读着 Quota 与 Token 用量。原生 macOS Liquid Glass，中英双语随手切换；哪个在跑、哪个等你批，抬眼就知道。</span>
-            <span class="lang-en">A native macOS Liquid Glass cube that watches your coding agents and reads Quota &amp; Token usage locally. Switch EN / 中 anytime. Know who’s running and who’s waiting, at a glance.</span>
+            <span class="lang-zh">一块放在 Mac 桌面角落的小方屏。Claude、Codex 这些 AI 谁在干活、谁卡住等你点允许、额度还剩多少，不用切窗口，抬眼就知道。</span>
+            <span class="lang-en">A small desk display for your Mac. See which coding agent is working, which one is waiting on you, and how much quota is left — without switching windows.</span>
           </p>
 
           <div class="hero-actions">
             <a class="btn-primary" href="https://github.com/CClishan/fizzbox/releases/latest/download/FizzBox-macOS.dmg">
-              <span class="lang-zh">下载 macOS 版</span>
-              <span class="lang-en">Download for Mac</span>
+              <span class="lang-zh">下载到 Mac</span>
+              <span class="lang-en">Download FizzBox</span>
               <span aria-hidden="true">↓</span>
             </a>
             <a class="btn-text" href="https://github.com/CClishan/fizzbox">
-              <span class="lang-zh">查看源码</span>
-              <span class="lang-en">View source</span>
+              <span class="lang-zh">看源码</span>
+              <span class="lang-en">See the code</span>
               <span aria-hidden="true">↗</span>
             </a>
           </div>
 
           <p class="hero-meta">
-            <span class="lang-zh">Apple Silicon · macOS 15+ · 本地用量采集 · 原生 Liquid Glass · EN / 中</span>
-            <span class="lang-en">Apple Silicon · macOS 15+ · Local usage telemetry · Native Liquid Glass · EN / 中</span>
+            <span class="lang-zh">Apple Silicon · macOS 15+ · 纯本地运行 · 原生毛玻璃 · 中英双语</span>
+            <span class="lang-en">Apple Silicon · macOS 15+ · Runs locally · Native glass · English &amp; Chinese</span>
           </p>
 
           <div class="hero-stage">
@@ -144,9 +144,9 @@
                 />
                 <figcaption>
                   <strong class="lang-zh">先用大字提醒你</strong>
-                  <strong class="lang-en">The big type gets your attention</strong>
-                  <span class="lang-zh">your turn. · 正在等你批准</span>
-                  <span class="lang-en">your turn. · waiting on approval</span>
+                  <strong class="lang-en">Big type gets you first</strong>
+                  <span class="lang-zh">your turn. · 有事等你拍板</span>
+                  <span class="lang-en">your turn. · something needs your call</span>
                 </figcaption>
               </figure>
 
@@ -167,10 +167,10 @@
                   loading="lazy"
                 />
                 <figcaption>
-                  <strong class="lang-zh">再把简短原因翻出来</strong>
-                  <strong class="lang-en">Then it shows you why</strong>
-                  <span class="lang-zh">allow. · 不用切回窗口猜</span>
-                  <span class="lang-en">allow. · no window switching required</span>
+                  <strong class="lang-zh">再翻出来告诉你在问啥</strong>
+                  <strong class="lang-en">Then it shows what it’s asking</strong>
+                  <span class="lang-zh">allow. · 不用切窗口猜</span>
+                  <span class="lang-en">allow. · no window guesswork</span>
                 </figcaption>
               </figure>
             </div>
@@ -182,10 +182,10 @@
               <path d="m8.5 12 2.3 2.3 4.8-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
             <p>
-              <strong class="lang-zh">它只看，不碰。</strong>
-              <strong class="lang-en">It watches. It never acts.</strong>
-              <span class="lang-zh">不会替你点允许，不回答问题，也不改你的审批设置。批准仍在 Agent 自己的窗口里完成。</span>
-              <span class="lang-en">It won’t approve commands, answer prompts, or change your approval settings. Approvals still happen in the agent’s own window.</span>
+              <strong class="lang-zh">它只看，不替你做决定。</strong>
+              <strong class="lang-en">It only watches. It never decides for you.</strong>
+              <span class="lang-zh">不会偷偷点允许，不替你回消息，也不动你的权限设置。真要批准，还是回你自己的窗口点。</span>
+              <span class="lang-en">It won’t quietly approve, answer for you, or touch your permission settings. The real approval still happens in your own window.</span>
             </p>
           </aside>
         </div>
@@ -196,16 +196,16 @@
           <div class="section-head">
             <p class="eyebrow">
               <span class="eyebrow-star" aria-hidden="true">✳</span>
-              <span class="lang-zh">看一眼就懂</span>
-              <span class="lang-en">Readable at a glance</span>
+              <span class="lang-zh">不用猜</span>
+              <span class="lang-en">No guesswork</span>
             </p>
             <h2>
-              <span class="lang-zh">看颜色，<span class="h2-muted">就知道进度</span></span>
-              <span class="lang-en">Read the color.<span class="h2-muted"> Know the state.</span></span>
+              <span class="lang-zh">看颜色，<span class="h2-muted">就知道干到哪了</span></span>
+              <span class="lang-en">Just read the color.<span class="h2-muted"> You’ll know where it’s at.</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">不用切窗口，也不用猜那个转圈到底转到哪了。</span>
-              <span class="lang-en">No tab hopping. No guessing what that spinner is doing.</span>
+              <span class="lang-zh">不用切来切去，也不用盯着转圈干等。</span>
+              <span class="lang-en">No switching windows. No staring at a spinner.</span>
             </p>
           </div>
 
@@ -222,10 +222,10 @@
               </div>
               <div class="state-copy">
                 <h3 class="state-title tone-lilac">on it.</h3>
-                <p class="state-cn"><span class="lang-zh">在跑</span><span class="lang-en">Working</span></p>
+                <p class="state-cn"><span class="lang-zh">在干活</span><span class="lang-en">On it</span></p>
                 <p class="state-desc">
-                  <span class="lang-zh">Agent 正在干活，花形图案慢慢转。你放心去忙别的。</span>
-                  <span class="lang-en">The agent is working and the asterisk is turning. Go do something else.</span>
+                  <span class="lang-zh">AI 正在埋头写代码，小花慢慢转着。你安心干别的就行。</span>
+                  <span class="lang-en">The AI is heads-down writing code, and the little flower keeps turning. Go do your own thing.</span>
                 </p>
               </div>
             </article>
@@ -244,8 +244,8 @@
                 <h3 class="state-title tone-orange">your turn.</h3>
                 <p class="state-cn"><span class="lang-zh">轮到你</span><span class="lang-en">Your turn</span></p>
                 <p class="state-desc">
-                  <span class="lang-zh">有命令在等你批准。橙色大字亮起来，提醒你回来看一眼。</span>
-                  <span class="lang-en">A command needs approval. The orange alert makes sure you notice.</span>
+                  <span class="lang-zh">有一步需要你点头。整屏变橙提醒你，回来看一眼就行。</span>
+                  <span class="lang-en">One step needs your OK. The whole screen turns orange, so just come back and take a look.</span>
                 </p>
               </div>
             </article>
@@ -262,18 +262,18 @@
               </div>
               <div class="state-copy">
                 <h3 class="state-title tone-green">all set.</h3>
-                <p class="state-cn"><span class="lang-zh">跑完了</span><span class="lang-en">Done</span></p>
+                <p class="state-cn"><span class="lang-zh">搞定了</span><span class="lang-en">All set</span></p>
                 <p class="state-desc">
-                  <span class="lang-zh">这一轮结束了，还写着用了多久。看到绿色，就知道可以回来验收。</span>
-                  <span class="lang-en">The run is finished, with its duration attached. Green means it’s ready for review.</span>
+                  <span class="lang-zh">这一轮跑完了，还顺手标了耗时。看到绿色，直接回来验收。</span>
+                  <span class="lang-en">This round is done, with the time it took. Green means it’s ready for you to check.</span>
                 </p>
               </div>
             </article>
           </div>
 
           <p class="state-note">
-            <span class="lang-zh"><b>team work.</b> 子代理在跑　<b>over to you.</b> 有问题要问你　<b>check in.</b> 这一轮失败了　<b>still there?</b> 五分钟没收到新动态。<br />状态由 Agent 提供；完整内容仍回电脑查看。</span>
-            <span class="lang-en"><b>team work.</b> Subagents are running.　<b>over to you.</b> It has a question.　<b>check in.</b> The run failed.　<b>still there?</b> No update for five minutes.<br />Status comes from the agent. Full detail stays on your Mac.</span>
+            <span class="lang-zh"><b>team work.</b> 开了子代理一起干　<b>over to you.</b> 有问题问你　<b>check in.</b> 这一轮出错了　<b>still there?</b> 五分钟没动静了。<br />状态直接读自工具本身，具体聊天和代码还是回电脑看。</span>
+            <span class="lang-en"><b>team work.</b> Subagents are pitching in.　<b>over to you.</b> It has a question.　<b>check in.</b> This round hit an error.　<b>still there?</b> Nothing for five minutes.<br />Status comes straight from the tool. The actual chat and code stay on your computer.</span>
           </p>
         </div>
       </section>
@@ -283,16 +283,16 @@
           <div class="section-head usage-head">
             <p class="eyebrow">
               <span class="eyebrow-star" aria-hidden="true">✳</span>
-              <span class="lang-zh">额度与用量</span>
-              <span class="lang-en">Quota &amp; Usage</span>
+              <span class="lang-zh">额度还剩多少</span>
+              <span class="lang-en">Quota at a glance</span>
             </p>
             <h2>
-              <span class="lang-zh">配额、Token、成本，<span class="h2-muted">全在本地一块玻璃里</span></span>
-              <span class="lang-en">Quotas, tokens, and cost.<span class="h2-muted"> All in one local glass view.</span></span>
+              <span class="lang-zh">还剩多少额度、<br />烧了多少 Token，<br /><span class="h2-muted">抬头就能看</span></span>
+              <span class="lang-en">Quotas left and tokens burned.<span class="h2-muted"> Right on your desk.</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">自动读取 Codex、Antigravity、Claude Code、Cursor 与 DeepSeek 的本地记录，无需上传云端。既能切进方屏直接看，也能一键展开全景仪表盘。</span>
-              <span class="lang-en">Reads local Codex, Antigravity, Claude Code, Cursor, and DeepSeek logs with zero cloud upload. Glance inside the cube or pop open the full translucent dashboard.</span>
+              <span class="lang-zh">直接读电脑里 Codex、Claude Code、Antigravity、Cursor 和 DeepSeek 的本地记录，不传云端，也不用填 API Key。切进小方屏能瞄一眼，点开菜单栏还能看每天花了多少。</span>
+              <span class="lang-en">Reads your local Codex, Claude Code, Antigravity, Cursor, and DeepSeek logs directly — no cloud sync, no API keys. Glance inside the cube, or open the panel to see your daily burn.</span>
             </p>
           </div>
 
@@ -306,7 +306,7 @@
                   Codex
                 </button>
                 <button class="usage-tab" type="button" role="tab" id="usage-tab-clam" aria-controls="usage-panel-clam" aria-selected="false" tabindex="-1" data-usage-tab="clam">
-                  <span class="lang-zh">紧凑列表</span><span class="lang-en">Compact quota list</span>
+                  <span class="lang-zh">额度列表</span><span class="lang-en">Quota list</span>
                 </button>
               </div>
 
@@ -317,7 +317,7 @@
                     <span>FizzBox Usage</span>
                     <span class="usage-local-pill">LOCAL</span>
                   </div>
-                  <span class="usage-sync">SQLite + JSONL · 0 upload</span>
+                  <span class="usage-sync"><span class="lang-zh">纯本地读取 · 不上传</span><span class="lang-en">Local files only · Never uploaded</span></span>
                 </div>
 
                 <div class="usage-panel is-active" id="usage-panel-overview" role="tabpanel" aria-labelledby="usage-tab-overview" data-usage-panel="overview">
@@ -325,7 +325,7 @@
                     <article class="usage-quota-card">
                       <div class="usage-quota-head"><span>Codex</span><span class="usage-quota-tag">PRIMARY</span></div>
                       <div class="usage-ring" style="--value:76;--color:#10E57A"><b>76<small>%</small></b></div>
-                      <p>Weekly quota left</p>
+                      <p>Left this week</p>
                     </article>
                     <article class="usage-quota-card">
                       <div class="usage-quota-head"><span>Antigravity</span><span class="usage-quota-tag">DUAL</span></div>
@@ -340,7 +340,7 @@
                     <article class="usage-quota-card">
                       <div class="usage-quota-head"><span>Kimi Code</span><span class="usage-quota-tag">MONTH</span></div>
                       <div class="usage-ring" style="--value:42;--color:#9D9BFF"><b>42<small>%</small></b></div>
-                      <p>Monthly allowance</p>
+                      <p>Left this month</p>
                     </article>
                     <article class="usage-quota-card">
                       <div class="usage-quota-head"><span>Cursor</span><span class="usage-quota-tag">FAST</span></div>
@@ -356,8 +356,8 @@
 
                   <div class="usage-token-block">
                     <div class="usage-block-head">
-                      <span class="usage-block-title"><span class="lang-zh">Token 总览</span><span class="lang-en">Token overview</span></span>
-                      <span class="usage-block-meta"><span class="lang-zh">本地聚合</span><span class="lang-en">local aggregate</span></span>
+                      <span class="usage-block-title"><span class="lang-zh">Token 用量</span><span class="lang-en">Tokens so far</span></span>
+                      <span class="usage-block-meta"><span class="lang-zh">本机汇总</span><span class="lang-en">from this Mac</span></span>
                     </div>
                     <div class="usage-token-grid">
                       <span><b>26.2M</b><small><span class="lang-zh">今日</span><span class="lang-en">Today</span></small></span>
@@ -369,7 +369,7 @@
 
                   <div class="usage-share">
                     <div class="usage-block-head">
-                      <span class="usage-block-title"><span class="lang-zh">来源占比</span><span class="lang-en">Share by source</span></span>
+                      <span class="usage-block-title"><span class="lang-zh">都花在哪了</span><span class="lang-en">Where they went</span></span>
                       <div class="usage-segmented" role="group" aria-label="Share range">
                         <button class="is-active" type="button" aria-pressed="true" data-usage-range="1d">1D</button>
                         <button type="button" aria-pressed="false" data-usage-range="1w">1W</button>
@@ -395,7 +395,7 @@
 
                   <div class="usage-heat-block">
                     <div class="usage-block-head">
-                      <span class="usage-block-title"><span class="lang-zh">Token 活跃度</span><span class="lang-en">Token activity</span></span>
+                      <span class="usage-block-title"><span class="lang-zh">什么时候最忙</span><span class="lang-en">When you were busy</span></span>
                       <div class="usage-segmented" role="group" aria-label="Heatmap mode">
                         <button class="is-active" type="button" aria-pressed="true" data-heat-mode="daily" data-heat-target="overview"><span class="lang-zh">每日</span><span class="lang-en">Daily</span></button>
                         <button type="button" aria-pressed="false" data-heat-mode="weekly" data-heat-target="overview"><span class="lang-zh">每周</span><span class="lang-en">Weekly</span></button>
@@ -411,7 +411,7 @@
                   <div class="usage-codex-header">
                     <div>
                       <span class="usage-codex-kicker">CODEX · PRO 200</span>
-                      <strong><span class="lang-zh">本周额度</span><span class="lang-en">Weekly quota</span></strong>
+                      <strong><span class="lang-zh">本周还剩</span><span class="lang-en">Left this week</span></strong>
                     </div>
                     <span class="usage-codex-reset">Resets 4d 4h</span>
                   </div>
@@ -427,7 +427,7 @@
                       <small>Credits $18.40</small>
                     </div>
                     <div class="usage-recessed-card usage-cost-card">
-                      <span><span class="lang-zh">成本估算</span><span class="lang-en">Cost estimate</span></span>
+                      <span><span class="lang-zh">大概花了</span><span class="lang-en">Estimated cost</span></span>
                       <b>$1,951</b>
                       <div class="usage-sparkline" aria-hidden="true">
                         <i style="--h:26"></i><i style="--h:38"></i><i style="--h:32"></i><i style="--h:52"></i><i style="--h:44"></i><i style="--h:61"></i><i style="--h:48"></i><i style="--h:72"></i><i style="--h:56"></i><i style="--h:68"></i><i style="--h:78"></i><i style="--h:64"></i><i style="--h:82"></i><i style="--h:73"></i><i style="--h:91"></i><i style="--h:79"></i><i style="--h:96"></i><i class="is-latest" style="--h:88"></i>
@@ -438,8 +438,8 @@
 
                   <div class="usage-heat-block usage-heat-block--codex">
                     <div class="usage-block-head">
-                      <span class="usage-block-title">Provider heatmap</span>
-                      <span class="usage-block-meta">Codex · 36 weeks</span>
+                      <span class="usage-block-title">Your Codex activity</span>
+                      <span class="usage-block-meta">Codex · last 36 weeks</span>
                     </div>
                     <canvas class="usage-heat-canvas usage-heat-canvas--compact" data-usage-heat="codex" data-default-mode="daily" aria-label="Codex provider token heatmap"></canvas>
                   </div>
@@ -447,8 +447,8 @@
 
                 <div class="usage-panel" id="usage-panel-clam" role="tabpanel" aria-labelledby="usage-tab-clam" data-usage-panel="clam" hidden>
                   <div class="usage-clam-head">
-                    <strong><span class="lang-zh">紧凑列表</span><span class="lang-en">Compact quota list</span></strong>
-                    <span>5 providers · local</span>
+                    <strong><span class="lang-zh">额度列表</span><span class="lang-en">Quota list</span></strong>
+                    <span>5 tools · on this Mac</span>
                   </div>
                   <div class="usage-clam-list">
                     <article class="usage-clam-group">
@@ -457,12 +457,12 @@
                       <div class="usage-clam-row"><span>7d</span><div class="usage-clam-track"><i style="--v:42;--c:#2B90FF"></i></div><b>42%</b><em>reset 4d 4h</em></div>
                     </article>
                     <article class="usage-clam-group">
-                      <header><span class="usage-agent-dot" style="--dot:#A855F7"></span><b>Antigravity</b><span>Dual window</span></header>
+                      <header><span class="usage-agent-dot" style="--dot:#A855F7"></span><b>Antigravity</b><span>Two windows</span></header>
                       <div class="usage-clam-row"><span>5h</span><div class="usage-clam-track"><i style="--v:58;--c:#A855F7"></i></div><b>58%</b><em>reset 1h 48m</em></div>
                       <div class="usage-clam-row"><span>7d</span><div class="usage-clam-track"><i style="--v:64;--c:#7C8CFF"></i></div><b>64%</b><em>reset 3d 9h</em></div>
                     </article>
                     <article class="usage-clam-group usage-clam-group--alert">
-                      <header><span class="usage-agent-dot" style="--dot:#FF9F1C"></span><b>Claude Code</b><span>Low quota</span></header>
+                      <header><span class="usage-agent-dot" style="--dot:#FF9F1C"></span><b>Claude Code</b><span>Running low</span></header>
                       <div class="usage-clam-row"><span>5h</span><div class="usage-clam-track"><i style="--v:18;--c:#FF4D4D"></i></div><b class="is-alert">18%</b><em>reset 38m</em></div>
                       <div class="usage-clam-row"><span>7d</span><div class="usage-clam-track"><i style="--v:61;--c:#FF9F1C"></i></div><b>61%</b><em>reset 3d 2h</em></div>
                     </article>
@@ -472,7 +472,7 @@
                     </article>
                     <article class="usage-clam-group">
                       <header><span class="usage-agent-dot" style="--dot:#00D2D3"></span><b>DeepSeek</b><span>Balance</span></header>
-                      <div class="usage-clam-row"><span>CNY</span><div class="usage-clam-track"><i style="--v:41;--c:#00D2D3"></i></div><b>¥68.40</b><em>local record</em></div>
+                      <div class="usage-clam-row"><span>CNY</span><div class="usage-clam-track"><i style="--v:41;--c:#00D2D3"></i></div><b>¥68.40</b><em>from local logs</em></div>
                     </article>
                   </div>
                 </div>
@@ -483,7 +483,7 @@
               <div class="usage-cube-block">
                 <div class="usage-cube-caption">
                   <span class="usage-cube-index">01</span>
-                  <span><b><span class="lang-zh">额度环</span><span class="lang-en">Quota Rings</span></b><small><span class="lang-zh">方屏内直接看</span><span class="lang-en">Glance inside the cube</span></small></span>
+                  <span><b><span class="lang-zh">额度环</span><span class="lang-en">Quota Rings</span></b><small><span class="lang-zh">切进方屏瞄一眼，快用完前心里有数</span><span class="lang-en">Glance inside before you hit a limit</span></small></span>
                 </div>
                 <div class="live-cube live-cube--glass usage-live-cube" role="img" aria-label="FizzBox quota rings overlay">
                   <div class="live-screen usage-cube-screen">
@@ -502,7 +502,7 @@
               <div class="usage-cube-block">
                 <div class="usage-cube-caption">
                   <span class="usage-cube-index">02</span>
-                  <span><b><span class="lang-zh">Token 热力</span><span class="lang-en">Token Pulse</span></b><small><span class="lang-zh">一眼看今日节奏</span><span class="lang-en">Today at a glance</span></small></span>
+                  <span><b><span class="lang-zh">Token 热力</span><span class="lang-en">Token Pulse</span></b><small><span class="lang-zh">今天烧了多少、哪家主力，一眼看清</span><span class="lang-en">Today’s burn and top models at a glance</span></small></span>
                 </div>
                 <div class="live-cube live-cube--glass usage-live-cube" role="img" aria-label="FizzBox token pulse overlay">
                   <div class="live-screen usage-cube-screen">
@@ -512,7 +512,7 @@
                       <i style="--w:42;--c:#2B90FF"></i><i style="--w:11;--c:#00D2D3"></i><i style="--w:8;--c:#FF9F1C"></i><i style="--w:16;--c:#A855F7"></i><i style="--w:23;--c:#10E57A"></i>
                     </div>
                     <canvas class="usage-pulse-heat" data-usage-heat="pulse" data-default-mode="daily" aria-label="Token pulse dot-matrix heatmap"></canvas>
-                    <div class="usage-cube-foot usage-cube-foot--pulse"><span>36w activity</span><i></i><span>5 sources</span></div>
+                    <div class="usage-cube-foot usage-cube-foot--pulse"><span>36 weeks</span><i></i><span>5 tools</span></div>
                   </div>
                 </div>
               </div>
@@ -526,16 +526,16 @@
           <div class="section-head">
             <p class="eyebrow">
               <span class="eyebrow-star" aria-hidden="true">✳</span>
-              <span class="lang-zh">不干活的时候</span>
-              <span class="lang-en">When nothing is running</span>
+              <span class="lang-zh">空闲的时候</span>
+              <span class="lang-en">When it’s idle</span>
             </p>
             <h2>
-              <span class="lang-zh">它是钟，<span class="h2-muted">也是鱼缸</span></span>
-              <span class="lang-en">A clock.<span class="h2-muted"> A fish tank.</span></span>
+              <span class="lang-zh">是时钟，<span class="h2-muted">也能当桌搭鱼缸</span></span>
+              <span class="lang-en">A clock.<span class="h2-muted"> And a tiny fish tank.</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">4 种工作画面 + 6 种待机画面 + 2 种即时用量视图（额度环 / Token 热力）。你只管写代码，方屏自己换心情。</span>
-              <span class="lang-en">4 work screens, 6 standby screens, plus 2 instant usage overlays (Quota Rings &amp; Token Pulse). It changes the mood so you don’t have to.</span>
+              <span class="lang-zh">干活时有 4 种动态画面，闲下来有 6 种待机小景，还能随时切到额度环和 Token 热力图。你写你的代码，它在角落自己换心情。</span>
+              <span class="lang-en">Four moving scenes while work is running, six little idle scenes when it’s quiet, plus Quota Rings and Token Pulse whenever you want a numbers check. You write code; it changes the mood in the corner.</span>
             </p>
           </div>
 
@@ -579,8 +579,8 @@
           </div>
 
           <p class="section-note">
-            <span class="lang-zh">共 4 种工作画面、6 种待机画面，外加额度环与 Token 热力两种即时用量视图。工作画面也会随 Agent 状态变化；上面是其中 9 种。</span>
-            <span class="lang-en">Four work screens, six standby screens, plus Quota Rings and Token Pulse overlays. Work screens also follow agent state. Nine screens are shown here.</span>
+            <span class="lang-zh">一共 4 种工作画面、6 种待机画面，外加额度环和 Token 热力图。上面先放 9 个样子给你看。</span>
+            <span class="lang-en">Four working scenes, six idle scenes, plus Quota Rings and Token Pulse. Nine of them are shown above.</span>
           </p>
         </div>
       </section>
@@ -590,61 +590,61 @@
           <div class="section-head">
             <p class="eyebrow">
               <span class="eyebrow-star" aria-hidden="true">✳</span>
-              <span class="lang-zh">支持哪些</span>
-              <span class="lang-en">What it supports</span>
+              <span class="lang-zh">能接哪些工具</span>
+              <span class="lang-en">What it works with</span>
             </p>
             <h2>
-              <span class="lang-zh">Claude、Codex，<span class="h2-muted">接上你常用的工具</span></span>
-              <span class="lang-en">Claude, Codex,<span class="h2-muted"> and the tools you already use</span></span>
+              <span class="lang-zh">Claude、Codex，<span class="h2-muted">你常用的基本都能接</span></span>
+              <span class="lang-en">Claude, Codex,<span class="h2-muted"> and most of what you already use</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">T3 Code、Codex、Antigravity 开箱即读。Claude Code、Cursor 一键接入，DeepSeek 本地记录直接统计；任何 CLI 也能把状态推过来。</span>
-              <span class="lang-en">T3 Code, Codex, and Antigravity work out of the box. Claude Code and Cursor take one click, DeepSeek logs count locally, and any CLI can post over local HTTP.</span>
+              <span class="lang-zh">T3 Code、Codex、Antigravity 装好就能用；Claude Code、Cursor 点一下就行；DeepSeek 自动算本地用量。自己写的脚本也能走本地接口把状态发过来。</span>
+              <span class="lang-en">T3 Code, Codex, and Antigravity work as soon as you install them. Claude Code and Cursor take one click, DeepSeek usage is counted from local logs, and your own scripts can send status over the local API.</span>
             </p>
           </div>
 
           <div class="tool-grid">
             <div class="tool-tile">
               <span class="tool-icon tool-icon-t3" aria-hidden="true">T3</span>
-              <div><p class="tool-name">T3 Code</p><p class="tool-state"><span class="lang-zh">自动读取</span><span class="lang-en">Automatic</span></p></div>
+              <div><p class="tool-name">T3 Code</p><p class="tool-state"><span class="lang-zh">装好就用</span><span class="lang-en">Works out of the box</span></p></div>
             </div>
             <div class="tool-tile">
               <img class="tool-icon" src="/fizzbox/agents/codex.webp" alt="" width="44" height="44" loading="lazy" />
-              <div><p class="tool-name">Codex</p><p class="tool-state"><span class="lang-zh">自动读取</span><span class="lang-en">Automatic</span></p></div>
+              <div><p class="tool-name">Codex</p><p class="tool-state"><span class="lang-zh">装好就用</span><span class="lang-en">Works out of the box</span></p></div>
             </div>
             <div class="tool-tile">
               <img class="tool-icon" src="/fizzbox/agents/antigravity-color.webp" alt="" width="44" height="44" loading="lazy" />
-              <div><p class="tool-name">Antigravity</p><p class="tool-state"><span class="lang-zh">自动读取</span><span class="lang-en">Automatic</span></p></div>
+              <div><p class="tool-name">Antigravity</p><p class="tool-state"><span class="lang-zh">装好就用</span><span class="lang-en">Works out of the box</span></p></div>
             </div>
             <div class="tool-tile">
               <img class="tool-icon" src="/fizzbox/agents/claude-color.webp" alt="" width="44" height="44" loading="lazy" />
-              <div><p class="tool-name">Claude Code</p><p class="tool-state"><span class="lang-zh">一键接入</span><span class="lang-en">One-click hook</span></p></div>
+              <div><p class="tool-name">Claude Code</p><p class="tool-state"><span class="lang-zh">点一下就好</span><span class="lang-en">One click</span></p></div>
             </div>
             <div class="tool-tile">
               <img class="tool-icon" src="/fizzbox/agents/cursor.webp" alt="" width="44" height="44" loading="lazy" />
-              <div><p class="tool-name">Cursor</p><p class="tool-state"><span class="lang-zh">一键接入</span><span class="lang-en">One-click hook</span></p></div>
+              <div><p class="tool-name">Cursor</p><p class="tool-state"><span class="lang-zh">点一下就好</span><span class="lang-en">One click</span></p></div>
             </div>
             <div class="tool-tile">
               <span class="tool-icon tool-icon-deepseek" aria-hidden="true">DS</span>
-              <div><p class="tool-name">DeepSeek</p><p class="tool-state"><span class="lang-zh">本地用量统计</span><span class="lang-en">Local usage</span></p></div>
+              <div><p class="tool-name">DeepSeek</p><p class="tool-state"><span class="lang-zh">本地算用量</span><span class="lang-en">Local usage</span></p></div>
             </div>
             <div class="tool-tile">
               <span class="tool-icon tool-icon-cli" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none"><path d="m5 7 4 5-4 5M12 17h7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
               </span>
-              <div><p class="tool-name"><span class="lang-zh">自定义 CLI</span><span class="lang-en">Custom CLI</span></p><p class="tool-state"><span class="lang-zh">HTTP 上报</span><span class="lang-en">Local HTTP</span></p></div>
+              <div><p class="tool-name"><span class="lang-zh">自己写脚本</span><span class="lang-en">Your own scripts</span></p><p class="tool-state"><span class="lang-zh">走本地接口</span><span class="lang-en">Local API</span></p></div>
             </div>
             <div class="tool-tile">
               <span class="tool-icon tool-icon-usage" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.3" stroke="currentColor" stroke-width="1.9" stroke-dasharray="31 15" stroke-linecap="round" /><circle cx="12" cy="12" r="2.2" fill="currentColor" /></svg>
               </span>
-              <div><p class="tool-name"><span class="lang-zh">本地用量</span><span class="lang-en">Local usage</span></p><p class="tool-state">Token &amp; Quota · EN / 中</p></div>
+              <div><p class="tool-name"><span class="lang-zh">本地用量</span><span class="lang-en">Local usage</span></p><p class="tool-state">Token &amp; Quota · 中 / EN</p></div>
             </div>
           </div>
 
           <p class="section-note">
-            <span class="lang-zh">内置本地 Token 与 Quota 追踪，界面可随时切换 EN / 中。T3 Code 编排下的子代理会一起显示，数量也会同步标出来；不同工具、版本的事件覆盖会有差异。</span>
-            <span class="lang-en">Built-in local Token &amp; Quota tracking, with an EN / 中 interface toggle. Subagents orchestrated by T3 Code show up together with a live count; event coverage varies by tool and version.</span>
+            <span class="lang-zh">内置本地额度与用量统计，界面支持中英文随时切。T3 Code 拉起的子代理数量也会一起亮出来；不同工具能读到的细节略有差别。</span>
+            <span class="lang-en">Local quota and usage tracking are built in, with an English/Chinese switch anytime. Subagents launched by T3 Code show up with a live count too; what each tool exposes varies a little.</span>
           </p>
         </div>
       </section>
@@ -654,21 +654,21 @@
           <div class="mirror-copy">
             <p class="eyebrow">
               <span class="eyebrow-star" aria-hidden="true">✳</span>
-              <span class="lang-zh">桌面 / 手机</span>
-              <span class="lang-en">Desktop / iPhone</span>
+              <span class="lang-zh">桌面和手机</span>
+              <span class="lang-en">Desk and phone</span>
             </p>
             <h2>
-              <span class="lang-zh">桌上有方屏，<span class="h2-muted">手机也能亮</span></span>
-              <span class="lang-en">On your desk.<span class="h2-muted"> Or upright on your stand.</span></span>
+              <span class="lang-zh">桌上有方屏，<span class="h2-muted">手机也能亮着看</span></span>
+              <span class="lang-en">A cube on your desk.<span class="h2-muted"> And on your phone.</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">它会吸在屏幕边缘，也会把同一个状态镜像到同一 Wi‑Fi 下的 iPhone。纯黑背景，整夜常亮。</span>
-              <span class="lang-en">Snap it to your screen edge, then mirror the same state to an iPhone on the same Wi‑Fi. Pure black, stays awake.</span>
+              <span class="lang-zh">方屏会自己吸在屏幕边上，也能把同样的画面投到同一 Wi‑Fi 下的 iPhone。纯黑底色，放支架上当副屏刚刚好。</span>
+              <span class="lang-en">The cube snaps itself to the edge of your screen, and can mirror the same picture to an iPhone on the same Wi‑Fi. Pure black, so it looks right on a stand as a second screen.</span>
             </p>
             <ul class="mirror-facts">
-              <li><span class="lang-zh">拖到屏幕边缘或底部，自动磁吸。</span><span class="lang-en">Snaps to any screen edge or bottom-center.</span></li>
-              <li><span class="lang-zh">悬停才出现控制条，平时点穿。</span><span class="lang-en">Controls appear on hover; click-through when idle.</span></li>
-              <li><span class="lang-zh">iPhone 用 6 位配对码接入，只走局域网。</span><span class="lang-en">Six-digit pairing over your local network only.</span></li>
+              <li><span class="lang-zh">拖到屏幕边缘或底部，自己就会吸住。</span><span class="lang-en">Drag it to any edge or the bottom — it snaps into place.</span></li>
+              <li><span class="lang-zh">鼠标划过去才出控制条，平时完全不挡点按。</span><span class="lang-en">Controls only show up on hover, so it never blocks your clicks.</span></li>
+              <li><span class="lang-zh">iPhone 输个 6 位码就能连，只走家里或公司局域网。</span><span class="lang-en">Type a six-digit code on your iPhone. It only travels over your home or office network.</span></li>
             </ul>
           </div>
 
@@ -696,35 +696,35 @@
           <div class="section-head">
             <p class="eyebrow">
               <span class="eyebrow-star" aria-hidden="true">✳</span>
-              <span class="lang-zh">权限边界</span>
-              <span class="lang-en">Boundaries</span>
+              <span class="lang-zh">隐私与边界</span>
+              <span class="lang-en">Privacy and boundaries</span>
             </p>
             <h2>
-              <span class="lang-zh">后台的事，<span class="h2-muted">留在后台</span></span>
-              <span class="lang-en">What happens on your Mac<span class="h2-muted"> stays on your Mac</span></span>
+              <span class="lang-zh">电脑上的事，<span class="h2-muted">就留在电脑上</span></span>
+              <span class="lang-en">What happens on your computer<span class="h2-muted"> stays on your computer</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">FizzBox 只读取它需要的本机状态。Token 与 Quota 也只用磁盘上的 SQLite / JSONL 记录，不接管 Agent，不把会话送去云端。</span>
-              <span class="lang-en">FizzBox reads only the local state it needs. Token &amp; Quota stay on disk as SQLite / JSONL. It doesn’t take over agents or send sessions to the cloud.</span>
+              <span class="lang-zh">FizzBox 只看本机状态和本地用量记录，不碰你的代码，不替你操作工具，也不往外发任何数据。</span>
+              <span class="lang-en">FizzBox only looks at local status and local usage logs. It doesn’t touch your code, act on your behalf, or send anything out.</span>
             </p>
           </div>
 
           <div class="privacy-grid">
             <article class="privacy-item">
               <span class="privacy-index">01</span>
-              <div><h3><span class="lang-zh">本地运行</span><span class="lang-en">Local-first</span></h3><p><span class="lang-zh">没有账号，没有云端后端，也不收遥测。</span><span class="lang-en">No accounts, no cloud backend, zero telemetry.</span></p></div>
+              <div><h3><span class="lang-zh">纯本地跑</span><span class="lang-en">Runs entirely here</span></h3><p><span class="lang-zh">没有账号，没有云端，也没有遥测。</span><span class="lang-en">No account, no cloud, no telemetry.</span></p></div>
             </article>
             <article class="privacy-item">
               <span class="privacy-index">02</span>
-              <div><h3><span class="lang-zh">只读本地用量</span><span class="lang-en">Read-only local usage</span></h3><p><span class="lang-zh">Token 与 Quota 只读取磁盘上的 SQLite / JSONL 记录，不上传日志，也不碰 API Key 或 Keychain。</span><span class="lang-en">Token &amp; Quota telemetry reads only local SQLite / JSONL files. It never uploads logs or touches API keys or Keychain.</span></p></div>
+              <div><h3><span class="lang-zh">用量只读本地</span><span class="lang-en">Usage stays local</span></h3><p><span class="lang-zh">只读电脑里的 SQLite / JSONL 记录，不上传日志，也不碰 API Key 或钥匙串。</span><span class="lang-en">It reads local SQLite / JSONL files only — no log uploads, no API keys, no Keychain.</span></p></div>
             </article>
             <article class="privacy-item">
               <span class="privacy-index">03</span>
-              <div><h3><span class="lang-zh">Hook 可撤回</span><span class="lang-en">Hooks are reversible</span></h3><p><span class="lang-zh">写入前先备份，卸载时只移除 FizzBox 自己的条目。</span><span class="lang-en">Settings are backed up first; uninstall removes only FizzBox entries.</span></p></div>
+              <div><h3><span class="lang-zh">接入随时能撤</span><span class="lang-en">Hooks can be removed</span></h3><p><span class="lang-zh">改动前先备份，卸载时只删 FizzBox 自己写进去的那几条。</span><span class="lang-en">It backs things up first and only removes its own FizzBox entries when you uninstall.</span></p></div>
             </article>
             <article class="privacy-item">
               <span class="privacy-index">04</span>
-              <div><h3><span class="lang-zh">副屏不出局域网</span><span class="lang-en">Mirror stays local</span></h3><p><span class="lang-zh">iPhone 副屏需要配对码，只在你自己的 Wi‑Fi 内可见。</span><span class="lang-en">The iPhone mirror needs a pairing code and stays on your own Wi‑Fi.</span></p></div>
+              <div><h3><span class="lang-zh">副屏不出局域网</span><span class="lang-en">Mirror never leaves your network</span></h3><p><span class="lang-zh">iPhone 副屏要配对码，只在你自己的 Wi‑Fi 里可见。</span><span class="lang-en">The iPhone mirror needs a pairing code and only shows up on your own Wi‑Fi.</span></p></div>
             </article>
           </div>
         </div>
@@ -746,28 +746,28 @@
 
           <div class="faq-list">
             <details>
-              <summary><span class="lang-zh">会读取哪些数据？</span><span class="lang-en">What data does it read?</span></summary>
-              <p><span class="lang-zh">T3 Code、Codex、Antigravity 的本机状态数据库；如果你选择接入 Claude Code 或 Cursor，还会读取它们通过本地 Hook 回传的事件。所有处理都在本机完成。</span><span class="lang-en">Local state databases for T3 Code, Codex, and Antigravity, plus events from Claude Code or Cursor if you opt into their local hooks. Everything is processed on your Mac.</span></p>
+              <summary><span class="lang-zh">它会看我哪些东西？</span><span class="lang-en">What does it actually read?</span></summary>
+              <p><span class="lang-zh">T3 Code、Codex、Antigravity 的本机状态；如果你点了接入，它也会收 Claude Code 或 Cursor 通过本地 Hook 发来的事件。全程在你电脑上处理，不上传。</span><span class="lang-en">Local status from T3 Code, Codex, and Antigravity. If you opt in, it also receives events that Claude Code or Cursor send through local hooks. Everything stays on your Mac.</span></p>
             </details>
             <details>
-              <summary><span class="lang-zh">会修改我的项目或审批设置吗？</span><span class="lang-en">Will it change my projects or approval settings?</span></summary>
-              <p><span class="lang-zh">不会。采集过程只读；Hook 是可选功能，写入前会备份，并且只增删带 <code>fizzbox-hook</code> 标识的条目。批准仍然在你的 Agent 窗口里完成。</span><span class="lang-en">No. Collection is read-only. Hooks are opt-in, backed up before changes, and only touch entries marked <code>fizzbox-hook</code>. Approvals still happen in your agent’s window.</span></p>
+              <summary><span class="lang-zh">会动我的项目或审批设置吗？</span><span class="lang-en">Will it touch my projects or approval settings?</span></summary>
+              <p><span class="lang-zh">不会。读取是只读的；Hook 要你手动开，改之前会备份，而且只动带 <code>fizzbox-hook</code> 标记的条目。批准还是你自己在 Agent 窗口里点。</span><span class="lang-en">No. Reading is read-only. Hooks are opt-in, backed up before changes, and only touch entries marked <code>fizzbox-hook</code>. You still approve things yourself in your agent’s window.</span></p>
             </details>
             <details>
-              <summary><span class="lang-zh">为什么第一次打开会被 macOS 拦截？</span><span class="lang-en">Why does macOS block the first launch?</span></summary>
-              <p><span class="lang-zh">当前公开版本使用 ad-hoc 签名，还没有 Apple Developer ID 公证。确认下载自本仓库的 Release 后，到「系统设置 → 隐私与安全性」点「仍要打开」即可；也可以直接从源码编译。</span><span class="lang-en">Public builds use ad-hoc signing and are not Apple-notarized yet. If you trust the release from this repository, open System Settings → Privacy &amp; Security and choose Open Anyway, or build from source.</span></p>
+              <summary><span class="lang-zh">第一次打开被 macOS 拦了怎么办？</span><span class="lang-en">macOS blocked it on first launch — what now?</span></summary>
+              <p><span class="lang-zh">现在这个公开版本是 ad-hoc 签名，还没做 Apple 公证。确认是从本仓库 Release 下载的，就去「系统设置 → 隐私与安全性」点「仍要打开」；不放心也可以自己编译。</span><span class="lang-en">Public builds are ad-hoc signed and not Apple-notarized yet. If you trust the release from this repository, open System Settings → Privacy &amp; Security and choose Open Anyway. Or build it yourself from source.</span></p>
             </details>
             <details>
-              <summary><span class="lang-zh">iPhone 副屏会暴露到公网吗？</span><span class="lang-en">Does the iPhone mirror touch the internet?</span></summary>
-              <p><span class="lang-zh">不会。服务只监听局域网地址，并用 6 位配对码校验。iPhone 与 Mac 需要在同一个 Wi‑Fi 下。</span><span class="lang-en">No. The server listens on your LAN and requires a six-digit pairing code. Your iPhone and Mac need to be on the same Wi‑Fi.</span></p>
+              <summary><span class="lang-zh">iPhone 副屏会不会跑到公网上？</span><span class="lang-en">Can the iPhone mirror reach the internet?</span></summary>
+              <p><span class="lang-zh">不会。它只监听局域网，还要 6 位配对码，手机和 Mac 在同一个 Wi‑Fi 下才行。</span><span class="lang-en">No. It only listens on your local network and needs a six-digit pairing code. Your iPhone and Mac have to be on the same Wi‑Fi.</span></p>
             </details>
             <details>
-              <summary><span class="lang-zh">支持 Intel Mac 吗？收费吗？</span><span class="lang-en">Does it support Intel Macs? Is it free?</span></summary>
-              <p><span class="lang-zh">当前 Release 面向 Apple Silicon、macOS 15 及以上。FizzBox 免费开源；当前没有 Intel 预编译包，可以从源码自行构建。</span><span class="lang-en">The current release targets Apple Silicon and macOS 15+. FizzBox is free and open source. There is no prebuilt Intel binary yet; you can build from source.</span></p>
+              <summary><span class="lang-zh">Intel Mac 能用吗？收费吗？</span><span class="lang-en">Does it run on Intel Macs? Does it cost anything?</span></summary>
+              <p><span class="lang-zh">现在的版本只支持 Apple Silicon、macOS 15 及以上。FizzBox 免费开源；Intel 暂时没有现成安装包，可以从源码自己编。</span><span class="lang-en">The current release is Apple Silicon and macOS 15+. FizzBox is free and open source. There’s no ready-made Intel build yet, but you can compile it from source.</span></p>
             </details>
             <details>
-              <summary><span class="lang-zh">本地 Quota / Token 怎么统计？</span><span class="lang-en">How does local Quota / Token tracking work?</span></summary>
-              <p><span class="lang-zh">它只读 Codex、Antigravity、Claude Code、Cursor 与 DeepSeek 在本机的 SQLite / JSONL 记录，在设备内聚合成额度与 Token 看板；不上传日志，也不读取 API Key。macOS 26/27 上使用原生 Liquid Glass，界面支持 EN / 中切换。</span><span class="lang-en">It reads local SQLite / JSONL records from Codex, Antigravity, Claude Code, Cursor, and DeepSeek, then aggregates quota and token views on-device. Logs are never uploaded and API keys are never read. On macOS 26/27 it uses native Liquid Glass, with an EN / 中 switch.</span></p>
+              <summary><span class="lang-zh">本地的额度、Token 是怎么算的？</span><span class="lang-en">How does local quota and token tracking work?</span></summary>
+              <p><span class="lang-zh">它读 Codex、Antigravity、Claude Code、Cursor 和 DeepSeek 在电脑上的 SQLite / JSONL 记录，在本机汇总成额度环和 Token 图。日志不上传，也不读 API Key。macOS 26/27 上用原生毛玻璃，界面中英文随时切。</span><span class="lang-en">It reads the local SQLite / JSONL records from Codex, Antigravity, Claude Code, Cursor, and DeepSeek, then adds them up on your Mac into quota rings and token charts. Logs are never uploaded and API keys are never read. On macOS 26/27 it uses native glass, with an English/Chinese switch.</span></p>
             </details>
           </div>
         </div>
@@ -778,16 +778,16 @@
           <div>
             <p class="eyebrow">
               <span class="eyebrow-star" aria-hidden="true">✳</span>
-              <span class="lang-zh">现在可以下载</span>
-              <span class="lang-en">Download it now</span>
+              <span class="lang-zh">现在就能用</span>
+              <span class="lang-en">Ready when you are</span>
             </p>
             <h2>
-              <span class="lang-zh">把它放到桌面上。</span>
-              <span class="lang-en">Put it on your desk.</span>
+              <span class="lang-zh">放一块到桌面上试试。</span>
+              <span class="lang-en">Put one on your desk.</span>
             </h2>
             <p class="download-meta">
-              <span class="lang-zh">FizzBox 0.3.0 · Apple Silicon · macOS 15+ · 本地免费</span>
-              <span class="lang-en">FizzBox 0.3.0 · Apple Silicon · macOS 15+ · Free and local</span>
+              <span class="lang-zh">FizzBox 0.3.1 · Apple Silicon · macOS 15+ · 免费开源</span>
+              <span class="lang-en">FizzBox 0.3.1 · Apple Silicon · macOS 15+ · Free and open source</span>
             </p>
           </div>
           <div class="download-actions">
@@ -795,7 +795,7 @@
               <span class="lang-zh">下载 FizzBox</span><span class="lang-en">Download FizzBox</span><span aria-hidden="true">↓</span>
             </a>
             <a class="btn-text btn-text-light" href="https://github.com/CClishan/fizzbox/releases">
-              <span class="lang-zh">查看 Release</span><span class="lang-en">View releases</span><span aria-hidden="true">↗</span>
+              <span class="lang-zh">看看 Release</span><span class="lang-en">See releases</span><span aria-hidden="true">↗</span>
             </a>
           </div>
         </div>
@@ -809,7 +809,7 @@
             <img class="brand-mark" src="/fizzbox/app-icon.webp" alt="" width="28" height="28" />
             <span class="brand-word">FizzBox<span class="brand-period">.</span></span>
           </a>
-          <p><span class="lang-zh">本地运行 · 零遥测 · 专为 Mac 打造</span><span class="lang-en">Local-first · Zero telemetry · Made for Mac</span></p>
+          <p><span class="lang-zh">纯本地 · 不上报数据 · 专为 Mac 打造</span><span class="lang-en">Runs locally · No data sent · Made for Mac</span></p>
         </div>
         <div class="footer-links">
           <a href="https://github.com/CClishan/fizzbox">GitHub</a>

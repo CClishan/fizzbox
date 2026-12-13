@@ -2,14 +2,14 @@ const COPY = {
   zh: {
     title: "FizzBox — 轮到你了，还告诉你在等什么",
     description:
-      "Mac 桌面上的 1:1 OLED 小方屏：实时 Agent 状态、本地 Quota / Token 看板、原生 Liquid Glass、EN / 中切换与 iPhone 局域网副屏。",
+      "一块放在 Mac 桌面角落的小方屏：谁在干活、谁卡住等你点允许、额度还剩多少，抬眼就知道。纯本地运行，中英双语。",
     toggle: "EN",
     toggleLabel: "Switch to English",
   },
   en: {
     title: "FizzBox — It’s your turn. And you know what for.",
     description:
-      "A 1:1 OLED display for your Mac with live agent status, local Quota / Token dashboards, native Liquid Glass, an EN / 中 switch, and a LAN iPhone mirror.",
+      "A small desk display for your Mac: see which coding agent is working, which one is waiting on you, and how much quota is left. Runs entirely on your Mac.",
     toggle: "中文",
     toggleLabel: "切换为中文",
   },
@@ -264,7 +264,7 @@ function updateThemeButtonLabel() {
 function applyTheme(theme, persist) {
   const next = theme === "light" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  setMetaContent('meta[name="theme-color"]', next === "light" ? "#f5efe4" : "#000000");
+  setMetaContent('meta[name="theme-color"]', next === "light" ? "#f6f8fc" : "#000000");
   updateThemeButtonLabel();
 
   if (persist) {
