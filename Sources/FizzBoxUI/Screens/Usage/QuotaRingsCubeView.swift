@@ -5,31 +5,35 @@ public struct QuotaRingsCubeView: View {
     public var usage: UsageDashboardSnapshot?
     public var now: Date
     public var isGlassBackdrop: Bool
+    public var language: AppLanguage
 
     public init(
         usage: UsageDashboardSnapshot?,
         now: Date,
-        isGlassBackdrop: Bool = true
+        isGlassBackdrop: Bool = true,
+        language: AppLanguage = .zhHans
     ) {
         self.usage = usage
         self.now = now
         self.isGlassBackdrop = isGlassBackdrop
+        self.language = language
     }
 
     public var body: some View {
-        GeometryReader { geo in
+        let strings = AppStrings(language)
+        return GeometryReader { geo in
             let s = GlancePalette.scale(for: geo.size.height + 5)
             VStack(spacing: 0) {
-                header(scale: s)
+                header(scale: s, strings: strings)
 
                 if let usage, !usage.providers.isEmpty {
                     Spacer(minLength: 2 * s)
                     grid(snapshot: usage, scale: s, width: geo.size.width)
                     Spacer(minLength: 2 * s)
-                    footer(snapshot: usage, scale: s)
+                    footer(snapshot: usage, scale: s, strings: strings)
                 } else {
                     Spacer()
-                    emptyState(scale: s)
+                    emptyState(scale: s, strings: strings)
                     Spacer()
                 }
             }
@@ -38,9 +42,9 @@ public struct QuotaRingsCubeView: View {
         }
     }
 
-    private func header(scale s: CGFloat) -> some View {
+    private func header(scale s: CGFloat, strings: AppStrings) -> some View {
         HStack(spacing: 4 * s) {
-            Text("QUOTA")
+            Text(strings.quotaHeader)
                 .font(.system(size: max(6.5, 7.5 * s), weight: .bold, design: .monospaced))
                 .tracking(0.8)
                 .foregroundStyle(Color.white.opacity(0.55))
@@ -139,28 +143,32 @@ public struct QuotaRingsCubeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func footer(snapshot: UsageDashboardSnapshot, scale s: CGFloat) -> some View {
+    private func footer(
+        snapshot: UsageDashboardSnapshot,
+        scale s: CGFloat,
+        strings: AppStrings
+    ) -> some View {
         let cost = snapshot.providers.first(where: \.isPrimary)?.estimatedCost30dUSD ?? 0
         return HStack(spacing: 4 * s) {
-            Text("\(UsageFormatter.compactTokens(snapshot.totals.day)) today")
+            Text(strings.activityToday(UsageFormatter.compactTokens(snapshot.totals.day)))
                 .font(.system(size: max(6.5, 8 * s), weight: .semibold, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.52))
 
             Spacer(minLength: 0)
 
-            Text(cost > 0 ? UsageFormatter.currency(cost) : "\(UsageFormatter.compactTokens(snapshot.totals.month)) 30d")
+            Text(cost > 0 ? UsageFormatter.currency(cost) : strings.activity30d(UsageFormatter.compactTokens(snapshot.totals.month)))
                 .font(.system(size: max(6.5, 8 * s), weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Color.white.opacity(0.82))
         }
     }
 
-    private func emptyState(scale s: CGFloat) -> some View {
+    private func emptyState(scale s: CGFloat, strings: AppStrings) -> some View {
         VStack(spacing: 5 * s) {
             Circle()
                 .fill(Color.white.opacity(0.12))
                 .frame(width: max(5, 6 * s), height: max(5, 6 * s))
-            Text("Scanning local usage…")
+            Text(strings.scanning)
                 .font(.system(size: max(7, 8.5 * s), weight: .medium, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.58))
         }

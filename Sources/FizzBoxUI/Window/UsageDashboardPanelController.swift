@@ -16,7 +16,7 @@ private struct UsageDashboardPanelRootView: View {
     let onTogglePin: () -> Void
     let onClose: () -> Void
 
-    private static let cornerRadius: CGFloat = 16
+    private static let cornerRadius: CGFloat = 20
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
@@ -24,7 +24,10 @@ private struct UsageDashboardPanelRootView: View {
 
     var body: some View {
         ZStack {
-            NativeGlassPopoverBackdrop(isLiveInteractive: true)
+            NativeGlassPopoverBackdrop(
+                isLiveInteractive: true,
+                translucentGradient: true
+            )
 
             UsageDashboardView(
                 store: store,
@@ -42,11 +45,12 @@ private struct UsageDashboardPanelRootView: View {
             shape.stroke(
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(0.18),
-                        Color.white.opacity(0.06)
+                        Color.white.opacity(0.24),
+                        Color.white.opacity(0.08),
+                        Color.white.opacity(0.18)
                     ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+                    startPoint: .top,
+                    endPoint: .bottom
                 ),
                 lineWidth: 1.0
             )
@@ -62,7 +66,7 @@ public final class UsageDashboardPanelController {
     private let pinState = UsagePanelPinState()
     nonisolated private let cleanupToken = UsagePanelCleanupToken()
 
-    private static let panelSize = NSSize(width: 404, height: 640)
+    private static let panelSize = NSSize(width: 436, height: 676)
 
     public init(store: FizzBoxStore) {
         self.store = store

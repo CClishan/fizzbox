@@ -151,7 +151,8 @@ struct ScreenRenderTests {
             indicator: HeroIndicatorStyle = .asterisk,
             octopusPalette: OctopusColorPalette = .cream,
             cloudPalette: CloudColorPalette = .statusSync,
-            overlay: CubeUsageOverlayMode = .none
+            overlay: CubeUsageOverlayMode = .none,
+            language: AppLanguage = .zhHans
         ) -> FizzBoxPreferences {
             FizzBoxPreferences(
                 workTheme: work,
@@ -167,7 +168,8 @@ struct ScreenRenderTests {
                 snapToScreenEdges: true,
                 showPixelGridOverlay: true,
                 demoMode: true,
-                cubeUsageOverlay: overlay
+                cubeUsageOverlay: overlay,
+                language: language
             )
         }
 
@@ -589,16 +591,7 @@ struct ScreenRenderTests {
             renderedTiles.append((label: item.label, image: cgImage))
         }
 
-        let purpleWave = LinearGradient(
-            colors: [
-                Color(hex: 0x1A0F33),
-                Color(hex: 0x2C1A57),
-                Color(hex: 0x120C24),
-                Color(hex: 0x07090E)
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+        let purpleWave = PurpleWaveWallpaper()
         let brightWallpaper = LinearGradient(
             colors: [
                 Color(red: 0.98, green: 0.98, blue: 1.0),
@@ -608,9 +601,14 @@ struct ScreenRenderTests {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        let dashboardStore = FizzBoxStore(
-            snapshot: snap(multiSessions, selected: yourTurnSession.id),
-            preferences: prefs(bezel: .nativeGlass, indicator: .octopus)
+        let dashboardSnapshot = snap(multiSessions, selected: yourTurnSession.id)
+        let englishDashboardStore = FizzBoxStore(
+            snapshot: dashboardSnapshot,
+            preferences: prefs(bezel: .nativeGlass, indicator: .octopus, language: .en)
+        )
+        let chineseDashboardStore = FizzBoxStore(
+            snapshot: dashboardSnapshot,
+            preferences: prefs(bezel: .nativeGlass, indicator: .octopus, language: .zhHans)
         )
 
         func writeRender<V: View>(_ view: V, filename: String) throws {
@@ -627,50 +625,72 @@ struct ScreenRenderTests {
 
         try writeRender(
             UsageDashboardView(
-                store: dashboardStore,
+                store: englishDashboardStore,
                 now: fixedDate,
                 isLiveInteractive: false,
                 showBackToControls: false
             )
-            .frame(width: 396)
+            .frame(width: 436)
             .background(purpleWave),
             filename: "40_dashboard_overview_rings.png"
         )
 
         try writeRender(
             UsageDashboardView(
-                store: dashboardStore,
+                store: englishDashboardStore,
                 now: fixedDate,
                 isLiveInteractive: false,
                 showBackToControls: false,
                 initialProvider: .codex
             )
-            .frame(width: 396)
+            .frame(width: 436)
             .background(purpleWave),
             filename: "41_dashboard_codex_detail.png"
         )
 
         try writeRender(
             UsageDashboardView(
-                store: dashboardStore,
+                store: chineseDashboardStore,
                 now: fixedDate,
                 isLiveInteractive: false,
                 showBackToControls: false,
                 initialCompactListMode: true
             )
-            .frame(width: 396)
+            .frame(width: 436)
             .background(purpleWave),
             filename: "42_dashboard_clam_compact.png"
         )
 
         try writeRender(
             MenuBarPopoverView(
-                store: dashboardStore,
+                store: chineseDashboardStore,
                 isLiveInteractive: false,
                 initialTab: .controls
             )
             .background(brightWallpaper),
             filename: "43_menubar_controls_clean_glass.png"
+        )
+
+        try writeRender(
+            UsageDashboardView(
+                store: chineseDashboardStore,
+                now: fixedDate,
+                isLiveInteractive: false,
+                showBackToControls: false
+            )
+            .frame(width: 436)
+            .background(purpleWave),
+            filename: "44_dashboard_overview_zh.png"
+        )
+
+        try writeRender(
+            MenuBarPopoverView(
+                store: englishDashboardStore,
+                isLiveInteractive: false,
+                initialTab: .controls
+            )
+            .background(brightWallpaper),
+            filename: "45_menubar_controls_en.png"
         )
 
         let popoverNow = Date()
@@ -848,5 +868,60 @@ struct ScreenRenderTests {
 
         let sheetImage = try #require(ctx.makeImage())
         try writePNG(cgImage: sheetImage, to: url)
+    }
+}
+
+private struct PurpleWaveWallpaper: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(hex: 0x1A0F33),
+                    Color(hex: 0x2C1A57),
+                    Color(hex: 0x120C24),
+                    Color(hex: 0x07090E)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Canvas { context, size in
+                for index in 0..<5 {
+                    let y = size.height * CGFloat(0.54 + Double(index) * 0.086)
+                    var path = Path()
+                    path.move(to: CGPoint(x: -70, y: y + 58))
+                    path.addCurve(
+                        to: CGPoint(x: size.width + 70, y: y - 86),
+                        control1: CGPoint(x: size.width * 0.24, y: y + 22),
+                        control2: CGPoint(x: size.width * 0.74, y: y - 54)
+                    )
+                    let width = CGFloat(24 - index * 2)
+                    let highlight = index == 1 ? 0.62 : 0.36
+                    context.stroke(
+                        path,
+                        with: .linearGradient(
+                            Gradient(colors: [
+                                Color(red: 0.94, green: 0.92, blue: 1.0).opacity(highlight),
+                                Color(red: 0.72, green: 0.64, blue: 1.0).opacity(0.20),
+                                Color(red: 0.94, green: 0.92, blue: 1.0).opacity(highlight * 0.62)
+                            ]),
+                            startPoint: CGPoint(x: 0, y: y),
+                            endPoint: CGPoint(x: size.width, y: y - 70)
+                        ),
+                        lineWidth: width
+                    )
+                }
+            }
+
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.02),
+                    .clear,
+                    Color.black.opacity(0.12)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
     }
 }

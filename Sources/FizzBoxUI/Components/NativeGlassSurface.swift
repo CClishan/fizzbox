@@ -293,27 +293,26 @@ public struct NativeGlassSectionCard<Content: View>: View {
 public struct NativeGlassPopoverBackdrop: View {
     public var statusAccent: Color?
     public var isLiveInteractive: Bool
+    public var translucentGradient: Bool
 
-    public init(statusAccent: Color? = nil, isLiveInteractive: Bool = true) {
+    public init(
+        statusAccent: Color? = nil,
+        isLiveInteractive: Bool = true,
+        translucentGradient: Bool = true
+    ) {
         self.statusAccent = statusAccent
         self.isLiveInteractive = isLiveInteractive
+        self.translucentGradient = translucentGradient
     }
 
     public var body: some View {
         ZStack {
             if isLiveInteractive {
                 PopoverGlassHost(
-                    tintColor: OpticalTint.obsidianNSColor(alpha: 0.56)
+                    tintColor: OpticalTint.obsidianNSColor(alpha: 0.16)
                 )
 
-                LinearGradient(
-                    colors: [
-                        Color(hex: 0x0A0C12).opacity(0.72),
-                        Color(hex: 0x07090E).opacity(0.82)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                smokeGradient
 
                 RadialGradient(
                     colors: [
@@ -325,14 +324,7 @@ public struct NativeGlassPopoverBackdrop: View {
                     endRadius: 340
                 )
             } else {
-                LinearGradient(
-                    colors: [
-                        Color(hex: 0x0B0D14).opacity(0.84),
-                        Color(hex: 0x07090E).opacity(0.90)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                smokeGradient
 
                 RadialGradient(
                     colors: [
@@ -345,9 +337,96 @@ public struct NativeGlassPopoverBackdrop: View {
                 )
 
                 Rectangle()
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 1.0)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.06),
+                                .clear
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(height: 1)
+                    .frame(maxHeight: .infinity, alignment: .top)
+
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                .clear,
+                                Color.white.opacity(0.06)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(height: 1)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+
+                Rectangle()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.22),
+                                Color.white.opacity(0.07),
+                                Color.white.opacity(0.16)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1.0
+                    )
+            }
+
+            if let statusAccent {
+                RadialGradient(
+                    colors: [
+                        statusAccent.opacity(0.10),
+                        .clear
+                    ],
+                    center: UnitPoint(x: 0.78, y: 0.18),
+                    startRadius: 1,
+                    endRadius: 300
+                )
             }
         }
+    }
+
+    private var smokeGradient: some View {
+        Rectangle()
+            .fill(
+                LinearGradient(
+                    stops: smokeStops,
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+    }
+
+    private var smokeStops: [Gradient.Stop] {
+        if translucentGradient {
+            if isLiveInteractive {
+                return [
+                    .init(color: Color(hex: 0x05060A).opacity(0.88), location: 0.00),
+                    .init(color: Color(hex: 0x06070C).opacity(0.82), location: 0.42),
+                    .init(color: Color(hex: 0x080A11).opacity(0.54), location: 0.66),
+                    .init(color: Color(hex: 0x0A0D16).opacity(0.34), location: 0.86),
+                    .init(color: Color(hex: 0x0C0F19).opacity(0.44), location: 1.00)
+                ]
+            }
+            return [
+                .init(color: Color(hex: 0x05060A).opacity(0.90), location: 0.00),
+                .init(color: Color(hex: 0x06070C).opacity(0.84), location: 0.42),
+                .init(color: Color(hex: 0x080A11).opacity(0.56), location: 0.66),
+                .init(color: Color(hex: 0x0A0D16).opacity(0.36), location: 0.86),
+                .init(color: Color(hex: 0x0C0F19).opacity(0.48), location: 1.00)
+            ]
+        }
+        return [
+            .init(color: Color(hex: 0x0A0C12).opacity(0.84), location: 0.00),
+            .init(color: Color(hex: 0x07090E).opacity(0.72), location: 1.00)
+        ]
     }
 }
 
@@ -472,7 +551,7 @@ private struct PopoverGlassNSView: NSViewRepresentable {
     }
 
     private func configure(_ view: NSGlassEffectView) {
-        view.style = .regular
+        view.style = .clear
         view.appearance = NSAppearance(named: .darkAqua)
         view.tintColor = tintColor
         if #available(macOS 27.0, *) {
@@ -487,15 +566,15 @@ private struct PopoverVisualEffectNSView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.appearance = NSAppearance(named: .darkAqua)
-        view.material = .popover
+        view.material = .hudWindow
         view.blendingMode = .behindWindow
         view.state = .active
         view.wantsLayer = true
-        view.layer?.backgroundColor = tintColor.withAlphaComponent(0.5).cgColor
+        view.layer?.backgroundColor = tintColor.cgColor
         return view
     }
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.layer?.backgroundColor = tintColor.withAlphaComponent(0.5).cgColor
+        nsView.layer?.backgroundColor = tintColor.cgColor
     }
 }

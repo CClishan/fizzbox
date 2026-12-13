@@ -14,6 +14,14 @@ public enum PopoverTab: String, CaseIterable, Identifiable, Sendable {
         case .controls: return "方屏控制"
         }
     }
+
+    public func title(in language: AppLanguage) -> String {
+        let strings = AppStrings(language)
+        switch self {
+        case .usage: return strings.usageTabTitle
+        case .controls: return strings.controlsTabTitle
+        }
+    }
 }
 
 public struct MenuBarPopoverView: View {
@@ -23,6 +31,7 @@ public struct MenuBarPopoverView: View {
     public var isLiveInteractive: Bool = true
     public var usesOwnBackdrop: Bool = true
     public var initialTab: PopoverTab = .usage
+    public var onTabChange: ((PopoverTab) -> Void)?
 
     @State private var copiedURL: Bool = false
     @State private var copyResetTask: Task<Void, Never>?
@@ -34,7 +43,8 @@ public struct MenuBarPopoverView: View {
         onSnapToBottomCenter: (() -> Void)? = nil,
         isLiveInteractive: Bool = true,
         usesOwnBackdrop: Bool = true,
-        initialTab: PopoverTab = .usage
+        initialTab: PopoverTab = .usage,
+        onTabChange: ((PopoverTab) -> Void)? = nil
     ) {
         self.store = store
         self.onToggleCube = onToggleCube
@@ -42,7 +52,16 @@ public struct MenuBarPopoverView: View {
         self.isLiveInteractive = isLiveInteractive
         self.usesOwnBackdrop = usesOwnBackdrop
         self.initialTab = initialTab
+        self.onTabChange = onTabChange
         _selectedTab = State(initialValue: initialTab)
+    }
+
+    private var strings: AppStrings {
+        AppStrings(store.preferences.language)
+    }
+
+    private var language: AppLanguage {
+        store.preferences.language
     }
 
     public var body: some View {
@@ -56,12 +75,13 @@ public struct MenuBarPopoverView: View {
 
             tabContent
         }
-        .frame(width: 396)
+        .frame(width: 432)
         .background {
             if usesOwnBackdrop {
                 NativeGlassPopoverBackdrop(
                     statusAccent: headerStatus.accentColor,
-                    isLiveInteractive: isLiveInteractive
+                    isLiveInteractive: isLiveInteractive,
+                    translucentGradient: selectedTab == .usage
                 )
             }
         }
@@ -82,7 +102,9 @@ public struct MenuBarPopoverView: View {
                     store: store,
                     now: Date(),
                     isLiveInteractive: true,
-                    showBackToControls: false
+                    showBackToControls: false,
+                    showsLanguageToggle: false,
+                    onOpenControls: { selectTab(.controls) }
                 )
                 .frame(height: 560)
             } else {
@@ -90,7 +112,9 @@ public struct MenuBarPopoverView: View {
                     store: store,
                     now: Date(),
                     isLiveInteractive: false,
-                    showBackToControls: false
+                    showBackToControls: false,
+                    showsLanguageToggle: false,
+                    onOpenControls: { selectTab(.controls) }
                 )
             }
         case .controls:
@@ -117,7 +141,8 @@ public struct MenuBarPopoverView: View {
     }
 
     private var topHeaderSection: some View {
-        HStack(spacing: 8) {
+        let s = strings
+        return HStack(spacing: 8) {
             NativeGlassChip(
                 cornerRadius: 7,
                 isSelected: true,
@@ -160,7 +185,7 @@ public struct MenuBarPopoverView: View {
                     statusPill
                 }
 
-                Text("Glance Box 1 · 桌面 Agent 方屏")
+                Text(s.popoverSubtitle)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(GlancePalette.slateTimePhrase)
                     .lineLimit(1)
@@ -169,6 +194,11 @@ public struct MenuBarPopoverView: View {
             Spacer(minLength: 4)
 
             tabSwitcher
+
+            LanguageTogglePill(language: language) {
+                store.toggleLanguage()
+            }
+            .help(s.languageHelp)
 
             Button {
                 if let onToggleCube {
@@ -188,7 +218,7 @@ public struct MenuBarPopoverView: View {
                     )
             }
             .buttonStyle(.plain)
-            .help(store.isCubeVisible ? "隐藏桌面方屏" : "显示桌面方屏")
+            .help(store.isCubeVisible ? s.hideCubeHelp : s.showCubeHelp)
         }
     }
 
@@ -196,9 +226,9 @@ public struct MenuBarPopoverView: View {
         HStack(spacing: 2) {
             ForEach(PopoverTab.allCases) { tab in
                 Button {
-                    selectedTab = tab
+                    selectTab(tab)
                 } label: {
-                    Text(tab.title)
+                    Text(tab.title(in: language))
                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(
                             selectedTab == tab
@@ -223,6 +253,11 @@ public struct MenuBarPopoverView: View {
         )
     }
 
+    private func selectTab(_ tab: PopoverTab) {
+        selectedTab = tab
+        onTabChange?(tab)
+    }
+
     private var headerStatus: AgentStatus {
         if store.snapshot.needsAttentionCount > 0 {
             return .yourTurn
@@ -237,25 +272,26 @@ public struct MenuBarPopoverView: View {
     }
 
     private var statusPill: some View {
+        let s = strings
         let attention = store.snapshot.needsAttentionCount
         let working = store.snapshot.workingCount
         let text: String
         let color: Color
 
         if attention > 0 {
-            text = "等你 \(attention)"
+            text = s.waiting(attention)
             color = GlancePalette.yourTurnCoral
         } else if let count = store.snapshot.activeSession?.activeSubagentCount, count > 0 {
-            text = "子代理在跑 \(count)"
+            text = s.subagentsRunning(count)
             color = GlancePalette.onItLavender
         } else if working > 0 {
-            text = "在跑 \(working)"
+            text = s.working(working)
             color = GlancePalette.onItLavender
         } else if !store.snapshot.isIdle {
-            text = "已就绪"
+            text = s.ready
             color = GlancePalette.allSetLime
         } else {
-            text = "待机"
+            text = s.idle
             color = GlancePalette.slateTimePhrase
         }
 
@@ -288,7 +324,8 @@ public struct MenuBarPopoverView: View {
     }
 
     private var demoSection: some View {
-        sectionCard(title: "快速预览状态", icon: "sparkles") {
+        let s = strings
+        return sectionCard(title: s.quickPreviewTitle, icon: "sparkles") {
             let columns = [
                 GridItem(.flexible(), spacing: 6),
                 GridItem(.flexible(), spacing: 6),
@@ -305,7 +342,7 @@ public struct MenuBarPopoverView: View {
                             cornerRadius: 7,
                             isLiveInteractive: isLiveInteractive
                         ) {
-                            Label("吸回显示器底部", systemImage: "dock.rectangle")
+                            Label(s.snapToBottom, systemImage: "dock.rectangle")
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
                                 .frame(maxWidth: .infinity)
@@ -327,7 +364,7 @@ public struct MenuBarPopoverView: View {
                                 Circle()
                                     .fill(store.isDemoMode ? GlancePalette.allSetLime : Color.white.opacity(0.28))
                                     .frame(width: 6, height: 6)
-                                Text("Demo 模式")
+                                Text(s.demoMode)
                                     .font(.system(size: 10.5, weight: .semibold))
                             }
                             .foregroundStyle(store.isDemoMode ? GlancePalette.allSetLime : GlancePalette.creamInk.opacity(0.85))
@@ -339,14 +376,14 @@ public struct MenuBarPopoverView: View {
                 }
 
                 HStack(spacing: 6) {
-                    Text("表壳")
+                    Text(s.bezelLabel)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(GlancePalette.slateTimePhrase)
-                        .frame(width: 26, alignment: .leading)
+                        .frame(width: 36, alignment: .leading)
 
                     ForEach(BezelStyle.allCases) { bezel in
                         chipButton(
-                            title: bezel.title,
+                            title: bezel.title(in: language),
                             isSelected: store.preferences.bezelStyle == bezel
                         ) {
                             store.preferences.bezelStyle = bezel
@@ -366,7 +403,7 @@ public struct MenuBarPopoverView: View {
                                 accent: GlancePalette.creamInk,
                                 isLiveInteractive: isLiveInteractive
                             ) {
-                                Text(shortTitle(for: preset))
+                                Text(shortTitle(for: preset, s: s))
                                     .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.8)
@@ -383,17 +420,18 @@ public struct MenuBarPopoverView: View {
         }
     }
 
-    private func shortTitle(for preset: DemoPreset) -> String {
+    private func shortTitle(for preset: DemoPreset, s: AppStrings) -> String {
         switch preset {
-        case .multiSession: return "多会话"
-        case .idle: return "待机"
-        default: return preset.title
+        case .multiSession: return s.multiSessionShort
+        case .idle: return s.idleShort
+        default: return preset.title(in: language)
         }
     }
 
     private var sessionsSection: some View {
-        sectionCard(
-            title: "活跃会话 (\(store.snapshot.sessions.count))",
+        let s = strings
+        return sectionCard(
+            title: s.activeSessionsTitle(store.snapshot.sessions.count),
             icon: "square.stack.3d.up.fill"
         ) {
             if store.snapshot.sessions.isEmpty {
@@ -401,7 +439,7 @@ public struct MenuBarPopoverView: View {
                     Image(systemName: "moon.stars")
                         .font(.system(size: 12))
                         .foregroundStyle(GlancePalette.slateTimePhrase)
-                    Text("当前没有运行中的 Agent，方屏显示待机画面")
+                    Text(s.noActiveSessions)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(GlancePalette.slateTimePhrase)
                 }
@@ -428,7 +466,7 @@ public struct MenuBarPopoverView: View {
                                             .fill(session.status.accentColor)
                                             .frame(width: 6, height: 6)
 
-                                        Text(session.status.chineseLabel)
+                                        Text(session.status.label(in: language))
                                             .font(.system(size: 10.5, weight: .bold))
                                             .foregroundStyle(session.status.accentColor)
 
@@ -517,13 +555,14 @@ public struct MenuBarPopoverView: View {
 
 
     private var visualStudioSection: some View {
-        sectionCard(title: "外观与画面", icon: "cube.fill") {
+        let s = strings
+        return sectionCard(title: s.appearanceTitle, icon: "cube.fill") {
             VStack(alignment: .leading, spacing: 10) {
-                chipRowLabel("方屏用量视图")
+                chipRowLabel(s.usageOverlayLabel)
                 HStack(spacing: 6) {
                     ForEach(CubeUsageOverlayMode.allCases) { mode in
                         chipButton(
-                            title: mode.rawValue,
+                            title: mode.title(in: language),
                             isSelected: store.preferences.cubeUsageOverlay == mode
                         ) {
                             store.setCubeUsageOverlay(mode)
@@ -531,11 +570,11 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                chipRowLabel("工作画面")
+                chipRowLabel(s.workScreenLabel)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(WorkScreenTheme.allCases) { theme in
                         chipButton(
-                            title: theme.title,
+                            title: theme.title(in: language),
                             isSelected: store.preferences.pinnedIdleTheme == nil && store.preferences.workTheme == theme
                         ) {
                             store.selectWorkTheme(theme)
@@ -543,11 +582,11 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                chipRowLabel("右侧动态图标")
+                chipRowLabel(s.indicatorLabel)
                 HStack(spacing: 6) {
                     ForEach(HeroIndicatorStyle.allCases) { style in
                         chipButton(
-                            title: style.title,
+                            title: style.title(in: language),
                             isSelected: store.preferences.heroIndicatorStyle == style
                         ) {
                             store.preferences.heroIndicatorStyle = style
@@ -556,14 +595,14 @@ public struct MenuBarPopoverView: View {
                 }
 
                 if store.preferences.heroIndicatorStyle == .octopus {
-                    chipRowLabel("小章鱼配色")
+                    chipRowLabel(s.octopusPaletteLabel)
                     LazyVGrid(
                         columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())],
                         spacing: 6
                     ) {
                         ForEach(OctopusColorPalette.allCases) { palette in
                             chipButton(
-                                title: palette.title,
+                                title: palette.title(in: language),
                                 isSelected: store.preferences.octopusPalette == palette
                             ) {
                                 store.preferences.octopusPalette = palette
@@ -574,14 +613,14 @@ public struct MenuBarPopoverView: View {
                 }
 
                 if store.preferences.heroIndicatorStyle == .cloud {
-                    chipRowLabel("云朵配色")
+                    chipRowLabel(s.cloudPaletteLabel)
                     LazyVGrid(
                         columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())],
                         spacing: 6
                     ) {
                         ForEach(CloudColorPalette.allCases) { palette in
                             chipButton(
-                                title: palette.title,
+                                title: palette.title(in: language),
                                 isSelected: store.preferences.cloudPalette == palette
                             ) {
                                 store.preferences.cloudPalette = palette
@@ -590,13 +629,13 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                chipRowLabel("待机画面")
+                chipRowLabel(s.idleScreenLabel)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(IdleScreenTheme.allCases) { theme in
                         let isIdleActive = (store.snapshot.isIdle && store.preferences.idleTheme == theme)
                             || store.preferences.pinnedIdleTheme == theme
                         chipButton(
-                            title: theme.title,
+                            title: theme.title(in: language),
                             isSelected: isIdleActive
                         ) {
                             store.selectIdleTheme(theme)
@@ -604,11 +643,11 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                chipRowLabel("尺寸")
+                chipRowLabel(s.sizeLabel)
                 HStack(spacing: 6) {
                     ForEach(CubeSizePreset.allCases) { size in
                         chipButton(
-                            title: size.title,
+                            title: size.title(in: language),
                             isSelected: store.preferences.sizePreset == size
                         ) {
                             store.preferences.sizePreset = size
@@ -616,11 +655,11 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                chipRowLabel("窗口层级")
+                chipRowLabel(s.windowLevelLabel)
                 HStack(spacing: 6) {
                     ForEach(WindowLevelMode.allCases) { level in
                         chipButton(
-                            title: level.title,
+                            title: level.title(in: language),
                             isSelected: store.preferences.windowLevel == level
                         ) {
                             store.preferences.windowLevel = level
@@ -628,11 +667,11 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                chipRowLabel("提醒风格")
+                chipRowLabel(s.alertStyleLabel)
                 HStack(spacing: 6) {
                     ForEach(AlertCardStyle.allCases) { alertStyle in
                         chipButton(
-                            title: alertStyle.title,
+                            title: alertStyle.title(in: language),
                             isSelected: store.preferences.alertCardStyle == alertStyle
                         ) {
                             store.preferences.alertCardStyle = alertStyle
@@ -643,21 +682,21 @@ public struct MenuBarPopoverView: View {
                 Divider().overlay(Color.white.opacity(0.06))
 
                 glassToggleRow(
-                    title: "多会话自动轮播",
+                    title: s.autoRotateLabel,
                     isOn: store.preferences.autoRotateSessions
                 ) {
                     store.preferences.autoRotateSessions.toggle()
                 }
 
                 glassToggleRow(
-                    title: "吸附屏幕边缘与底部居中",
+                    title: s.snapEdgesLabel,
                     isOn: store.preferences.snapToScreenEdges
                 ) {
                     store.preferences.snapToScreenEdges.toggle()
                 }
 
                 glassToggleRow(
-                    title: "OLED 像素微网格纹理",
+                    title: s.pixelGridLabel,
                     isOn: store.preferences.showPixelGridOverlay
                 ) {
                     store.preferences.showPixelGridOverlay.toggle()
@@ -668,7 +707,8 @@ public struct MenuBarPopoverView: View {
 
 
     private var connectionsSection: some View {
-        sectionCard(title: "Agent 接入状态", icon: "cable.connector") {
+        let s = strings
+        return sectionCard(title: s.connectionsTitle, icon: "cable.connector") {
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     dbIndicator(name: "T3 Code", found: store.hookStatus.t3DatabaseFound)
@@ -739,7 +779,8 @@ public struct MenuBarPopoverView: View {
         installAction: @escaping () -> Void,
         uninstallAction: @escaping () -> Void
     ) -> some View {
-        HStack {
+        let s = strings
+        return HStack {
             HStack(spacing: 6) {
                 Circle()
                     .fill(installed ? GlancePalette.allSetLime : GlancePalette.stillThereMist.opacity(0.5))
@@ -764,7 +805,7 @@ public struct MenuBarPopoverView: View {
                     accent: installed ? GlancePalette.checkInCrimson : GlancePalette.creamInk,
                     isLiveInteractive: isLiveInteractive
                 ) {
-                    Text(installed ? "卸载" : "一键安装")
+                    Text(installed ? s.uninstall : s.install)
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(installed ? GlancePalette.checkInCrimson : GlancePalette.creamInk)
                         .padding(.horizontal, 9)
@@ -776,10 +817,11 @@ public struct MenuBarPopoverView: View {
     }
 
     private var lanMirrorSection: some View {
+        let s = strings
         let baseURL = store.snapshot.lanURL ?? "http://localhost:\(store.snapshot.serverPort)"
         let fullURL = "\(baseURL)?code=\(store.snapshot.pairingCode)"
 
-        return sectionCard(title: "手机 OLED 副屏", icon: "iphone.gen3") {
+        return sectionCard(title: s.phoneMirrorTitle, icon: "iphone.gen3") {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     if let url = URL(string: fullURL) {
@@ -793,7 +835,7 @@ public struct MenuBarPopoverView: View {
                                 .truncationMode(.middle)
                         }
                         .buttonStyle(.plain)
-                        .help("打开手机副屏")
+                        .help(s.openPhoneMirrorHelp)
                     } else {
                         Text(baseURL)
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -818,7 +860,7 @@ public struct MenuBarPopoverView: View {
                             accent: GlancePalette.allSetLime,
                             isLiveInteractive: isLiveInteractive
                         ) {
-                            Text(copiedURL ? "已复制" : "复制链接")
+                            Text(copiedURL ? s.copied : s.copyLink)
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(copiedURL ? GlancePalette.allSetLime : GlancePalette.creamInk)
                                 .padding(.horizontal, 8)
@@ -829,7 +871,7 @@ public struct MenuBarPopoverView: View {
                 }
 
                 HStack(spacing: 8) {
-                    Text("配对码")
+                    Text(s.pairingCodeLabel)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(GlancePalette.slateTimePhrase)
 
@@ -878,7 +920,7 @@ public struct MenuBarPopoverView: View {
                             cornerRadius: 6,
                             isLiveInteractive: isLiveInteractive
                         ) {
-                            Label("刷新配对码", systemImage: "arrow.clockwise")
+                            Label(s.newPairingCode, systemImage: "arrow.clockwise")
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(GlancePalette.creamInk.opacity(0.85))
                                 .padding(.horizontal, 8)
@@ -888,7 +930,7 @@ public struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                 }
 
-                Text("iPhone Safari 打开后添加到主屏幕即可常亮")
+                Text(s.phoneHint)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(GlancePalette.slateTimePhrase)
             }
@@ -965,7 +1007,7 @@ public struct MenuBarPopoverView: View {
             .padding(.vertical, 1)
         }
         .buttonStyle(.plain)
-        .accessibilityValue(isOn ? "已开启" : "已关闭")
+        .accessibilityValue(isOn ? strings.onAccessibility : strings.offAccessibility)
     }
 
     private func chipButton(

@@ -5,31 +5,35 @@ public struct TokenActivityCubeView: View {
     public var usage: UsageDashboardSnapshot?
     public var now: Date
     public var isGlassBackdrop: Bool
+    public var language: AppLanguage
 
     public init(
         usage: UsageDashboardSnapshot?,
         now: Date,
-        isGlassBackdrop: Bool = true
+        isGlassBackdrop: Bool = true,
+        language: AppLanguage = .zhHans
     ) {
         self.usage = usage
         self.now = now
         self.isGlassBackdrop = isGlassBackdrop
+        self.language = language
     }
 
     public var body: some View {
-        GeometryReader { geo in
+        let strings = AppStrings(language)
+        return GeometryReader { geo in
             let s = GlancePalette.scale(for: geo.size.height + 5)
             VStack(alignment: .leading, spacing: 0) {
-                header(scale: s)
+                header(scale: s, strings: strings)
 
                 if let usage, !usage.providers.isEmpty {
                     Spacer(minLength: 3 * s)
-                    shareBar(snapshot: usage, scale: s)
+                    shareBar(snapshot: usage, scale: s, strings: strings)
                     Spacer(minLength: 6 * s)
                     heatmap(snapshot: usage, scale: s)
                 } else {
                     Spacer()
-                    Text("Scanning local usage…")
+                    Text(strings.scanning)
                         .font(.system(size: max(7, 8.5 * s), weight: .medium, design: .rounded))
                         .foregroundStyle(Color.white.opacity(0.58))
                     Spacer()
@@ -40,10 +44,10 @@ public struct TokenActivityCubeView: View {
         }
     }
 
-    private func header(scale s: CGFloat) -> some View {
+    private func header(scale s: CGFloat, strings: AppStrings) -> some View {
         VStack(alignment: .leading, spacing: 2 * s) {
             HStack(spacing: 5 * s) {
-                Text("TOKENS")
+                Text(strings.tokensHeader)
                     .font(.system(size: max(6.5, 7.5 * s), weight: .bold, design: .monospaced))
                     .tracking(0.8)
                     .foregroundStyle(Color.white.opacity(0.55))
@@ -77,7 +81,11 @@ public struct TokenActivityCubeView: View {
         }
     }
 
-    private func shareBar(snapshot: UsageDashboardSnapshot, scale s: CGFloat) -> some View {
+    private func shareBar(
+        snapshot: UsageDashboardSnapshot,
+        scale s: CGFloat,
+        strings: AppStrings
+    ) -> some View {
         let shares = snapshot.sourceShares(for: .month)
         let spacing = 2 * s
         return VStack(alignment: .leading, spacing: 4 * s) {
@@ -93,7 +101,7 @@ public struct TokenActivityCubeView: View {
             }
             .frame(height: 14 * s)
 
-            Text(legend(shares: shares))
+            Text(legend(shares: shares, strings: strings))
                 .font(.system(size: max(6.5, 7.5 * s), weight: .medium, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.56))
                 .lineLimit(1)
@@ -101,19 +109,10 @@ public struct TokenActivityCubeView: View {
         }
     }
 
-    private func legend(shares: [SourceShareSlice]) -> String {
+    private func legend(shares: [SourceShareSlice], strings: AppStrings) -> String {
         shares.prefix(3)
-            .map { "\(shortLabel($0.provider)) \(Int($0.sharePercent.rounded()))%" }
+            .map { "\(strings.sourceShortName($0.provider)) \(Int($0.sharePercent.rounded()))%" }
             .joined(separator: " · ")
-    }
-
-    private func shortLabel(_ provider: UsageProviderID) -> String {
-        switch provider {
-        case .antigravity: return "AGY"
-        case .claudeCode: return "Claude"
-        case .kimiCode: return "Kimi"
-        default: return provider.shortName
-        }
     }
 
     private func heatmap(snapshot: UsageDashboardSnapshot, scale s: CGFloat) -> some View {

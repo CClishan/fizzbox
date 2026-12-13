@@ -381,9 +381,19 @@ public struct FizzBoxCubeView: View {
         let usage = store.snapshot.usage ?? (store.isDemoMode ? UsageDashboardSnapshot.demo(now: now) : nil)
 
         if store.preferences.cubeUsageOverlay == .quotaRings {
-            QuotaRingsCubeView(usage: usage, now: now, isGlassBackdrop: isGlass)
+            QuotaRingsCubeView(
+                usage: usage,
+                now: now,
+                isGlassBackdrop: isGlass,
+                language: store.preferences.language
+            )
         } else if store.preferences.cubeUsageOverlay == .tokenActivity {
-            TokenActivityCubeView(usage: usage, now: now, isGlassBackdrop: isGlass)
+            TokenActivityCubeView(
+                usage: usage,
+                now: now,
+                isGlassBackdrop: isGlass,
+                language: store.preferences.language
+            )
         } else if store.snapshot.isIdle || store.preferences.pinnedIdleTheme != nil {
             let idleChoice = store.snapshot.isIdle
                 ? store.preferences.idleTheme
@@ -447,6 +457,7 @@ public struct FizzBoxCubeView: View {
 
     @ViewBuilder
     private func hoverHUD(scale s: CGFloat) -> some View {
+        let strings = AppStrings(store.preferences.language)
         let hasUsageActions = onToggleUsageDashboard != nil || forceShowHoverDock
         let showSessionNudge = store.snapshot.sessions.count > 1 && !hasUsageActions
         let iconSize = max(9.5, 11.0 * s)
@@ -458,10 +469,10 @@ public struct FizzBoxCubeView: View {
 
         HStack(spacing: 3 * s) {
             if showSessionNudge {
-                hudButton(symbol: "chevron.left", side: btnSide, iconSize: iconSize, helpText: "Previous Session") {
+                hudButton(symbol: "chevron.left", side: btnSide, iconSize: iconSize, helpText: strings.previousSessionHelp) {
                     store.selectPreviousSession()
                 }
-                hudButton(symbol: "chevron.right", side: btnSide, iconSize: iconSize, helpText: "Next Session") {
+                hudButton(symbol: "chevron.right", side: btnSide, iconSize: iconSize, helpText: strings.nextSessionHelp) {
                     store.selectNextSession()
                 }
             }
@@ -470,7 +481,7 @@ public struct FizzBoxCubeView: View {
                 symbol: "sparkles.rectangle.stack",
                 side: btnSide,
                 iconSize: iconSize,
-                helpText: "切换显示画面（全部 10 种）"
+                helpText: strings.cycleDisplayHelp
             ) {
                 store.cycleDisplayScreen()
             }
@@ -480,7 +491,7 @@ public struct FizzBoxCubeView: View {
                 side: btnSide,
                 iconSize: iconSize,
                 isHighlighted: store.preferences.cubeUsageOverlay != .none,
-                helpText: "切换额度/Token 视图"
+                helpText: strings.toggleUsageViewHelp
             ) {
                 store.cycleCubeUsageOverlay()
             }
@@ -490,7 +501,7 @@ public struct FizzBoxCubeView: View {
                     symbol: "square.grid.2x2",
                     side: btnSide,
                     iconSize: iconSize,
-                    helpText: "展开用量与额度面板"
+                    helpText: strings.openUsageDashboardHelp
                 ) {
                     onToggleUsageDashboard?()
                 }
@@ -507,14 +518,14 @@ public struct FizzBoxCubeView: View {
                     side: btnSide,
                     iconSize: iconSize,
                     isHighlighted: isOctopusOnCard,
-                    helpText: "切换右侧动态图标"
+                    helpText: strings.cycleIndicatorHelp
                 ) {
                     store.toggleHeroIndicatorStyle()
                 }
             }
 
             if let active = store.snapshot.activeSession {
-                hudButton(symbol: "arrow.up.right", side: btnSide, iconSize: iconSize, helpText: "Focus App") {
+                hudButton(symbol: "arrow.up.right", side: btnSide, iconSize: iconSize, helpText: strings.focusAppHelp) {
                     if let onFocusSession {
                         onFocusSession(active)
                     } else {

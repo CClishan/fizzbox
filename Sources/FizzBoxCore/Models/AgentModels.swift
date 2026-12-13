@@ -125,6 +125,20 @@ public enum AgentStatus: String, Codable, Sendable, CaseIterable, Hashable {
         case .idle: return "待机"
         }
     }
+
+    public func label(in language: AppLanguage) -> String {
+        guard language == .en else { return chineseLabel }
+        switch self {
+        case .onIt: return "Working"
+        case .teamWork: return "Team Work"
+        case .yourTurn: return "Your Turn"
+        case .overToYou: return "Waiting"
+        case .allSet: return "All Set"
+        case .checkIn: return "Failed"
+        case .stillThere: return "Unknown"
+        case .idle: return "Idle"
+        }
+    }
 }
 
 public enum SessionSource: String, Codable, Sendable, Hashable {

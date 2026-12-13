@@ -28,6 +28,21 @@ public enum DemoPreset: String, CaseIterable, Identifiable, Sendable {
         case .idle: return "待机画面"
         }
     }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .onIt: return "on it."
+        case .teamWork: return "team work."
+        case .yourTurn: return "your turn."
+        case .overToYou: return "over to you."
+        case .allSet: return "all set."
+        case .checkIn: return "check in."
+        case .stillThere: return "still there?"
+        case .multiSession: return "Multi"
+        case .idle: return "Idle"
+        }
+    }
 }
 
 struct CollectionBatch: Sendable {
@@ -322,6 +337,10 @@ public final class FizzBoxStore {
 
     public func setCubeUsageOverlay(_ mode: CubeUsageOverlayMode) {
         preferences.cubeUsageOverlay = mode
+    }
+
+    public func toggleLanguage() {
+        preferences.language = preferences.language == .zhHans ? .en : .zhHans
     }
 
     public func cycleDisplayScreen() {

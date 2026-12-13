@@ -1,6 +1,15 @@
 import CoreGraphics
 import Foundation
 
+public enum AppLanguage: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
+    case zhHans = "zh-Hans"
+    case en = "en"
+
+    public var id: String { rawValue }
+    public var shortLabel: String { self == .zhHans ? "中" : "EN" }
+    public var switchButtonLabel: String { self == .zhHans ? "EN" : "中" }
+}
+
 public enum WorkScreenTheme: String, Codable, Sendable, CaseIterable, Identifiable {
     case glanceCard
     case agentWeather
@@ -15,6 +24,16 @@ public enum WorkScreenTheme: String, Codable, Sendable, CaseIterable, Identifiab
         case .agentWeather: return "Agent 天气"
         case .fireflies: return "萤火虫"
         case .sokoban: return "推箱子"
+        }
+    }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .glanceCard: return "Glance Card"
+        case .agentWeather: return "Agent Weather"
+        case .fireflies: return "Fireflies"
+        case .sokoban: return "Sokoban"
         }
     }
 }
@@ -39,6 +58,18 @@ public enum IdleScreenTheme: String, Codable, Sendable, CaseIterable, Identifiab
         case .sky: return "天空"
         }
     }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .clock: return "Clock"
+        case .aquarium: return "Aquarium"
+        case .garden: return "Garden"
+        case .lavaLamp: return "Lava Lamp"
+        case .matrixRain: return "Matrix Rain"
+        case .sky: return "Sky"
+        }
+    }
 }
 
 public enum BezelStyle: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -57,6 +88,16 @@ public enum BezelStyle: String, Codable, Sendable, CaseIterable, Identifiable {
         case .nativeGlass: return "原生玻璃"
         }
     }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .obsidianBlack: return "Obsidian"
+        case .ceramicWhite: return "Ceramic"
+        case .framelessGlass: return "Frameless"
+        case .nativeGlass: return "Native Glass"
+        }
+    }
 }
 
 public enum CubeSizePreset: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -71,6 +112,15 @@ public enum CubeSizePreset: String, Codable, Sendable, CaseIterable, Identifiabl
         case .compact: return "精致 164pt"
         case .classic: return "标准 212pt"
         case .large: return "大屏 260pt"
+        }
+    }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .compact: return "Compact 164pt"
+        case .classic: return "Classic 212pt"
+        case .large: return "Large 260pt"
         }
     }
 
@@ -95,6 +145,14 @@ public enum WindowLevelMode: String, Codable, Sendable, CaseIterable, Identifiab
         case .desktop: return "桌面底层"
         }
     }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .floating: return "Floating"
+        case .desktop: return "Desktop"
+        }
+    }
 }
 
 public enum AlertCardStyle: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -107,6 +165,14 @@ public enum AlertCardStyle: String, Codable, Sendable, CaseIterable, Identifiabl
         switch self {
         case .darkFlip: return "暗黑大字 + 3秒翻面"
         case .fullOrange: return "满屏橙色强提醒"
+        }
+    }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .darkFlip: return "Dark + 3s Flip"
+        case .fullOrange: return "Full Orange"
         }
     }
 }
@@ -134,6 +200,15 @@ public enum HeroIndicatorStyle: String, Codable, Sendable, CaseIterable, Identif
         case .cloud: return "云朵"
         }
     }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .asterisk: return "Asterisk"
+        case .octopus: return "3D Octopus"
+        case .cloud: return "Cloud"
+        }
+    }
 }
 
 public enum OctopusColorPalette: String, Codable, Sendable, CaseIterable, Identifiable {
@@ -154,6 +229,18 @@ public enum OctopusColorPalette: String, Codable, Sendable, CaseIterable, Identi
         case .coral: return "珊瑚"
         case .mint: return "薄荷"
         case .amber: return "琥珀"
+        }
+    }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .cream: return "Cream"
+        case .statusSync: return "Status"
+        case .violet: return "Violet"
+        case .coral: return "Coral"
+        case .mint: return "Mint"
+        case .amber: return "Amber"
         }
     }
 }
@@ -178,6 +265,19 @@ public enum CloudColorPalette: String, Codable, Sendable, CaseIterable, Identifi
         case .coral: return "珊瑚"
         case .mint: return "薄荷"
         case .amber: return "琥珀"
+        }
+    }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .statusSync: return "Status"
+        case .ink: return "Ink"
+        case .cream: return "Cream"
+        case .violet: return "Violet"
+        case .coral: return "Coral"
+        case .mint: return "Mint"
+        case .amber: return "Amber"
         }
     }
 }
@@ -228,6 +328,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
     public var showPixelGridOverlay: Bool
     public var demoMode: Bool
     public var cubeUsageOverlay: CubeUsageOverlayMode
+    public var language: AppLanguage
 
     public init(
         workTheme: WorkScreenTheme = .glanceCard,
@@ -244,7 +345,8 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         snapToScreenEdges: Bool = true,
         showPixelGridOverlay: Bool = true,
         demoMode: Bool = false,
-        cubeUsageOverlay: CubeUsageOverlayMode = .none
+        cubeUsageOverlay: CubeUsageOverlayMode = .none,
+        language: AppLanguage = .zhHans
     ) {
         self.workTheme = workTheme
         self.idleTheme = idleTheme
@@ -261,6 +363,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.showPixelGridOverlay = showPixelGridOverlay
         self.demoMode = demoMode
         self.cubeUsageOverlay = cubeUsageOverlay
+        self.language = language
     }
 
     public init(from decoder: Decoder) throws {
@@ -281,5 +384,17 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.showPixelGridOverlay = try container.decodeIfPresent(Bool.self, forKey: .showPixelGridOverlay) ?? defaults.showPixelGridOverlay
         self.demoMode = try container.decodeIfPresent(Bool.self, forKey: .demoMode) ?? defaults.demoMode
         self.cubeUsageOverlay = try container.decodeIfPresent(CubeUsageOverlayMode.self, forKey: .cubeUsageOverlay) ?? defaults.cubeUsageOverlay
+        self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? defaults.language
+    }
+}
+
+public extension CubeUsageOverlayMode {
+    func title(in language: AppLanguage) -> String {
+        guard language == .en else { return rawValue }
+        switch self {
+        case .none: return "Off"
+        case .quotaRings: return "Quota Rings"
+        case .tokenActivity: return "Token Pulse"
+        }
     }
 }

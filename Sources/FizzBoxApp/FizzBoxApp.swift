@@ -53,6 +53,7 @@ final class FizzBoxAppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct FizzBoxApp: App {
     @NSApplicationDelegateAdaptor(FizzBoxAppDelegate.self) private var appDelegate
+    @State private var menuTab: PopoverTab = .usage
 
     private var runtime: AppRuntime {
         FizzBoxAppDelegate.sharedRuntime
@@ -65,14 +66,21 @@ struct FizzBoxApp: App {
         return runtime.store.snapshot.activeSession?.status.accentColor
     }
 
+    private var strings: AppStrings {
+        AppStrings(runtime.store.preferences.language)
+    }
+
     var body: some Scene {
-        MenuBarExtra {
+        let s = strings
+        return MenuBarExtra {
             VStack(spacing: 0) {
                 MenuBarPopoverView(
                     store: runtime.store,
                     onToggleCube: { runtime.panelController.toggle() },
                     onSnapToBottomCenter: { runtime.panelController.snapToBottomCenter() },
-                    usesOwnBackdrop: false
+                    usesOwnBackdrop: false,
+                    initialTab: menuTab,
+                    onTabChange: { menuTab = $0 }
                 )
 
                 Rectangle()
@@ -90,7 +98,7 @@ struct FizzBoxApp: App {
                     .frame(height: 0.75)
 
                 HStack {
-                    Text("端口 \(runtime.store.snapshot.serverPort)")
+                    Text(s.portLabel(runtime.store.snapshot.serverPort))
                         .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(GlancePalette.slateTimePhrase)
 
@@ -100,7 +108,7 @@ struct FizzBoxApp: App {
                         NSApp.terminate(nil)
                     } label: {
                         NativeGlassChip(cornerRadius: 9) {
-                            Text("退出 FizzBox")
+                            Text(s.quitApp)
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                 .foregroundStyle(GlancePalette.creamInk.opacity(0.9))
                                 .padding(.horizontal, 11)
@@ -113,7 +121,10 @@ struct FizzBoxApp: App {
                 .padding(.vertical, 9)
             }
             .background {
-                NativeGlassPopoverBackdrop(statusAccent: popoverAccent)
+                NativeGlassPopoverBackdrop(
+                    statusAccent: popoverAccent,
+                    translucentGradient: menuTab == .usage
+                )
             }
             .preferredColorScheme(.dark)
         } label: {
@@ -130,10 +141,11 @@ private struct MenuBarStatusLabel: View {
     private static let attentionOctopus = makeIcon(tint: NSColor(GlancePalette.yourTurnCoral))
 
     var body: some View {
+        let s = AppStrings(store.preferences.language)
         let urgent = store.snapshot.needsAttentionCount
         let working = store.snapshot.workingCount
 
-        HStack(spacing: 4) {
+        return HStack(spacing: 4) {
             Image(nsImage: urgent > 0 ? Self.attentionOctopus : Self.octopus)
                 .accessibilityHidden(true)
             if urgent > 0 || working > 0 {
@@ -142,7 +154,7 @@ private struct MenuBarStatusLabel: View {
                     .monospacedDigit()
             }
         }
-        .accessibilityLabel(urgent > 0 ? "FizzBox，\(urgent) 项需要关注" : "FizzBox，\(working) 项运行中")
+        .accessibilityLabel(urgent > 0 ? s.menuBarAttention(urgent) : s.menuBarRunning(working))
     }
 
     private static func makeIcon(tint: NSColor? = nil) -> NSImage {

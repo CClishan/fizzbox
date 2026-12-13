@@ -11,6 +11,8 @@ public struct UsageDashboardView: View {
     public var isPinned: Bool?
     public var onTogglePin: (() -> Void)?
     public var onClose: (() -> Void)?
+    public var showsLanguageToggle: Bool
+    public var onOpenControls: (() -> Void)?
 
     @State private var selectedProvider: UsageProviderID?
     @State private var compactListMode: Bool
@@ -27,7 +29,9 @@ public struct UsageDashboardView: View {
         onTogglePin: (() -> Void)? = nil,
         onClose: (() -> Void)? = nil,
         initialProvider: UsageProviderID? = nil,
-        initialCompactListMode: Bool = false
+        initialCompactListMode: Bool = false,
+        showsLanguageToggle: Bool = true,
+        onOpenControls: (() -> Void)? = nil
     ) {
         self.store = store
         self.now = now
@@ -37,12 +41,18 @@ public struct UsageDashboardView: View {
         self.isPinned = isPinned
         self.onTogglePin = onTogglePin
         self.onClose = onClose
+        self.showsLanguageToggle = showsLanguageToggle
+        self.onOpenControls = onOpenControls
         _selectedProvider = State(initialValue: initialProvider)
         _compactListMode = State(initialValue: initialCompactListMode)
     }
 
     private var snapshot: UsageDashboardSnapshot? {
         store.snapshot.usage ?? (store.isDemoMode ? UsageDashboardSnapshot.demo(now: now) : nil)
+    }
+
+    private var strings: AppStrings {
+        AppStrings(store.preferences.language)
     }
 
     public var body: some View {
@@ -59,28 +69,29 @@ public struct UsageDashboardView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            topBar
-            tabStrip
+        let s = strings
+        return VStack(alignment: .leading, spacing: 12) {
+            topBar(s)
+            tabStrip(s)
 
             if let snapshot {
                 if let providerID = selectedProvider,
                    let provider = snapshot.providers.first(where: { $0.provider == providerID }) {
-                    detailView(provider: provider, snapshot: snapshot)
+                    detailView(s, provider: provider, snapshot: snapshot)
                 } else if compactListMode {
-                    compactList(snapshot: snapshot)
+                    compactList(s, snapshot: snapshot)
                 } else {
-                    overview(snapshot: snapshot)
+                    overview(s, snapshot: snapshot)
                 }
-                statusBar(snapshot: snapshot)
+                footerBar(s, snapshot: snapshot)
             } else {
-                scanningState
+                scanningState(s)
             }
         }
         .padding(14)
     }
 
-    private var topBar: some View {
+    private func topBar(_ s: AppStrings) -> some View {
         HStack(spacing: 8) {
             if showBackToControls {
                 Button {
@@ -89,7 +100,7 @@ public struct UsageDashboardView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 8.5, weight: .bold))
-                        Text("方屏控制")
+                        Text(s.tasksLabel)
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                     }
                     .foregroundStyle(UsagePalette.ink.opacity(0.85))
@@ -104,12 +115,12 @@ public struct UsageDashboardView: View {
                 .buttonStyle(.plain)
             } else {
                 HStack(spacing: 6) {
-                    Text("Usage & Quota")
+                    Text(s.dashboardTitle)
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                         .foregroundStyle(UsagePalette.ink)
 
                     if snapshot?.isDemoData == true {
-                        Text("DEMO")
+                        Text(s.demoBadge)
                             .font(.system(size: 7.5, weight: .black, design: .monospaced))
                             .tracking(0.6)
                             .foregroundStyle(UsagePalette.emerald)
@@ -126,6 +137,13 @@ public struct UsageDashboardView: View {
 
             Spacer(minLength: 0)
 
+            if showsLanguageToggle {
+                LanguageTogglePill(language: store.preferences.language) {
+                    store.toggleLanguage()
+                }
+                .help(s.languageHelp)
+            }
+
             Button {
                 selectedProvider = nil
                 compactListMode.toggle()
@@ -141,7 +159,7 @@ public struct UsageDashboardView: View {
                     )
             }
             .buttonStyle(.plain)
-            .help(compactListMode ? "切换到环形总览" : "切换到紧凑列表")
+            .help(compactListMode ? s.ringGridHelp : s.compactListHelp)
 
             if onTogglePin != nil {
                 Button {
@@ -158,7 +176,7 @@ public struct UsageDashboardView: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help(isPinned == true ? "取消固定面板" : "固定面板")
+                .help(isPinned == true ? s.unpinHelp : s.pinHelp)
             }
 
             if onClose != nil {
@@ -176,51 +194,76 @@ public struct UsageDashboardView: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help("关闭面板")
+                .help(s.closeHelp)
             }
         }
     }
 
-    private var tabStrip: some View {
+    private func tabStrip(_ s: AppStrings) -> some View {
         let providers = snapshot?.providers ?? []
         return Group {
             if isLiveInteractive {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    tabRow(providers: providers)
+                    tabRow(s, providers: providers)
                 }
-            } else if providers.count > 3 {
-                VStack(alignment: .leading, spacing: 4) {
-                    tabRow(providers: Array(providers.prefix(3)))
-                    tabRow(providers: Array(providers.dropFirst(3)), includesOverview: false)
-                }
+                .frame(height: 28)
+                .mask(trailingFade(for: providers.count))
             } else {
-                tabRow(providers: providers)
+                GeometryReader { geo in
+                    tabRow(s, providers: providers)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(width: geo.size.width, alignment: .leading)
+                        .clipped()
+                        .mask(trailingFade(for: providers.count))
+                }
+                .frame(height: 28)
             }
         }
     }
 
-    private func tabRow(
-        providers: [ProviderUsageSummary],
-        includesOverview: Bool = true
-    ) -> some View {
-        HStack(spacing: 5) {
-            if includesOverview {
-                Button {
-                    selectedProvider = nil
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: compactListMode ? "list.bullet.rectangle" : "circle.grid.2x2")
-                            .font(.system(size: 9, weight: .semibold))
-                        Text("Overview")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    }
-                    .foregroundStyle(selectedProvider == nil ? UsagePalette.ink : UsagePalette.muted)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(tabBackground(active: selectedProvider == nil))
-                }
-                .buttonStyle(.plain)
+    @ViewBuilder
+    private func trailingFade(for count: Int) -> some View {
+        if count > 3 {
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(Color.white)
+                LinearGradient(
+                    colors: [
+                        Color.white,
+                        Color.white.opacity(0)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 24)
             }
+        } else {
+            Rectangle()
+                .fill(Color.white)
+        }
+    }
+
+    private func tabRow(
+        _ s: AppStrings,
+        providers: [ProviderUsageSummary]
+    ) -> some View {
+        HStack(spacing: 6) {
+            Button {
+                selectedProvider = nil
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: compactListMode ? "list.bullet.rectangle" : "circle.grid.2x2")
+                        .font(.system(size: 9, weight: .semibold))
+                    Text(s.overview)
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .foregroundStyle(selectedProvider == nil ? UsagePalette.ink : UsagePalette.muted)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(tabBackground(active: selectedProvider == nil))
+            }
+            .buttonStyle(.plain)
 
             ForEach(providers) { provider in
                 Button {
@@ -232,9 +275,10 @@ public struct UsageDashboardView: View {
                             size: 12,
                             monochromeInk: selectedProvider == provider.provider ? UsagePalette.ink : UsagePalette.muted
                         )
-                        Text(isLiveInteractive ? provider.displayName : provider.provider.shortName)
+                        Text(provider.displayName)
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundStyle(selectedProvider == provider.provider ? UsagePalette.ink : UsagePalette.muted)
                     .padding(.horizontal, 8)
@@ -248,14 +292,14 @@ public struct UsageDashboardView: View {
 
     private func tabBackground(active: Bool) -> some View {
         Capsule()
-            .fill(Color.white.opacity(active ? 0.16 : 0.045))
+            .fill(Color.white.opacity(active ? 0.14 : 0.04))
             .overlay(
                 Capsule()
-                    .stroke(Color.white.opacity(active ? 0.24 : 0.06), lineWidth: 0.7)
+                    .stroke(Color.white.opacity(active ? 0.22 : 0.07), lineWidth: 0.75)
             )
     }
 
-    private func overview(snapshot: UsageDashboardSnapshot) -> some View {
+    private func overview(_ s: AppStrings, snapshot: UsageDashboardSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             LazyVGrid(
                 columns: [
@@ -266,17 +310,17 @@ public struct UsageDashboardView: View {
                 spacing: 8
             ) {
                 ForEach(snapshot.providers.prefix(6)) { provider in
-                    providerCard(provider: provider)
+                    providerCard(s, provider: provider)
                 }
             }
 
-            tokenOverview(snapshot: snapshot)
-            shareSection(snapshot: snapshot)
-            activitySection(buckets: snapshot.dailyHeatmap)
+            tokenOverview(s, snapshot: snapshot)
+            shareSection(s, snapshot: snapshot)
+            activitySection(s, buckets: snapshot.dailyHeatmap)
         }
     }
 
-    private func providerCard(provider: ProviderUsageSummary) -> some View {
+    private func providerCard(_ s: AppStrings, provider: ProviderUsageSummary) -> some View {
         Button {
             selectedProvider = provider.provider
         } label: {
@@ -289,30 +333,41 @@ public struct UsageDashboardView: View {
                         .minimumScaleFactor(0.75)
 
                     if provider.isPrimary {
-                        Text("Primary")
-                            .font(.system(size: 6.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(UsagePalette.emerald)
-                            .padding(.horizontal, 3.5)
-                            .padding(.vertical, 1.5)
-                            .background(Capsule().fill(UsagePalette.emerald.opacity(0.12)))
+                        primaryPill(s)
                     }
 
                     Spacer(minLength: 0)
                 }
 
                 Spacer(minLength: 2)
-                cardChart(provider: provider)
+                cardChart(s, provider: provider)
                 Spacer(minLength: 2)
             }
             .padding(9)
             .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
-            .background(recessedCard)
+            .background(recessedQuotaCard)
         }
         .buttonStyle(.plain)
     }
 
+    private func primaryPill(_ s: AppStrings) -> some View {
+        Text(s.primaryBadge)
+            .font(.system(size: 6.5, weight: .bold, design: .rounded))
+            .foregroundStyle(UsagePalette.mint)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1.5)
+            .background(
+                Capsule()
+                    .fill(Color(hex: 0x0D4D2B).opacity(0.85))
+                    .overlay(
+                        Capsule()
+                            .stroke(UsagePalette.greenStroke.opacity(0.45), lineWidth: 0.75)
+                    )
+            )
+    }
+
     @ViewBuilder
-    private func cardChart(provider: ProviderUsageSummary) -> some View {
+    private func cardChart(_ s: AppStrings, provider: ProviderUsageSummary) -> some View {
         let percentWindows = provider.windows.filter { $0.remainingPercent != nil }
         let namedWindows = percentWindows.filter { $0.label.contains("·") }
 
@@ -330,46 +385,59 @@ public struct UsageDashboardView: View {
                         .font(.system(size: 8, weight: .bold, design: .rounded))
                         .foregroundStyle(UsagePalette.muted)
                 }
-                Text("Account balance")
+                Text(s.balanceLabel)
                     .font(.system(size: 8, weight: .medium))
                     .foregroundStyle(UsagePalette.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if provider.provider == .antigravity, namedWindows.count >= 2 {
             HStack(spacing: 7) {
-                dualRing(window: namedWindows[0], caption: "Gemini")
-                dualRing(window: namedWindows[1], caption: "Claude/GPT")
+                dualRing(window: namedWindows[0], caption: s.gemini)
+                dualRing(window: namedWindows[1], caption: s.claudeGpt)
             }
             .frame(maxWidth: .infinity)
         } else if (provider.provider == .claudeCode || provider.provider == .kimiCode), percentWindows.count >= 2 {
-            concentricGauge(provider: provider, windows: percentWindows)
+            concentricGauge(s, windows: percentWindows)
                 .frame(maxWidth: .infinity)
         } else {
             singleRing(
+                s,
                 provider: provider,
                 window: percentWindows.first(where: \.isPrimaryWindow) ?? percentWindows.first
             )
-                .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity)
         }
     }
 
     private func dualRing(window: QuotaWindowMetric, caption: String) -> some View {
         let remaining = window.remainingPercent ?? 0
+        let outer = max(0.02, remaining / 100)
+        let inner = max(0.02, outer * 0.72)
         return VStack(spacing: 3) {
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.10), lineWidth: 3.2)
+                    .stroke(UsagePalette.track, lineWidth: 3.0)
                 Circle()
-                    .trim(from: 0, to: max(0.02, remaining / 100))
-                    .stroke(quotaColor(percent: remaining), style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+                    .trim(from: 0, to: outer)
+                    .stroke(UsagePalette.emerald, style: StrokeStyle(lineWidth: 3.0, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .shadow(color: quotaColor(percent: remaining).opacity(0.45), radius: 2.5)
+                    .shadow(color: UsagePalette.emerald.opacity(0.5), radius: 2.5)
+
+                Circle()
+                    .stroke(UsagePalette.track, lineWidth: 1.8)
+                    .padding(7)
+                Circle()
+                    .trim(from: 0, to: inner)
+                    .stroke(UsagePalette.emerald.opacity(0.78), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(7)
+
                 Text("\(Int(remaining.rounded()))%")
                     .font(.system(size: 9.5, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink)
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 46, height: 46)
 
             Text(caption)
                 .font(.system(size: 7, weight: .semibold))
@@ -380,54 +448,72 @@ public struct UsageDashboardView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func concentricGauge(provider: ProviderUsageSummary, windows: [QuotaWindowMetric]) -> some View {
+    private func concentricGauge(
+        _ s: AppStrings,
+        windows: [QuotaWindowMetric]
+    ) -> some View {
         let primary = windows.first(where: \.isPrimaryWindow) ?? windows[0]
         let secondary = windows.first(where: { $0.id != primary.id })
-        let outer = primary.remainingPercent ?? 0
-        let inner = secondary?.remainingPercent ?? 0
+        let outerPercent = primary.remainingPercent ?? 0
+        let innerPercent = secondary?.remainingPercent ?? outerPercent
+        let centerPercent = secondary?.remainingPercent ?? outerPercent
+        let outerColor = quotaColor(percent: outerPercent)
+        let innerColor = quotaColor(percent: innerPercent)
 
         return VStack(spacing: 3) {
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.10), lineWidth: 3.4)
+                    .stroke(UsagePalette.track, lineWidth: 3.4)
                 Circle()
-                    .trim(from: 0, to: max(0.02, outer / 100))
-                    .stroke(quotaColor(percent: outer), style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
+                    .trim(from: 0, to: max(0.02, outerPercent / 100))
+                    .stroke(outerColor, style: StrokeStyle(lineWidth: 3.4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .shadow(color: quotaColor(percent: outer).opacity(0.45), radius: 2.5)
+                    .shadow(color: outerColor.opacity(0.45), radius: 2.5)
 
                 if secondary != nil {
                     Circle()
-                        .stroke(Color.white.opacity(0.10), lineWidth: 2.6)
+                        .stroke(UsagePalette.track, lineWidth: 2.6)
                         .padding(9)
                     Circle()
-                        .trim(from: 0, to: max(0.02, inner / 100))
-                        .stroke(quotaColor(percent: inner), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                        .trim(from: 0, to: max(0.02, innerPercent / 100))
+                        .stroke(innerColor, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .padding(9)
                 }
 
-                Text("\(Int(outer.rounded()))%")
+                Text("\(Int(centerPercent.rounded()))%")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink)
             }
-            .frame(width: 54, height: 54)
+            .frame(width: 56, height: 56)
 
-            HStack(spacing: 4) {
-                Text("● \(primary.label)")
-                    .foregroundStyle(quotaColor(percent: outer))
+            HStack(spacing: 5) {
+                legendDot(color: outerColor, label: s.windowLabel(primary.label))
                 if let secondary {
-                    Text("● \(secondary.label)")
-                        .foregroundStyle(quotaColor(percent: inner))
+                    legendDot(color: innerColor, label: s.windowLabel(secondary.label))
                 }
             }
-            .font(.system(size: 7, weight: .semibold))
-            .lineLimit(1)
         }
     }
 
-    private func singleRing(provider: ProviderUsageSummary, window: QuotaWindowMetric?) -> some View {
+    private func legendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 3) {
+            Circle()
+                .fill(color)
+                .frame(width: 4, height: 4)
+            Text(label)
+                .foregroundStyle(UsagePalette.muted)
+        }
+        .font(.system(size: 7, weight: .semibold))
+        .lineLimit(1)
+    }
+
+    private func singleRing(
+        _ s: AppStrings,
+        provider: ProviderUsageSummary,
+        window: QuotaWindowMetric?
+    ) -> some View {
         let remaining = window?.remainingPercent
         let progress = remaining.map { max(0.02, $0 / 100) } ?? 0.35
         let tint = provider.hasLiveQuota ? quotaColor(percent: remaining ?? 0) : UsagePalette.violet
@@ -441,7 +527,7 @@ public struct UsageDashboardView: View {
         return VStack(spacing: 3) {
             ZStack {
                 Circle()
-                    .stroke(Color.white.opacity(0.10), lineWidth: 4)
+                    .stroke(UsagePalette.track, lineWidth: 4)
                 Circle()
                     .trim(from: 0, to: progress)
                     .stroke(tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -456,27 +542,38 @@ public struct UsageDashboardView: View {
             }
             .frame(width: 56, height: 56)
 
-            Text(window?.label ?? (provider.hasLiveQuota ? "Quota" : "Local"))
+            Text(windowLabel(s, provider: provider, window: window))
                 .font(.system(size: 7.5, weight: .semibold))
                 .foregroundStyle(UsagePalette.muted)
                 .lineLimit(1)
         }
     }
 
-    private func tokenOverview(snapshot: UsageDashboardSnapshot) -> some View {
+    private func windowLabel(
+        _ s: AppStrings,
+        provider: ProviderUsageSummary,
+        window: QuotaWindowMetric?
+    ) -> String {
+        if let window {
+            return s.windowLabel(window.label)
+        }
+        return provider.hasLiveQuota ? s.quotaLabel : s.localLabel
+    }
+
+    private func tokenOverview(_ s: AppStrings, snapshot: UsageDashboardSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Token overview")
+            Text(s.tokenOverview)
                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
                 .foregroundStyle(UsagePalette.ink.opacity(0.9))
 
             HStack(spacing: 6) {
-                tokenMetric(label: "1 day", tokens: snapshot.totals.day)
-                tokenMetric(label: "1 week", tokens: snapshot.totals.week)
-                tokenMetric(label: "1 month", tokens: snapshot.totals.month)
-                tokenMetric(label: "1 year", tokens: snapshot.totals.year)
+                tokenMetric(label: s.dayMetric, tokens: snapshot.totals.day)
+                tokenMetric(label: s.weekMetric, tokens: snapshot.totals.week)
+                tokenMetric(label: s.monthMetric, tokens: snapshot.totals.month)
+                tokenMetric(label: s.yearMetric, tokens: snapshot.totals.year)
             }
-            .padding(10)
-            .background(recessedCard)
+            .padding(.vertical, 4)
+            .padding(.horizontal, 2)
         }
     }
 
@@ -495,12 +592,12 @@ public struct UsageDashboardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func shareSection(snapshot: UsageDashboardSnapshot) -> some View {
+    private func shareSection(_ s: AppStrings, snapshot: UsageDashboardSnapshot) -> some View {
         let shares = snapshot.sourceShares(for: shareRange)
         let total = snapshot.totalTokens(for: shareRange)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("Share by reporting source")
+                Text(s.shareTitle)
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     .foregroundStyle(UsagePalette.ink.opacity(0.9))
 
@@ -525,60 +622,98 @@ public struct UsageDashboardView: View {
             }
 
             GeometryReader { geo in
-                let spacing: CGFloat = 2
+                let spacing: CGFloat = 4
                 HStack(spacing: spacing) {
                     ForEach(shares) { slice in
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(sourceColor(slice.provider))
-                            if slice.sharePercent >= 16 {
-                                Text("\(Int(slice.sharePercent.rounded()))%")
-                                    .font(.system(size: 7.5, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Color.white.opacity(0.95))
-                            }
-                        }
-                        .frame(width: max(1, (geo.size.width - spacing * CGFloat(max(0, shares.count - 1))) * slice.sharePercent / 100))
+                        shareSegment(s, slice: slice)
+                            .frame(
+                                width: max(
+                                    2,
+                                    (geo.size.width - spacing * CGFloat(max(0, shares.count - 1))) * slice.sharePercent / 100
+                                )
+                            )
                     }
                 }
             }
-            .frame(height: 18)
+            .frame(height: 36)
 
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                spacing: 4
-            ) {
-                ForEach(shares) { slice in
-                    HStack(spacing: 4) {
+            HStack(spacing: 8) {
+                ForEach(shares.prefix(4)) { slice in
+                    HStack(spacing: 3) {
                         Circle()
                             .fill(sourceColor(slice.provider))
-                            .frame(width: 5, height: 5)
-                        Text(shortSourceName(slice.provider))
-                            .font(.system(size: 8.5, weight: .medium))
+                            .frame(width: 4.5, height: 4.5)
+                        Text(s.sourceShortName(slice.provider))
                             .foregroundStyle(UsagePalette.muted)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        Text(UsageFormatter.compactTokens(slice.tokens))
-                            .font(.system(size: 8.5, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(UsagePalette.ink.opacity(0.82))
+                        Text("\(Int(slice.sharePercent.rounded()))%")
+                            .foregroundStyle(UsagePalette.ink.opacity(0.9))
                     }
+                    .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
                 }
-            }
 
-            HStack {
-                Spacer(minLength: 0)
-                Text("\(UsageFormatter.compactTokens(total)) Tokens")
+                Spacer(minLength: 4)
+
+                Text(s.totalTokens(UsageFormatter.compactTokens(total)))
                     .font(.system(size: 9, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(UsagePalette.ink.opacity(0.8))
+                    .lineLimit(1)
+            }
+            .minimumScaleFactor(0.72)
+        }
+    }
+
+    private func shareSegment(_ s: AppStrings, slice: SourceShareSlice) -> some View {
+        let color = sourceColor(slice.provider)
+        let pct = Int(slice.sharePercent.rounded())
+        return ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            color.opacity(0.62),
+                            color.opacity(0.44)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.38),
+                            color.opacity(0.88),
+                            color.opacity(0.55)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.9
+                )
+
+            if slice.sharePercent >= 22 {
+                Text("\(s.sourceShortName(slice.provider)) \(pct)%")
+                    .font(.system(size: 7.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.96))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .padding(.horizontal, 3)
+            } else if slice.sharePercent >= 9 {
+                Text("\(pct)%")
+                    .font(.system(size: 7.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.96))
+                    .lineLimit(1)
             }
         }
     }
 
-    private func activitySection(buckets: [DailyTokenBucket]) -> some View {
+    private func activitySection(_ s: AppStrings, buckets: [DailyTokenBucket]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("Token Activity")
+                Text(s.activityTitle)
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
                     .foregroundStyle(UsagePalette.ink.opacity(0.9))
 
@@ -588,7 +723,7 @@ public struct UsageDashboardView: View {
                     Button {
                         heatmapMode = mode
                     } label: {
-                        Text(mode.rawValue)
+                        Text(s.heatmapMode(mode))
                             .font(.system(size: 8, weight: .bold, design: .rounded))
                             .foregroundStyle(heatmapMode == mode ? UsagePalette.ink : UsagePalette.muted)
                             .padding(.horizontal, 5)
@@ -605,13 +740,12 @@ public struct UsageDashboardView: View {
             UsageHeatmapCanvas(buckets: buckets, mode: heatmapMode)
                 .frame(height: 74)
 
-            monthLabels(buckets: buckets)
+            monthLabels(s, buckets: buckets)
         }
     }
 
-    private func monthLabels(buckets: [DailyTokenBucket]) -> some View {
+    private func monthLabels(_ s: AppStrings, buckets: [DailyTokenBucket]) -> some View {
         let calendar = Calendar.current
-        let symbols = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         var labels: [(Int, String)] = []
         var lastMonth = -1
         if !buckets.isEmpty {
@@ -619,7 +753,7 @@ public struct UsageDashboardView: View {
                 let index = min(buckets.count - 1, column * 7 + 3)
                 let month = calendar.component(.month, from: buckets[index].dayStart)
                 if month != lastMonth {
-                    labels.append((column, symbols[min(11, max(0, month - 1))]))
+                    labels.append((column, s.monthLabel(month)))
                     lastMonth = month
                 }
             }
@@ -634,7 +768,7 @@ public struct UsageDashboardView: View {
         }
     }
 
-    private func compactList(snapshot: UsageDashboardSnapshot) -> some View {
+    private func compactList(_ s: AppStrings, snapshot: UsageDashboardSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(snapshot.providers) { provider in
                 let percentWindows = provider.windows.filter { $0.remainingPercent != nil }
@@ -652,7 +786,7 @@ public struct UsageDashboardView: View {
                         }
                         Spacer(minLength: 0)
                         if isBalanceOnly, let balance = provider.balanceAmount {
-                            Text("余额 \(UsageFormatter.currency(balance, code: provider.balanceCurrency ?? "USD"))")
+                            Text("\(s.balanceShort) \(UsageFormatter.currency(balance, code: provider.balanceCurrency ?? "USD"))")
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
                                 .monospacedDigit()
                                 .foregroundStyle(UsagePalette.ink.opacity(0.9))
@@ -662,30 +796,31 @@ public struct UsageDashboardView: View {
                     if !isBalanceOnly {
                         VStack(spacing: 5) {
                             ForEach(percentWindows) { window in
-                                compactWindowRow(window: window)
+                                compactWindowRow(s, window: window)
                             }
                         }
                         .padding(8)
-                        .background(recessedCard)
+                        .background(recessedQuotaCard)
                     }
                 }
             }
         }
     }
 
-    private func compactWindowRow(window: QuotaWindowMetric) -> some View {
+    private func compactWindowRow(_ s: AppStrings, window: QuotaWindowMetric) -> some View {
         let remaining = window.remainingPercent ?? 0
         let tint = quotaColor(percent: remaining)
         let countdown = UsageFormatter.resetCountdown(from: now, to: window.resetsAt)
+        let countdownText = countdown == "soon" ? s.soonLabel : (countdown ?? "—")
         return HStack(spacing: 7) {
-            Text(window.label)
+            Text(s.windowLabel(window.label))
                 .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(UsagePalette.ink.opacity(0.85))
                 .frame(width: 58, alignment: .leading)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
-            Text(countdown ?? "—")
+            Text(countdownText)
                 .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                 .foregroundStyle(UsagePalette.muted)
                 .frame(width: 42, alignment: .trailing)
@@ -714,15 +849,20 @@ public struct UsageDashboardView: View {
         }
     }
 
-    private func detailView(provider: ProviderUsageSummary, snapshot: UsageDashboardSnapshot) -> some View {
+    private func detailView(
+        _ s: AppStrings,
+        provider: ProviderUsageSummary,
+        snapshot: UsageDashboardSnapshot
+    ) -> some View {
         let percentWindows = provider.windows.filter { $0.remainingPercent != nil }
         let primary = percentWindows.first(where: \.isPrimaryWindow) ?? percentWindows.first
         let remaining = primary?.remainingPercent
-        let used = primary?.usedPercent
         let countdown = UsageFormatter.resetCountdown(from: now, to: primary?.resetsAt)
+        let countdownText = countdown == "soon" ? s.soonLabel : countdown
         let percentText = remaining.map { "\(Int($0.rounded()))%" } ?? UsageFormatter.compactTokens(provider.monthTokens)
-        let title = quotaTitle(provider: provider, window: primary)
+        let title = quotaTitle(s, provider: provider, window: primary)
         let tint = provider.hasLiveQuota ? quotaColor(percent: remaining ?? 0) : UsagePalette.violet
+        let usedLabel = usedText(s, provider: provider, window: primary)
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
@@ -731,7 +871,7 @@ public struct UsageDashboardView: View {
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(UsagePalette.ink)
                 if !provider.hasLiveQuota {
-                    Text("Local telemetry")
+                    Text(s.localTelemetry)
                         .font(.system(size: 7.5, weight: .semibold))
                         .foregroundStyle(UsagePalette.muted)
                         .padding(.horizontal, 5)
@@ -748,8 +888,8 @@ public struct UsageDashboardView: View {
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(UsagePalette.muted)
                         Spacer(minLength: 0)
-                        if let countdown {
-                            Text("Resets \(countdown)")
+                        if let countdownText {
+                            Text(s.resetsIn(countdownText))
                                 .font(.system(size: 8, weight: .medium, design: .monospaced))
                                 .foregroundStyle(UsagePalette.muted)
                         }
@@ -763,12 +903,12 @@ public struct UsageDashboardView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         if remaining != nil {
-                            Text("left")
+                            Text(s.leftLabel)
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(UsagePalette.muted)
                         }
                         Spacer(minLength: 0)
-                        Text(primary?.usedText ?? used.map { "\(Int($0.rounded()))% used" } ?? "—")
+                        Text(usedLabel)
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(UsagePalette.muted)
                     }
@@ -786,19 +926,19 @@ public struct UsageDashboardView: View {
                     .frame(height: 6)
 
                     HStack(spacing: 6) {
-                        detailMetric(label: "Latest tokens", tokens: provider.latestTokens)
-                        detailMetric(label: "30-day tokens", tokens: provider.monthTokens)
-                        detailMetric(label: "Total tokens", tokens: provider.totalTokens)
+                        detailMetric(label: s.latestTokensLabel, tokens: provider.latestTokens)
+                        detailMetric(label: s.monthTokensLabel, tokens: provider.monthTokens)
+                        detailMetric(label: s.totalTokensLabel, tokens: provider.totalTokens)
                     }
                     .padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Account")
+                    Text(s.accountLabel)
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundStyle(UsagePalette.muted)
-                    Text(provider.planLabel ?? "Local")
+                    Text(provider.planLabel ?? s.localLabel)
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .foregroundStyle(UsagePalette.ink)
                         .lineLimit(1)
@@ -806,7 +946,7 @@ public struct UsageDashboardView: View {
                     Divider().overlay(Color.white.opacity(0.08))
 
                     HStack {
-                        Text("Credits")
+                        Text(s.creditsLabel)
                             .font(.system(size: 8.5, weight: .medium))
                             .foregroundStyle(UsagePalette.muted)
                         Spacer(minLength: 0)
@@ -835,11 +975,11 @@ public struct UsageDashboardView: View {
                     )
 
                     HStack {
-                        Text("Quota reset")
+                        Text(s.quotaResetLabel)
                             .font(.system(size: 8.5, weight: .medium))
                             .foregroundStyle(UsagePalette.muted)
                         Spacer(minLength: 0)
-                        Text(provider.quotaResetCountText ?? countdown ?? "Active")
+                        Text(s.quotaResetCount(provider.quotaResetCountText ?? countdownText ?? s.activeLabel))
                             .font(.system(size: 9, weight: .semibold, design: .rounded))
                             .foregroundStyle(UsagePalette.ink.opacity(0.82))
                             .lineLimit(1)
@@ -847,12 +987,23 @@ public struct UsageDashboardView: View {
                 }
                 .padding(9)
                 .frame(width: 142, alignment: .leading)
-                .background(recessedCard)
+                .background(recessedQuotaCard)
             }
 
-            costEstimate(provider: provider)
-            activitySection(buckets: provider.dailyBuckets)
+            costEstimate(s, provider: provider)
+            activitySection(s, buckets: provider.dailyBuckets)
         }
+    }
+
+    private func usedText(
+        _ s: AppStrings,
+        provider: ProviderUsageSummary,
+        window: QuotaWindowMetric?
+    ) -> String {
+        if provider.hasLiveQuota, let used = window?.usedPercent {
+            return s.usedPercentText(Int(used.rounded()))
+        }
+        return window?.usedText ?? "—"
     }
 
     private func detailMetric(label: String, tokens: Int64) -> some View {
@@ -872,13 +1023,13 @@ public struct UsageDashboardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func costEstimate(provider: ProviderUsageSummary) -> some View {
+    private func costEstimate(_ s: AppStrings, provider: ProviderUsageSummary) -> some View {
         let buckets = Array(provider.dailyBuckets.suffix(18))
         let values = buckets.map(\.costUSD)
         let maxValue = values.max() ?? 0
         return HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Cost estimate")
+                Text(s.costEstimate)
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(UsagePalette.muted)
                 Text(UsageFormatter.currency(provider.estimatedCost30dUSD))
@@ -887,7 +1038,7 @@ public struct UsageDashboardView: View {
                     .foregroundStyle(UsagePalette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text("30 days")
+                Text(s.days30)
                     .font(.system(size: 7.5, weight: .medium))
                     .foregroundStyle(UsagePalette.muted)
             }
@@ -929,7 +1080,7 @@ public struct UsageDashboardView: View {
             }
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text("Latest")
+                Text(s.latestLabel)
                     .font(.system(size: 8, weight: .medium))
                     .foregroundStyle(UsagePalette.muted)
                 Text(UsageFormatter.currency(provider.estimatedCostLatestUSD))
@@ -938,20 +1089,24 @@ public struct UsageDashboardView: View {
                     .foregroundStyle(UsagePalette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text("Estimated")
+                Text(s.estimatedLabel)
                     .font(.system(size: 7.5, weight: .medium))
                     .foregroundStyle(UsagePalette.muted)
             }
         }
         .padding(9)
-        .background(recessedCard)
+        .background(recessedQuotaCard)
     }
 
-    private func statusBar(snapshot: UsageDashboardSnapshot) -> some View {
+    private func footerBar(_ s: AppStrings, snapshot: UsageDashboardSnapshot) -> some View {
         HStack(spacing: 6) {
-            Text(statusText(snapshot: snapshot))
-                .font(.system(size: 8.5, weight: .medium, design: .rounded))
-                .foregroundStyle(UsagePalette.muted)
+            Text(
+                selectedProvider == nil
+                    ? s.sourcesCount(snapshot.providers.count)
+                    : s.updatedAt(GlancePalette.formattedClock(snapshot.updatedAt))
+            )
+            .font(.system(size: 8.5, weight: .medium, design: .rounded))
+            .foregroundStyle(UsagePalette.muted)
 
             Spacer(minLength: 0)
 
@@ -969,24 +1124,34 @@ public struct UsageDashboardView: View {
                     )
             }
             .buttonStyle(.plain)
-            .help("刷新用量遥测")
+            .help(s.refreshHelp)
+
+            if let onOpenControls {
+                Button {
+                    onOpenControls()
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(UsagePalette.ink.opacity(0.85))
+                        .frame(width: 22, height: 22)
+                        .background(
+                            Circle()
+                                .fill(Color.white.opacity(0.06))
+                                .overlay(Circle().stroke(Color.white.opacity(0.10), lineWidth: 0.6))
+                        )
+                }
+                .buttonStyle(.plain)
+                .help(s.openControlsHelp)
+            }
         }
     }
 
-    private func statusText(snapshot: UsageDashboardSnapshot) -> String {
-        let time = GlancePalette.formattedClock(snapshot.updatedAt)
-        if selectedProvider == nil {
-            return "\(snapshot.providers.count) sources · Updated \(time)"
-        }
-        return "Updated \(time)"
-    }
-
-    private var scanningState: some View {
+    private func scanningState(_ s: AppStrings) -> some View {
         VStack(spacing: 6) {
             Circle()
                 .fill(Color.white.opacity(0.14))
                 .frame(width: 6, height: 6)
-            Text("Scanning local usage…")
+            Text(s.scanning)
                 .font(.system(size: 10, weight: .medium, design: .rounded))
                 .foregroundStyle(UsagePalette.muted)
         }
@@ -994,22 +1159,26 @@ public struct UsageDashboardView: View {
         .padding(.vertical, 34)
     }
 
-    private var recessedCard: some View {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Color.white.opacity(0.038))
+    private var recessedQuotaCard: some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(Color(hex: 0x06070B).opacity(0.68))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color.white.opacity(0.075), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
             )
     }
 
-    private func quotaTitle(provider: ProviderUsageSummary, window: QuotaWindowMetric?) -> String {
-        guard provider.hasLiveQuota else { return "7d activity" }
-        guard let label = window?.label else { return "Quota" }
-        if label.localizedCaseInsensitiveContains("week") { return "Weekly quota" }
-        if label.localizedCaseInsensitiveContains("month") { return "Monthly quota" }
-        if label.localizedCaseInsensitiveContains("30d") { return "Monthly quota" }
-        return "\(label) quota"
+    private func quotaTitle(
+        _ s: AppStrings,
+        provider: ProviderUsageSummary,
+        window: QuotaWindowMetric?
+    ) -> String {
+        guard provider.hasLiveQuota else { return s.activity7d }
+        guard let label = window?.label else { return s.quotaLabel }
+        if label.localizedCaseInsensitiveContains("week") { return s.weeklyQuota }
+        if label.localizedCaseInsensitiveContains("month") { return s.monthlyQuota }
+        if label.localizedCaseInsensitiveContains("30d") { return s.monthlyQuota }
+        return s.quotaWindowTitle(label)
     }
 
     private func quotaColor(percent: Double) -> Color {
@@ -1028,24 +1197,18 @@ public struct UsageDashboardView: View {
         case .deepseek: return Color(hex: 0x4B6CB7)
         }
     }
-
-    private func shortSourceName(_ provider: UsageProviderID) -> String {
-        switch provider {
-        case .antigravity: return "AGY"
-        case .claudeCode: return "Claude"
-        case .kimiCode: return "Kimi"
-        default: return provider.shortName
-        }
-    }
 }
 
 private enum UsagePalette {
     static let ink = Color(hex: 0xF5F7FA)
     static let muted = Color(hex: 0x8E95A4)
-    static let emerald = Color(hex: 0x22D867)
-    static let amber = Color(hex: 0xF5A623)
-    static let coral = Color(hex: 0xFF5247)
+    static let emerald = Color(hex: 0x00EE4E)
+    static let amber = Color(hex: 0xD4D91E)
+    static let coral = Color(hex: 0xF04438)
     static let violet = Color(hex: 0x8B7BFF)
+    static let mint = Color(hex: 0xB8FFD2)
+    static let greenStroke = Color(hex: 0x22D867)
+    static let track = Color.white.opacity(0.11)
 }
 
 private struct UsageHeatmapCanvas: View {
@@ -1075,14 +1238,16 @@ private struct UsageHeatmapCanvas: View {
                 let path = Path(roundedRect: rect, cornerRadius: cell * 0.24)
                 let raw = index < values.count ? values[index] : 0
                 let intensity = maxValue > 0 ? raw / maxValue : 0
-                let opacity = 0.05 + 0.95 * pow(intensity, 0.75)
+                let columnFade = 0.45 + 0.55 * min(1, Double(column) / 6.0)
                 if intensity >= 0.9 {
                     context.drawLayer { layer in
                         layer.addFilter(.shadow(color: .white.opacity(0.5), radius: cell * 0.5))
-                        layer.fill(path, with: .color(Color.white.opacity(0.98)))
+                        layer.fill(path, with: .color(Color.white.opacity(columnFade)))
                     }
                 } else {
-                    context.fill(path, with: .color(Color.white.opacity(opacity)))
+                    let low = 0.08 + 0.12 * intensity
+                    let alpha = min(0.85, low + 0.5 * pow(intensity, 0.85))
+                    context.fill(path, with: .color(Color.white.opacity(alpha * columnFade)))
                 }
             }
         }

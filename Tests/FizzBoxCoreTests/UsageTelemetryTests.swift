@@ -402,6 +402,83 @@ struct UsageTelemetryTests {
         #expect(roundTrip.cubeUsageOverlay == .tokenActivity)
     }
 
+    @Test func legacyPreferencesDecodeToChineseLanguage() throws {
+        let legacyJSON = #"""
+        {
+          "workTheme": "fireflies",
+          "idleTheme": "garden",
+          "bezelStyle": "nativeGlass",
+          "sizePreset": "classic",
+          "demoMode": false
+        }
+        """#
+        let decoded = try JSONDecoder().decode(
+            FizzBoxPreferences.self,
+            from: Data(legacyJSON.utf8)
+        )
+        #expect(decoded.language == .zhHans)
+
+        let encoded = try JSONEncoder().encode(FizzBoxPreferences(language: .en))
+        let roundTrip = try JSONDecoder().decode(FizzBoxPreferences.self, from: encoded)
+        #expect(roundTrip.language == .en)
+    }
+
+    @Test @MainActor func storeTogglesLanguagePreference() throws {
+        let store = try makeStore()
+        #expect(store.preferences.language == .zhHans)
+        store.toggleLanguage()
+        #expect(store.preferences.language == .en)
+        store.toggleLanguage()
+        #expect(store.preferences.language == .zhHans)
+    }
+
+    @Test func bilingualTitlesAreNonEmptyAndDistinct() {
+        for item in WorkScreenTheme.allCases {
+            #expect(!item.title(in: .zhHans).isEmpty)
+            #expect(!item.title(in: .en).isEmpty)
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in IdleScreenTheme.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in BezelStyle.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in CubeSizePreset.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in WindowLevelMode.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in AlertCardStyle.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in HeroIndicatorStyle.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in OctopusColorPalette.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in CloudColorPalette.allCases {
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in CubeUsageOverlayMode.allCases {
+            #expect(!item.title(in: .en).isEmpty)
+            #expect(item.title(in: .zhHans) != item.title(in: .en))
+        }
+        for item in AgentStatus.allCases {
+            #expect(!item.label(in: .en).isEmpty)
+            #expect(item.label(in: .zhHans) != item.label(in: .en))
+        }
+        for item in DemoPreset.allCases {
+            #expect(!item.title(in: .en).isEmpty)
+            #expect(!item.title(in: .zhHans).isEmpty)
+        }
+        #expect(Set(DemoPreset.allCases.map { $0.title(in: .en) }).count == DemoPreset.allCases.count)
+        #expect(DemoPreset.multiSession.title(in: .zhHans) != DemoPreset.multiSession.title(in: .en))
+        #expect(DemoPreset.idle.title(in: .zhHans) != DemoPreset.idle.title(in: .en))
+    }
+
     @Test func snapshotDecodesWithoutUsageKey() throws {
         let snapshot = FizzBoxSnapshot(pairingCode: "123456")
         let encoded = try JSONEncoder().encode(snapshot)
