@@ -2,28 +2,47 @@ import AppKit
 import FizzBoxCore
 import SwiftUI
 
+public enum PopoverTab: String, CaseIterable, Identifiable, Sendable {
+    case usage
+    case controls
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .usage: return "额度 & 用量"
+        case .controls: return "方屏控制"
+        }
+    }
+}
+
 public struct MenuBarPopoverView: View {
     @Bindable public var store: FizzBoxStore
     public var onToggleCube: (() -> Void)?
     public var onSnapToBottomCenter: (() -> Void)?
     public var isLiveInteractive: Bool = true
     public var usesOwnBackdrop: Bool = true
+    public var initialTab: PopoverTab = .usage
 
     @State private var copiedURL: Bool = false
     @State private var copyResetTask: Task<Void, Never>?
+    @State private var selectedTab: PopoverTab
 
     public init(
         store: FizzBoxStore,
         onToggleCube: (() -> Void)? = nil,
         onSnapToBottomCenter: (() -> Void)? = nil,
         isLiveInteractive: Bool = true,
-        usesOwnBackdrop: Bool = true
+        usesOwnBackdrop: Bool = true,
+        initialTab: PopoverTab = .usage
     ) {
         self.store = store
         self.onToggleCube = onToggleCube
         self.onSnapToBottomCenter = onSnapToBottomCenter
         self.isLiveInteractive = isLiveInteractive
         self.usesOwnBackdrop = usesOwnBackdrop
+        self.initialTab = initialTab
+        _selectedTab = State(initialValue: initialTab)
     }
 
     public var body: some View {
@@ -35,16 +54,9 @@ public struct MenuBarPopoverView: View {
 
             Divider().overlay(Color.white.opacity(0.08))
 
-            if isLiveInteractive {
-                ScrollView(.vertical, showsIndicators: false) {
-                    sectionsBody
-                }
-                .frame(height: 540)
-            } else {
-                sectionsBody
-            }
+            tabContent
         }
-        .frame(width: 356)
+        .frame(width: 396)
         .background {
             if usesOwnBackdrop {
                 NativeGlassPopoverBackdrop(
@@ -61,151 +73,154 @@ public struct MenuBarPopoverView: View {
         }
     }
 
-    private var sectionsBody: some View {
-        NativeGlassContainer(spacing: 12) {
-            VStack(spacing: 12) {
-                demoSection
-                sessionsSection
-                visualStudioSection
-                connectionsSection
-                lanMirrorSection
+    @ViewBuilder
+    private var tabContent: some View {
+        switch selectedTab {
+        case .usage:
+            if isLiveInteractive {
+                UsageDashboardView(
+                    store: store,
+                    now: Date(),
+                    isLiveInteractive: true,
+                    showBackToControls: false
+                )
+                .frame(height: 560)
+            } else {
+                UsageDashboardView(
+                    store: store,
+                    now: Date(),
+                    isLiveInteractive: false,
+                    showBackToControls: false
+                )
             }
-            .padding(14)
+        case .controls:
+            if isLiveInteractive {
+                ScrollView(.vertical, showsIndicators: false) {
+                    controlsBody
+                }
+                .frame(height: 560)
+            } else {
+                controlsBody
+            }
         }
     }
 
+    private var controlsBody: some View {
+        VStack(spacing: 12) {
+            demoSection
+            sessionsSection
+            visualStudioSection
+            connectionsSection
+            lanMirrorSection
+        }
+        .padding(14)
+    }
+
     private var topHeaderSection: some View {
-        NativeGlassContainer(spacing: 8) {
-            VStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    NativeGlassChip(
-                        cornerRadius: 7,
-                        isSelected: true,
-                        accent: headerStatus.accentColor,
-                        isLiveInteractive: isLiveInteractive
-                    ) {
-                        Group {
-                            switch store.preferences.heroIndicatorStyle {
-                            case .octopus:
-                                OctopusMascotView(
-                                    status: headerStatus,
-                                    palette: store.preferences.octopusPalette,
-                                    size: 17,
-                                    isLiveAnimated: false
-                                )
-                            case .asterisk:
-                                AsteriskSpinner(
-                                    status: headerStatus,
-                                    size: 14,
-                                    isLiveAnimated: false
-                                )
-                            case .cloud:
-                                CloudIndicator(
-                                    status: headerStatus,
-                                    size: 23,
-                                    palette: store.preferences.cloudPalette,
-                                    isLiveAnimated: false
-                                )
-                            }
-                        }
-                        .frame(width: 26, height: 26)
+        HStack(spacing: 8) {
+            NativeGlassChip(
+                cornerRadius: 7,
+                isSelected: true,
+                accent: headerStatus.accentColor,
+                isLiveInteractive: isLiveInteractive
+            ) {
+                Group {
+                    switch store.preferences.heroIndicatorStyle {
+                    case .octopus:
+                        OctopusMascotView(
+                            status: headerStatus,
+                            palette: store.preferences.octopusPalette,
+                            size: 17,
+                            isLiveAnimated: false
+                        )
+                    case .asterisk:
+                        AsteriskSpinner(
+                            status: headerStatus,
+                            size: 14,
+                            isLiveAnimated: false
+                        )
+                    case .cloud:
+                        CloudIndicator(
+                            status: headerStatus,
+                            size: 23,
+                            palette: store.preferences.cloudPalette,
+                            isLiveAnimated: false
+                        )
                     }
-    
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) {
-                            Text("FizzBox")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
-                                .foregroundStyle(GlancePalette.creamInk)
-    
-                            statusPill
-                        }
-    
-                        Text("Glance Box 1 · 桌面 Agent 方屏")
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(GlancePalette.slateTimePhrase)
-                    }
-    
-                    Spacer()
-    
-                    Button {
-                        if let onToggleCube {
-                            onToggleCube()
-                        } else {
-                            store.isCubeVisible.toggle()
-                        }
-                    } label: {
-                        Image(systemName: store.isCubeVisible ? "eye.fill" : "eye.slash")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(store.isCubeVisible ? GlancePalette.creamInk : GlancePalette.stillThereMist)
-                            .frame(width: 28, height: 28)
-                            .nativeGlassInteractiveCircle(
-                                accent: GlancePalette.creamInk,
-                                isHighlighted: store.isCubeVisible,
-                                isLiveInteractive: isLiveInteractive
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .help(store.isCubeVisible ? "隐藏桌面方屏" : "显示桌面方屏")
                 }
-    
-                HStack(spacing: 8) {
-                    Button {
-                        onSnapToBottomCenter?()
-                    } label: {
-                        NativeGlassChip(
-                            cornerRadius: 7,
-                            isLiveInteractive: isLiveInteractive
-                        ) {
-                            Label("吸回显示器底部", systemImage: "dock.rectangle")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                        }
-                    }
-                    .buttonStyle(.plain)
-    
-                    Button {
-                        store.toggleDemoMode()
-                    } label: {
-                        NativeGlassChip(
-                            cornerRadius: 7,
-                            isSelected: store.isDemoMode,
-                            accent: GlancePalette.allSetLime,
-                            isLiveInteractive: isLiveInteractive
-                        ) {
-                            HStack(spacing: 5) {
-                                Circle()
-                                    .fill(store.isDemoMode ? GlancePalette.allSetLime : Color.white.opacity(0.28))
-                                    .frame(width: 6, height: 6)
-                                Text("Demo 模式")
-                                    .font(.system(size: 11, weight: .semibold))
-                            }
-                            .foregroundStyle(store.isDemoMode ? GlancePalette.allSetLime : GlancePalette.creamInk.opacity(0.85))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-    
+                .frame(width: 26, height: 26)
+            }
+
+            VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text("表壳")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(GlancePalette.slateTimePhrase)
-                        .frame(width: 28, alignment: .leading)
-    
-                    ForEach(BezelStyle.allCases) { bezel in
-                        chipButton(
-                            title: bezel.title,
-                            isSelected: store.preferences.bezelStyle == bezel
-                        ) {
-                            store.preferences.bezelStyle = bezel
-                        }
-                    }
+                    Text("FizzBox")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(GlancePalette.creamInk)
+
+                    statusPill
                 }
+
+                Text("Glance Box 1 · 桌面 Agent 方屏")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(GlancePalette.slateTimePhrase)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            tabSwitcher
+
+            Button {
+                if let onToggleCube {
+                    onToggleCube()
+                } else {
+                    store.isCubeVisible.toggle()
+                }
+            } label: {
+                Image(systemName: store.isCubeVisible ? "eye.fill" : "eye.slash")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(store.isCubeVisible ? GlancePalette.creamInk : GlancePalette.stillThereMist)
+                    .frame(width: 26, height: 26)
+                    .nativeGlassInteractiveCircle(
+                        accent: GlancePalette.creamInk,
+                        isHighlighted: store.isCubeVisible,
+                        isLiveInteractive: isLiveInteractive
+                    )
+            }
+            .buttonStyle(.plain)
+            .help(store.isCubeVisible ? "隐藏桌面方屏" : "显示桌面方屏")
+        }
+    }
+
+    private var tabSwitcher: some View {
+        HStack(spacing: 2) {
+            ForEach(PopoverTab.allCases) { tab in
+                Button {
+                    selectedTab = tab
+                } label: {
+                    Text(tab.title)
+                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(
+                            selectedTab == tab
+                                ? GlancePalette.creamInk
+                                : GlancePalette.creamInk.opacity(0.52)
+                        )
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule()
+                                .fill(Color.white.opacity(selectedTab == tab ? 0.16 : 0.01))
+                        )
+                }
+                .buttonStyle(.plain)
             }
         }
+        .padding(2)
+        .background(
+            Capsule()
+                .fill(Color.white.opacity(0.045))
+                .overlay(Capsule().stroke(Color.white.opacity(0.08), lineWidth: 0.5))
+        )
     }
 
     private var headerStatus: AgentStatus {
@@ -281,29 +296,88 @@ public struct MenuBarPopoverView: View {
                 GridItem(.flexible(), spacing: 6)
             ]
 
-            LazyVGrid(columns: columns, spacing: 6) {
-                ForEach(DemoPreset.allCases) { preset in
-                    let isSelected = store.isDemoMode && store.activeDemoPreset == preset
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
                     Button {
-                        store.setDemoPreset(preset)
+                        onSnapToBottomCenter?()
                     } label: {
                         NativeGlassChip(
-                            cornerRadius: 6,
-                            isSelected: isSelected,
-                            accent: GlancePalette.creamInk,
+                            cornerRadius: 7,
                             isLiveInteractive: isLiveInteractive
                         ) {
-                            Text(shortTitle(for: preset))
-                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
+                            Label("吸回显示器底部", systemImage: "dock.rectangle")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 5)
-                                .padding(.horizontal, 4)
-                                .foregroundStyle(isSelected ? GlancePalette.creamInk : GlancePalette.creamInk.opacity(0.86))
+                                .padding(.vertical, 6)
                         }
                     }
                     .buttonStyle(.plain)
+
+                    Button {
+                        store.toggleDemoMode()
+                    } label: {
+                        NativeGlassChip(
+                            cornerRadius: 7,
+                            isSelected: store.isDemoMode,
+                            accent: GlancePalette.allSetLime,
+                            isLiveInteractive: isLiveInteractive
+                        ) {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(store.isDemoMode ? GlancePalette.allSetLime : Color.white.opacity(0.28))
+                                    .frame(width: 6, height: 6)
+                                Text("Demo 模式")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                            }
+                            .foregroundStyle(store.isDemoMode ? GlancePalette.allSetLime : GlancePalette.creamInk.opacity(0.85))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                HStack(spacing: 6) {
+                    Text("表壳")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(GlancePalette.slateTimePhrase)
+                        .frame(width: 26, alignment: .leading)
+
+                    ForEach(BezelStyle.allCases) { bezel in
+                        chipButton(
+                            title: bezel.title,
+                            isSelected: store.preferences.bezelStyle == bezel
+                        ) {
+                            store.preferences.bezelStyle = bezel
+                        }
+                    }
+                }
+
+                LazyVGrid(columns: columns, spacing: 6) {
+                    ForEach(DemoPreset.allCases) { preset in
+                        let isSelected = store.isDemoMode && store.activeDemoPreset == preset
+                        Button {
+                            store.setDemoPreset(preset)
+                        } label: {
+                            NativeGlassChip(
+                                cornerRadius: 6,
+                                isSelected: isSelected,
+                                accent: GlancePalette.creamInk,
+                                isLiveInteractive: isLiveInteractive
+                            ) {
+                                Text(shortTitle(for: preset))
+                                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 5)
+                                    .padding(.horizontal, 4)
+                                    .foregroundStyle(isSelected ? GlancePalette.creamInk : GlancePalette.creamInk.opacity(0.86))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -445,6 +519,18 @@ public struct MenuBarPopoverView: View {
     private var visualStudioSection: some View {
         sectionCard(title: "外观与画面", icon: "cube.fill") {
             VStack(alignment: .leading, spacing: 10) {
+                chipRowLabel("方屏用量视图")
+                HStack(spacing: 6) {
+                    ForEach(CubeUsageOverlayMode.allCases) { mode in
+                        chipButton(
+                            title: mode.rawValue,
+                            isSelected: store.preferences.cubeUsageOverlay == mode
+                        ) {
+                            store.setCubeUsageOverlay(mode)
+                        }
+                    }
+                }
+
                 chipRowLabel("工作画面")
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(WorkScreenTheme.allCases) { theme in
@@ -909,12 +995,6 @@ public struct MenuBarPopoverView: View {
                 .padding(.vertical, 5)
                 .padding(.horizontal, 6)
                 .foregroundStyle(isSelected ? GlancePalette.creamInk : GlancePalette.creamInk.opacity(0.86))
-            }
-            .overlay {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(GlancePalette.creamInk.opacity(0.55), lineWidth: 0.8)
-                }
             }
         }
         .buttonStyle(.plain)

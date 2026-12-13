@@ -150,7 +150,8 @@ struct ScreenRenderTests {
             alert: AlertCardStyle = .darkFlip,
             indicator: HeroIndicatorStyle = .asterisk,
             octopusPalette: OctopusColorPalette = .cream,
-            cloudPalette: CloudColorPalette = .statusSync
+            cloudPalette: CloudColorPalette = .statusSync,
+            overlay: CubeUsageOverlayMode = .none
         ) -> FizzBoxPreferences {
             FizzBoxPreferences(
                 workTheme: work,
@@ -165,7 +166,8 @@ struct ScreenRenderTests {
                 autoRotateSessions: true,
                 snapToScreenEdges: true,
                 showPixelGridOverlay: true,
-                demoMode: true
+                demoMode: true,
+                cubeUsageOverlay: overlay
             )
         }
 
@@ -504,6 +506,26 @@ struct ScreenRenderTests {
                 forceFlipSide: nil,
                 phaseOverride: nil,
                 backdrop: .colorfulWallpaper
+            ),
+            RenderCase(
+                filename: "38_cube_quota_rings_obsidian_glass.png",
+                label: "38 cube quota rings",
+                snapshot: snap([]),
+                preferences: prefs(bezel: .nativeGlass, indicator: .octopus, overlay: .quotaRings),
+                forceFlipSide: nil,
+                phaseOverride: nil,
+                forceShowHoverDock: true,
+                backdrop: .lightWallpaper
+            ),
+            RenderCase(
+                filename: "39_cube_token_activity_glass.png",
+                label: "39 cube token activity",
+                snapshot: snap(multiSessions),
+                preferences: prefs(bezel: .nativeGlass, indicator: .octopus, overlay: .tokenActivity),
+                forceFlipSide: nil,
+                phaseOverride: nil,
+                forceShowHoverDock: true,
+                backdrop: .colorfulWallpaper
             )
         ]
 
@@ -566,6 +588,90 @@ struct ScreenRenderTests {
 
             renderedTiles.append((label: item.label, image: cgImage))
         }
+
+        let purpleWave = LinearGradient(
+            colors: [
+                Color(hex: 0x1A0F33),
+                Color(hex: 0x2C1A57),
+                Color(hex: 0x120C24),
+                Color(hex: 0x07090E)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        let brightWallpaper = LinearGradient(
+            colors: [
+                Color(red: 0.98, green: 0.98, blue: 1.0),
+                Color(red: 0.90, green: 0.94, blue: 1.0),
+                Color(red: 1.0, green: 0.93, blue: 0.88)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        let dashboardStore = FizzBoxStore(
+            snapshot: snap(multiSessions, selected: yourTurnSession.id),
+            preferences: prefs(bezel: .nativeGlass, indicator: .octopus)
+        )
+
+        func writeRender<V: View>(_ view: V, filename: String) throws {
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2.0
+            let image = try #require(renderer.cgImage, "Failed to render CGImage for \(filename)")
+            let url = outputDir.appendingPathComponent(filename)
+            try writePNG(cgImage: image, to: url)
+            let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+            let size = (attrs[.size] as? NSNumber)?.intValue ?? 0
+            #expect(FileManager.default.fileExists(atPath: url.path))
+            #expect(size > 1024, "Expected \(filename) size > 1024 bytes, got \(size)")
+        }
+
+        try writeRender(
+            UsageDashboardView(
+                store: dashboardStore,
+                now: fixedDate,
+                isLiveInteractive: false,
+                showBackToControls: false
+            )
+            .frame(width: 396)
+            .background(purpleWave),
+            filename: "40_dashboard_overview_rings.png"
+        )
+
+        try writeRender(
+            UsageDashboardView(
+                store: dashboardStore,
+                now: fixedDate,
+                isLiveInteractive: false,
+                showBackToControls: false,
+                initialProvider: .codex
+            )
+            .frame(width: 396)
+            .background(purpleWave),
+            filename: "41_dashboard_codex_detail.png"
+        )
+
+        try writeRender(
+            UsageDashboardView(
+                store: dashboardStore,
+                now: fixedDate,
+                isLiveInteractive: false,
+                showBackToControls: false,
+                initialCompactListMode: true
+            )
+            .frame(width: 396)
+            .background(purpleWave),
+            filename: "42_dashboard_clam_compact.png"
+        )
+
+        try writeRender(
+            MenuBarPopoverView(
+                store: dashboardStore,
+                isLiveInteractive: false,
+                initialTab: .controls
+            )
+            .background(brightWallpaper),
+            filename: "43_menubar_controls_clean_glass.png"
+        )
 
         let popoverNow = Date()
         let popoverSessions = multiSessions.enumerated().map { index, session in

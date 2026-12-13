@@ -1,0 +1,170 @@
+import FizzBoxCore
+import SwiftUI
+
+public struct TokenActivityCubeView: View {
+    public var usage: UsageDashboardSnapshot?
+    public var now: Date
+    public var isGlassBackdrop: Bool
+
+    public init(
+        usage: UsageDashboardSnapshot?,
+        now: Date,
+        isGlassBackdrop: Bool = true
+    ) {
+        self.usage = usage
+        self.now = now
+        self.isGlassBackdrop = isGlassBackdrop
+    }
+
+    public var body: some View {
+        GeometryReader { geo in
+            let s = GlancePalette.scale(for: geo.size.height + 5)
+            VStack(alignment: .leading, spacing: 0) {
+                header(scale: s)
+
+                if let usage, !usage.providers.isEmpty {
+                    Spacer(minLength: 3 * s)
+                    shareBar(snapshot: usage, scale: s)
+                    Spacer(minLength: 6 * s)
+                    heatmap(snapshot: usage, scale: s)
+                } else {
+                    Spacer()
+                    Text("Scanning local usage…")
+                        .font(.system(size: max(7, 8.5 * s), weight: .medium, design: .rounded))
+                        .foregroundStyle(Color.white.opacity(0.58))
+                    Spacer()
+                }
+            }
+            .padding(.horizontal, 10 * s)
+            .padding(.vertical, 9 * s)
+        }
+    }
+
+    private func header(scale s: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 2 * s) {
+            HStack(spacing: 5 * s) {
+                Text("TOKENS")
+                    .font(.system(size: max(6.5, 7.5 * s), weight: .bold, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundStyle(Color.white.opacity(0.55))
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 3 * s) {
+                    Text("1D")
+                        .font(.system(size: max(6, 7 * s), weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.5))
+                    Text(UsageFormatter.compactTokens(usage?.totals.day ?? 0))
+                        .font(.system(size: max(6.5, 7.5 * s), weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white.opacity(0.86))
+                }
+                .padding(.horizontal, 5 * s)
+                .padding(.vertical, 2 * s)
+                .background(
+                    Capsule()
+                        .fill(Color.white.opacity(0.08))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.5))
+                )
+            }
+
+            Text(UsageFormatter.compactTokens(usage?.totals.month ?? 0))
+                .font(.system(size: max(14, 22 * s), weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+    }
+
+    private func shareBar(snapshot: UsageDashboardSnapshot, scale s: CGFloat) -> some View {
+        let shares = snapshot.sourceShares(for: .month)
+        let spacing = 2 * s
+        return VStack(alignment: .leading, spacing: 4 * s) {
+            GeometryReader { geo in
+                HStack(spacing: spacing) {
+                    ForEach(shares) { slice in
+                        RoundedRectangle(cornerRadius: 2 * s, style: .continuous)
+                            .fill(sourceColor(slice.provider))
+                            .frame(width: max(1, (geo.size.width - spacing * CGFloat(max(0, shares.count - 1))) * slice.sharePercent / 100))
+                    }
+                }
+                .frame(height: 14 * s)
+            }
+            .frame(height: 14 * s)
+
+            Text(legend(shares: shares))
+                .font(.system(size: max(6.5, 7.5 * s), weight: .medium, design: .rounded))
+                .foregroundStyle(Color.white.opacity(0.56))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+    }
+
+    private func legend(shares: [SourceShareSlice]) -> String {
+        shares.prefix(3)
+            .map { "\(shortLabel($0.provider)) \(Int($0.sharePercent.rounded()))%" }
+            .joined(separator: " · ")
+    }
+
+    private func shortLabel(_ provider: UsageProviderID) -> String {
+        switch provider {
+        case .antigravity: return "AGY"
+        case .claudeCode: return "Claude"
+        case .kimiCode: return "Kimi"
+        default: return provider.shortName
+        }
+    }
+
+    private func heatmap(snapshot: UsageDashboardSnapshot, scale s: CGFloat) -> some View {
+        let buckets = Array(snapshot.dailyHeatmap.suffix(126))
+        let maxTokens = buckets.map(\.tokens).max() ?? 0
+        return Canvas { context, size in
+            let columns = 18
+            let rows = 7
+            let gap = max(1, 1.6 * s)
+            let cell = min(
+                (size.width - gap * CGFloat(columns - 1)) / CGFloat(columns),
+                (size.height - gap * CGFloat(rows - 1)) / CGFloat(rows)
+            )
+            guard cell > 0 else { return }
+            let radius = cell * 0.22
+            for index in 0..<(columns * rows) {
+                let column = index / rows
+                let row = index % rows
+                let origin = CGPoint(
+                    x: CGFloat(column) * (cell + gap),
+                    y: CGFloat(row) * (cell + gap)
+                )
+                let bucketIndex = column * rows + row
+                let tokens = bucketIndex < buckets.count ? buckets[bucketIndex].tokens : 0
+                let intensity = maxTokens > 0 ? Double(tokens) / Double(maxTokens) : 0
+                let rect = CGRect(origin: origin, size: CGSize(width: cell, height: cell))
+                let path = Path(roundedRect: rect, cornerRadius: radius)
+                let base = isGlassBackdrop ? 0.06 : 0.08
+                if intensity >= 0.88 {
+                    context.drawLayer { layer in
+                        layer.addFilter(.shadow(color: .white.opacity(0.55), radius: cell * 0.55))
+                        layer.fill(path, with: .color(.white))
+                    }
+                } else {
+                    context.fill(
+                        path,
+                        with: .color(Color.white.opacity(base + (1 - base) * pow(intensity, 0.8)))
+                    )
+                }
+            }
+        }
+    }
+
+    private func sourceColor(_ provider: UsageProviderID) -> Color {
+        switch provider {
+        case .codex: return Color(hex: 0x2E6BB8)
+        case .claudeCode: return Color(hex: 0xB67E3A)
+        case .antigravity: return Color(hex: 0x7C42C2)
+        case .cursor: return Color(hex: 0x2F8A57)
+        case .kimiCode: return Color(hex: 0x388996)
+        case .deepseek: return Color(hex: 0x4B6CB7)
+        }
+    }
+}

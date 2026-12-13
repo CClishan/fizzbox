@@ -7,11 +7,18 @@ import SwiftUI
 final class AppRuntime {
     let store: FizzBoxStore
     let panelController: FloatingPanelController
+    let usageDashboardController: UsageDashboardPanelController
 
     init() {
         let store = FizzBoxStore()
+        let panelController = FloatingPanelController(store: store)
+        let usageDashboardController = UsageDashboardPanelController(store: store)
         self.store = store
-        self.panelController = FloatingPanelController(store: store)
+        self.panelController = panelController
+        self.usageDashboardController = usageDashboardController
+        panelController.onToggleUsageDashboard = { [weak panelController, weak usageDashboardController] in
+            usageDashboardController?.toggle(relativeTo: panelController?.currentPanelFrame)
+        }
     }
 
     func start() {
@@ -23,6 +30,7 @@ final class AppRuntime {
     }
 
     func stop() {
+        usageDashboardController.tearDown()
         panelController.tearDown()
         store.stop()
     }
@@ -94,7 +102,7 @@ struct FizzBoxApp: App {
                         NativeGlassChip(cornerRadius: 9) {
                             Text("退出 FizzBox")
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundStyle(GlancePalette.mutedCreamInk)
+                                .foregroundStyle(GlancePalette.creamInk.opacity(0.9))
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 5)
                         }

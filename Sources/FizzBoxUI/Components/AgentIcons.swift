@@ -301,11 +301,11 @@ private struct T3MicroPill: View {
         let fg: Color = monochromeInk == nil ? GlancePalette.creamInk.opacity(0.92) : GlancePalette.creamInk
         let bg: Color = {
             if isGlassBackdrop {
-                return Color.white.opacity(0.18)
+                return Color.white.opacity(0.08)
             }
             return monochromeInk == nil ? Color.white.opacity(0.14) : Color.black.opacity(0.28)
         }()
-        let strokeColor: Color = Color.white.opacity(monochromeInk == nil ? 0.16 : 0.0)
+        let strokeColor: Color = Color.white.opacity(isGlassBackdrop ? 0.14 : (monochromeInk == nil ? 0.16 : 0.0))
 
         Text("T3")
             .font(.system(size: fontSize, weight: .heavy, design: .rounded))
@@ -319,21 +319,9 @@ private struct T3MicroPill: View {
                     .fill(bg)
                     .overlay(
                         Capsule().stroke(
-                            isGlassBackdrop ? Color.white.opacity(0.34) : strokeColor,
+                            strokeColor,
                             lineWidth: 0.5
                         )
-                    )
-                    .overlay(
-                        Capsule()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.18), .clear],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .blendMode(.plusLighter)
-                            .opacity(isGlassBackdrop ? 1 : 0)
                     )
             )
     }

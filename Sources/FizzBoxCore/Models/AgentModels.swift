@@ -257,6 +257,7 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
     public var serverPort: Int
     public var lanURL: String?
     public var pairingCode: String
+    public var usage: UsageDashboardSnapshot? = nil
 
     public init(
         generatedAt: Date = Date(),
@@ -266,7 +267,8 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
         stats: DailyStats = DailyStats(),
         serverPort: Int = 41731,
         lanURL: String? = nil,
-        pairingCode: String = "000000"
+        pairingCode: String = "000000",
+        usage: UsageDashboardSnapshot? = nil
     ) {
         self.generatedAt = generatedAt
         self.sessions = sessions
@@ -276,6 +278,7 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
         self.serverPort = serverPort
         self.lanURL = lanURL
         self.pairingCode = pairingCode
+        self.usage = usage
     }
 
     public var activeSession: AgentSession? {
@@ -298,6 +301,7 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
             && serverPort == other.serverPort
             && lanURL == other.lanURL
             && pairingCode == other.pairingCode
+            && usage == other.usage
     }
 
     public var needsAttentionCount: Int {

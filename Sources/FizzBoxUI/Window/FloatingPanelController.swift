@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 public final class FloatingPanelController {
     public let store: FizzBoxStore
+    public var onToggleUsageDashboard: (() -> Void)?
 
     private let shadowPadding: CGFloat = 18
     private let originDefaultsKey = "FizzBox.CubeVisualOrigin"
@@ -103,6 +104,10 @@ public final class FloatingPanelController {
         panel?.level
     }
 
+    public var currentPanelFrame: NSRect? {
+        panel?.frame
+    }
+
     private func setupPanelIfNeeded() {
         guard panel == nil else { return }
 
@@ -145,7 +150,10 @@ public final class FloatingPanelController {
         let rootView = FizzBoxCubeView(
             store: store,
             isInteractive: true,
-            shadowPadding: shadowPadding
+            shadowPadding: shadowPadding,
+            onToggleUsageDashboard: { [weak self] in
+                self?.onToggleUsageDashboard?()
+            }
         )
         let host = NSHostingView(rootView: rootView)
         host.frame = NSRect(origin: .zero, size: initialFrame.size)

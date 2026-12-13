@@ -82,6 +82,7 @@ public final class FizzBoxStore {
     private let t3Collector: T3CodeCollector
     private let codexCollector: CodexCollector
     private let antigravityCollector: AntigravityCollector
+    private let usageCollector: UsageTelemetryCollector
     private let hookInstaller: HookInstaller
     private let systemMetrics: SystemMetrics
     private let defaults: UserDefaults
@@ -101,11 +102,15 @@ public final class FizzBoxStore {
     private var hookSessions: [String: AgentSession] = [:]
     private var lastCollection = CollectionBatch()
     private var manualUrgentSelectionID: String?
+    private var cachedUsageSnapshot: UsageDashboardSnapshot?
+    private var lastUsageRefreshAt: Date?
+    private var usageRefreshInFlight = false
 
     private static let preferencesKey = "com.fizzbox.preferences.v1"
     private static let pairingCodeKey = "com.fizzbox.pairingCode.v1"
     private static let hookTTL: TimeInterval = 15 * 60
     private static let stillThereInterval: TimeInterval = 5 * 60
+    private let usageRefreshInterval: TimeInterval = 30.0
 
     public init(
         snapshot: FizzBoxSnapshot = FizzBoxSnapshot(),
@@ -114,6 +119,7 @@ public final class FizzBoxStore {
         t3Collector: T3CodeCollector = T3CodeCollector(),
         codexCollector: CodexCollector = CodexCollector(),
         antigravityCollector: AntigravityCollector = AntigravityCollector(),
+        usageCollector: UsageTelemetryCollector = UsageTelemetryCollector(),
         hookInstaller: HookInstaller = HookInstaller(),
         systemMetrics: SystemMetrics = SystemMetrics(),
         defaults: UserDefaults = .standard,
@@ -161,6 +167,7 @@ public final class FizzBoxStore {
         self.t3Collector = t3Collector
         self.codexCollector = codexCollector
         self.antigravityCollector = antigravityCollector
+        self.usageCollector = usageCollector
         self.hookInstaller = hookInstaller
         self.systemMetrics = systemMetrics
         self.defaults = defaults
@@ -293,13 +300,28 @@ public final class FizzBoxStore {
     public func selectWorkTheme(_ theme: WorkScreenTheme) {
         preferences.workTheme = theme
         preferences.pinnedIdleTheme = nil
+        preferences.cubeUsageOverlay = .none
     }
 
     public func selectIdleTheme(_ theme: IdleScreenTheme) {
         preferences.idleTheme = theme
+        preferences.cubeUsageOverlay = .none
         if !snapshot.isIdle {
             preferences.pinnedIdleTheme = theme
         }
+    }
+
+    public func cycleCubeUsageOverlay() {
+        let all = CubeUsageOverlayMode.allCases
+        guard let index = all.firstIndex(of: preferences.cubeUsageOverlay) else {
+            preferences.cubeUsageOverlay = .none
+            return
+        }
+        preferences.cubeUsageOverlay = all[(index + 1) % all.count]
+    }
+
+    public func setCubeUsageOverlay(_ mode: CubeUsageOverlayMode) {
+        preferences.cubeUsageOverlay = mode
     }
 
     public func cycleDisplayScreen() {
@@ -365,12 +387,14 @@ public final class FizzBoxStore {
         activeDemoPreset = preset
         preferences.demoMode = true
         manualUrgentSelectionID = nil
-        snapshot = Self.makeDemoSnapshot(
+        var demoSnapshot = Self.makeDemoSnapshot(
             preset: preset,
             port: snapshot.serverPort,
             lanURL: snapshot.lanURL,
             pairingCode: snapshot.pairingCode
         )
+        demoSnapshot.usage = UsageDashboardSnapshot.demo(now: Date())
+        snapshot = demoSnapshot
     }
 
     public func toggleDemoMode() {
@@ -379,11 +403,22 @@ public final class FizzBoxStore {
             setDemoPreset(activeDemoPreset)
         } else {
             manualUrgentSelectionID = nil
+            snapshot.usage = cachedUsageSnapshot
             Task { @MainActor [weak self] in
                 guard let self, self.isStarted else { return }
                 await self.refresh(pipeline: self.makePipeline())
             }
         }
+    }
+
+    public func refreshUsageTelemetry() {
+        let now = Date()
+        if preferences.demoMode {
+            snapshot.usage = UsageDashboardSnapshot.demo(now: now)
+            return
+        }
+        lastUsageRefreshAt = nil
+        launchUsageRefresh(now: now)
     }
 
     public func installClaudeHooks() {
@@ -490,7 +525,7 @@ public final class FizzBoxStore {
             previousSelection: previousSelection
         )
 
-        let updated = FizzBoxSnapshot(
+        var updated = FizzBoxSnapshot(
             generatedAt: now,
             sessions: sessions,
             selectedSessionID: selected,
@@ -499,6 +534,9 @@ public final class FizzBoxStore {
             lanURL: snapshot.lanURL,
             pairingCode: snapshot.pairingCode
         )
+        updated.usage = preferences.demoMode
+            ? UsageDashboardSnapshot.demo(now: now)
+            : cachedUsageSnapshot
         if !updated.hasSameDisplayState(as: snapshot) {
             snapshot = updated
         }
@@ -523,9 +561,44 @@ public final class FizzBoxStore {
         }
         guard isStarted, !Task.isCancelled, !preferences.demoMode else { return }
         applyCollection(batch, now: now)
+        refreshUsageIfNeeded(now: now)
         if pendingRefresh {
             pendingRefresh = false
             await refresh(pipeline: makePipeline())
+        }
+    }
+
+    private func refreshUsageIfNeeded(now: Date) {
+        if preferences.demoMode {
+            if snapshot.usage?.isDemoData != true {
+                snapshot.usage = UsageDashboardSnapshot.demo(now: now)
+            }
+            return
+        }
+        if let lastUsageRefreshAt,
+           now.timeIntervalSince(lastUsageRefreshAt) < usageRefreshInterval {
+            return
+        }
+        launchUsageRefresh(now: now)
+    }
+
+    private func launchUsageRefresh(now: Date) {
+        guard !usageRefreshInFlight else { return }
+        usageRefreshInFlight = true
+        lastUsageRefreshAt = now
+        let collector = usageCollector
+        Task { @MainActor [weak self] in
+            let usage = await Task.detached(priority: .utility) {
+                collector.collect(now: now)
+            }.value
+            guard let self else { return }
+            self.usageRefreshInFlight = false
+            guard !self.preferences.demoMode else { return }
+            self.cachedUsageSnapshot = usage
+            self.lastUsageRefreshAt = Date()
+            if self.snapshot.usage != usage {
+                self.snapshot.usage = usage
+            }
         }
     }
 

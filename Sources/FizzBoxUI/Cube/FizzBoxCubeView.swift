@@ -13,6 +13,7 @@ public struct FizzBoxCubeView: View {
     public var showHoverDockSlot: Bool
     public var forceShowHoverDock: Bool
     public var onFocusSession: ((AgentSession) -> Void)?
+    public var onToggleUsageDashboard: (() -> Void)?
 
     @State private var isHoveringCube: Bool = false
     @State private var isHoveringDock: Bool = false
@@ -20,7 +21,6 @@ public struct FizzBoxCubeView: View {
     @State private var hoverHideTask: Task<Void, Never>?
     @State private var gazeController = HoverGazeController()
     @State private var cloudPokeIndex: Int = 0
-    @Namespace private var glassNamespace
 
     public init(
         store: FizzBoxStore,
@@ -31,7 +31,8 @@ public struct FizzBoxCubeView: View {
         shadowPadding: CGFloat = 18,
         showHoverDockSlot: Bool? = nil,
         forceShowHoverDock: Bool = false,
-        onFocusSession: ((AgentSession) -> Void)? = nil
+        onFocusSession: ((AgentSession) -> Void)? = nil,
+        onToggleUsageDashboard: (() -> Void)? = nil
     ) {
         self.store = store
         self.isInteractive = isInteractive
@@ -42,6 +43,7 @@ public struct FizzBoxCubeView: View {
         self.showHoverDockSlot = showHoverDockSlot ?? (isInteractive || forceShowHoverDock)
         self.forceShowHoverDock = forceShowHoverDock
         self.onFocusSession = onFocusSession
+        self.onToggleUsageDashboard = onToggleUsageDashboard
     }
 
     public static func dockBottomPadding(
@@ -84,37 +86,18 @@ public struct FizzBoxCubeView: View {
         let bottomPad = hasDockSlot ? Self.dockBottomPadding(for: store.preferences.sizePreset, shadowPadding: shadowPadding) : shadowPadding
         let showDockNow = forceShowHoverDock || (isInteractive && isHoverHUDVisible)
 
-        Group {
-            if bezelStyle == .nativeGlass {
-                NativeGlassContainer(spacing: 14) {
-                    cubeStack(
-                        side: side,
-                        outerCorner: outerCorner,
-                        screenCorner: screenCorner,
-                        screenSide: screenSide,
-                        bezelStyle: bezelStyle,
-                        bottomPad: bottomPad,
-                        hasDockSlot: hasDockSlot,
-                        showDockNow: showDockNow,
-                        renderDate: renderDate,
-                        scale: scale
-                    )
-                }
-            } else {
-                cubeStack(
-                    side: side,
-                    outerCorner: outerCorner,
-                    screenCorner: screenCorner,
-                    screenSide: screenSide,
-                    bezelStyle: bezelStyle,
-                    bottomPad: bottomPad,
-                    hasDockSlot: hasDockSlot,
-                    showDockNow: showDockNow,
-                    renderDate: renderDate,
-                    scale: scale
-                )
-            }
-        }
+        cubeStack(
+            side: side,
+            outerCorner: outerCorner,
+            screenCorner: screenCorner,
+            screenSide: screenSide,
+            bezelStyle: bezelStyle,
+            bottomPad: bottomPad,
+            hasDockSlot: hasDockSlot,
+            showDockNow: showDockNow,
+            renderDate: renderDate,
+            scale: scale
+        )
         .background(Color.clear)
     }
 
@@ -181,6 +164,10 @@ public struct FizzBoxCubeView: View {
                     .contentShape(RoundedRectangle(cornerRadius: screenCorner, style: .continuous))
                     .onTapGesture {
                         guard isInteractive else { return }
+                        if store.preferences.cubeUsageOverlay != .none {
+                            onToggleUsageDashboard?()
+                            return
+                        }
                         if let active = store.snapshot.activeSession {
                             if let onFocusSession {
                                 onFocusSession(active)
@@ -223,21 +210,19 @@ public struct FizzBoxCubeView: View {
             if hasDockSlot {
                 ZStack(alignment: .top) {
                     if showDockNow {
-                        glassDockChrome {
-                            VStack(spacing: 0) {
-                                Spacer(minLength: max(4, 7 * scale))
-                                hoverHUD(scale: scale)
-                                Spacer(minLength: 2)
-                            }
-                            .frame(width: min(side, max(142, side * 0.94)), height: bottomPad)
-                            .contentShape(Rectangle())
-                            .onHover { hovering in
-                                guard isInteractive else { return }
-                                isHoveringDock = hovering
-                                updateHoverVisibility()
-                            }
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        VStack(spacing: 0) {
+                            Spacer(minLength: max(4, 7 * scale))
+                            hoverHUD(scale: scale)
+                            Spacer(minLength: 2)
                         }
+                        .frame(width: min(side, max(142, side * 0.94)), height: bottomPad)
+                        .contentShape(Rectangle())
+                        .onHover { hovering in
+                            guard isInteractive else { return }
+                            isHoveringDock = hovering
+                            updateHoverVisibility()
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
                 .frame(width: side + shadowPadding * 2, height: bottomPad)
@@ -254,20 +239,6 @@ public struct FizzBoxCubeView: View {
                 Spacer()
                     .frame(height: shadowPadding)
             }
-        }
-    }
-
-    @ViewBuilder
-    private func glassDockChrome<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        if #available(macOS 26.0, *),
-           store.preferences.bezelStyle == .nativeGlass,
-           isInteractive,
-           fixedDate == nil {
-            content()
-                .glassEffectID("hover-dock", in: glassNamespace)
-                .glassEffectTransition(.materialize)
-        } else {
-            content()
         }
     }
 
@@ -407,8 +378,13 @@ public struct FizzBoxCubeView: View {
     private func activeScreen(now: Date, screenSide: CGFloat) -> some View {
         let isLive = isInteractive && fixedDate == nil && store.isCubeVisible && store.isDisplayAwake
         let isGlass = store.preferences.bezelStyle == .nativeGlass
+        let usage = store.snapshot.usage ?? (store.isDemoMode ? UsageDashboardSnapshot.demo(now: now) : nil)
 
-        if store.snapshot.isIdle || store.preferences.pinnedIdleTheme != nil {
+        if store.preferences.cubeUsageOverlay == .quotaRings {
+            QuotaRingsCubeView(usage: usage, now: now, isGlassBackdrop: isGlass)
+        } else if store.preferences.cubeUsageOverlay == .tokenActivity {
+            TokenActivityCubeView(usage: usage, now: now, isGlassBackdrop: isGlass)
+        } else if store.snapshot.isIdle || store.preferences.pinnedIdleTheme != nil {
             let idleChoice = store.snapshot.isIdle
                 ? store.preferences.idleTheme
                 : (store.preferences.pinnedIdleTheme ?? store.preferences.idleTheme)
@@ -471,6 +447,8 @@ public struct FizzBoxCubeView: View {
 
     @ViewBuilder
     private func hoverHUD(scale s: CGFloat) -> some View {
+        let hasUsageActions = onToggleUsageDashboard != nil || forceShowHoverDock
+        let showSessionNudge = store.snapshot.sessions.count > 1 && !hasUsageActions
         let iconSize = max(9.5, 11.0 * s)
         let btnSide = max(18, 20.5 * s)
         let isGlass = store.preferences.bezelStyle == .nativeGlass
@@ -479,7 +457,7 @@ public struct FizzBoxCubeView: View {
             && store.preferences.pinnedIdleTheme == nil
 
         HStack(spacing: 3 * s) {
-            if store.snapshot.sessions.count > 1 {
+            if showSessionNudge {
                 hudButton(symbol: "chevron.left", side: btnSide, iconSize: iconSize, helpText: "Previous Session") {
                     store.selectPreviousSession()
                 }
@@ -495,6 +473,27 @@ public struct FizzBoxCubeView: View {
                 helpText: "切换显示画面（全部 10 种）"
             ) {
                 store.cycleDisplayScreen()
+            }
+
+            hudButton(
+                symbol: "chart.bar.fill",
+                side: btnSide,
+                iconSize: iconSize,
+                isHighlighted: store.preferences.cubeUsageOverlay != .none,
+                helpText: "切换额度/Token 视图"
+            ) {
+                store.cycleCubeUsageOverlay()
+            }
+
+            if hasUsageActions {
+                hudButton(
+                    symbol: "square.grid.2x2",
+                    side: btnSide,
+                    iconSize: iconSize,
+                    helpText: "展开用量与额度面板"
+                ) {
+                    onToggleUsageDashboard?()
+                }
             }
 
             if !store.snapshot.isIdle {

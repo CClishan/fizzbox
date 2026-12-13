@@ -255,8 +255,7 @@ public struct GlanceCardView: View {
                     footerContent(scale: s, contentWidth: contentWidth)
                 }
             }
-            .shadow(color: .black.opacity(isGlass ? 0.46 : 0.0), radius: 1.2, x: 0, y: 1)
-            .shadow(color: .black.opacity(isGlass ? 0.28 : 0.0), radius: 5, x: 0, y: 2)
+            .shadow(color: .black.opacity(isGlass ? 0.28 : 0.0), radius: 1.5, x: 0, y: 1)
             .frame(width: contentWidth, alignment: .leading)
             .padding(pad)
         }
@@ -371,17 +370,10 @@ public struct GlanceCardView: View {
         .background {
             if isGlass {
                 Capsule()
-                    .fill(Color.black.opacity(0.22))
+                    .fill(Color.white.opacity(0.08))
                     .overlay(
                         Capsule()
-                            .stroke(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.32), .clear],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                lineWidth: 0.5
-                            )
+                            .stroke(Color.white.opacity(0.14), lineWidth: 0.5)
                     )
             }
         }

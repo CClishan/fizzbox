@@ -227,6 +227,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
     public var snapToScreenEdges: Bool
     public var showPixelGridOverlay: Bool
     public var demoMode: Bool
+    public var cubeUsageOverlay: CubeUsageOverlayMode
 
     public init(
         workTheme: WorkScreenTheme = .glanceCard,
@@ -242,7 +243,8 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         autoRotateSessions: Bool = true,
         snapToScreenEdges: Bool = true,
         showPixelGridOverlay: Bool = true,
-        demoMode: Bool = false
+        demoMode: Bool = false,
+        cubeUsageOverlay: CubeUsageOverlayMode = .none
     ) {
         self.workTheme = workTheme
         self.idleTheme = idleTheme
@@ -258,6 +260,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.snapToScreenEdges = snapToScreenEdges
         self.showPixelGridOverlay = showPixelGridOverlay
         self.demoMode = demoMode
+        self.cubeUsageOverlay = cubeUsageOverlay
     }
 
     public init(from decoder: Decoder) throws {
@@ -277,5 +280,6 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.snapToScreenEdges = try container.decodeIfPresent(Bool.self, forKey: .snapToScreenEdges) ?? defaults.snapToScreenEdges
         self.showPixelGridOverlay = try container.decodeIfPresent(Bool.self, forKey: .showPixelGridOverlay) ?? defaults.showPixelGridOverlay
         self.demoMode = try container.decodeIfPresent(Bool.self, forKey: .demoMode) ?? defaults.demoMode
+        self.cubeUsageOverlay = try container.decodeIfPresent(CubeUsageOverlayMode.self, forKey: .cubeUsageOverlay) ?? defaults.cubeUsageOverlay
     }
 }
