@@ -37,14 +37,25 @@ public final class LocalServer: @unchecked Sendable {
         """
     }
 
+    private static let maxConnections = 64
+    private static let maxBodyBytes = 1_048_576
+    private static let maxWebSocketBytes = 65_536
+    private static let idleTimeout: TimeInterval = 10
+
     private let preferredPort: Int
     private let queue = DispatchQueue(label: "com.fizzbox.local-server", qos: .userInitiated)
     private let stateLock = NSLock()
     private let configuration: ServerConfiguration
     private let onEvent: EventHandler
+    private let jsonEncoder: JSONEncoder
 
     private var _port: Int
     private var _isRunning = false
+    private var _webSocketClientCount = 0
+    private var authFailuresByPeer: [String: [TimeInterval]] = [:]
+    private var authFailureOrder: [String] = []
+    private var cachedSnapshot: FizzBoxSnapshot?
+    private var cachedSnapshotData: Data?
     private var listener: NWListener?
     private var connections: [UUID: ConnectionContext] = [:]
     private var webSocketClients: Set<UUID> = []
@@ -61,6 +72,12 @@ public final class LocalServer: @unchecked Sendable {
         return _isRunning
     }
 
+    var webSocketClientCount: Int {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return _webSocketClientCount
+    }
+
     public var endpoint: URL? {
         URL(string: "http://127.0.0.1:\(port)")
     }
@@ -72,14 +89,19 @@ public final class LocalServer: @unchecked Sendable {
         pairingCodeProvider: @escaping PairingCodeProvider = { "000000" },
         onEvent: @escaping EventHandler = { _ in }
     ) {
-        self.preferredPort = preferredPort
-        self._port = preferredPort
+        let clamped = min(max(preferredPort, 0), 65_535)
+        self.preferredPort = clamped
+        self._port = clamped
         self.configuration = ServerConfiguration(
             snapshotProvider: snapshotProvider,
             htmlProvider: htmlProvider,
             pairingCodeProvider: pairingCodeProvider
         )
         self.onEvent = onEvent
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        self.jsonEncoder = encoder
     }
 
     @discardableResult
@@ -96,7 +118,10 @@ public final class LocalServer: @unchecked Sendable {
         if preferredPort == 0 {
             candidates = [0]
         } else {
-            candidates = (0...10).map { preferredPort + $0 }
+            candidates = (0...10).compactMap { offset in
+                let candidate = preferredPort + offset
+                return candidate <= 65_535 ? candidate : nil
+            }
         }
 
         var lastError: Error?
@@ -124,7 +149,7 @@ public final class LocalServer: @unchecked Sendable {
                 }
                 listener.start(queue: queue)
 
-                let waitResult = semaphore.wait(timeout: .now() + 3)
+                let waitResult = semaphore.wait(timeout: .now() + 0.5)
                 if waitResult == .success, probe.succeeded {
                     let actualPort = Int(listener.port?.rawValue ?? UInt16(candidate))
                     stateLock.lock()
@@ -156,12 +181,14 @@ public final class LocalServer: @unchecked Sendable {
         let listener = self.listener
         self.listener = nil
         _isRunning = false
+        _webSocketClientCount = 0
         stateLock.unlock()
 
         listener?.cancel()
         queue.async { [weak self] in
             guard let self else { return }
             for context in self.connections.values {
+                context.idleTimer?.cancel()
                 context.connection.cancel()
             }
             self.connections.removeAll()
@@ -174,12 +201,20 @@ public final class LocalServer: @unchecked Sendable {
     }
 
     public func broadcast(snapshot: FizzBoxSnapshot) {
-        guard let data = encode(snapshot) else { return }
+        stateLock.lock()
+        let hasClients = _webSocketClientCount > 0
+        stateLock.unlock()
+        guard hasClients else { return }
+
         queue.async { [weak self] in
-            guard let self else { return }
+            guard let self, !self.webSocketClients.isEmpty,
+                  let payload = self.snapshotData(for: snapshot) else {
+                return
+            }
+            let frame = self.makeFrame(opcode: 0x1, payload: payload)
             for id in self.webSocketClients {
                 guard let context = self.connections[id], !context.isClosed else { continue }
-                self.sendFrame(context: context, opcode: 0x1, payload: data)
+                self.sendPreparedFrame(context: context, frame: frame)
             }
         }
     }
@@ -219,7 +254,8 @@ public final class LocalServer: @unchecked Sendable {
     }
 
     private func makeListener(port: Int) throws -> NWListener {
-        guard let endpointPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
+        guard port >= 0, port <= 65_535,
+              let endpointPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
             throw LocalServerError.failed("Invalid port \(port).")
         }
         let parameters = NWParameters.tcp
@@ -243,8 +279,13 @@ public final class LocalServer: @unchecked Sendable {
     }
 
     private func accept(_ connection: NWConnection) {
+        guard connections.count < Self.maxConnections else {
+            connection.cancel()
+            return
+        }
         let context = ConnectionContext(connection: connection)
         connections[context.id] = context
+        startIdleTimer(context)
 
         connection.stateUpdateHandler = { [weak self, weak context] state in
             guard let self, let context else { return }
@@ -260,21 +301,31 @@ public final class LocalServer: @unchecked Sendable {
         connection.start(queue: queue)
     }
 
+    private func startIdleTimer(_ context: ConnectionContext) {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + Self.idleTimeout)
+        timer.setEventHandler { [weak self, weak context] in
+            guard let self, let context, !context.isWebSocket else { return }
+            self.close(context)
+        }
+        context.idleTimer = timer
+        timer.resume()
+    }
+
     private func receiveHTTP(_ context: ConnectionContext) {
         context.connection.receive(
             minimumIncompleteLength: 1,
             maximumLength: 64 * 1_024
         ) { [weak self, weak context] data, _, isComplete, error in
             guard let self, let context, !context.isClosed else { return }
-            if let error {
-                _ = error
+            if error != nil {
                 self.close(context)
                 return
             }
             if let data {
                 context.buffer.append(data)
             }
-            if context.buffer.count > 1_024 * 1_024 {
+            if context.buffer.count > Self.maxBodyBytes + 64 * 1_024 {
                 self.sendHTTP(
                     context: context,
                     status: 413,
@@ -311,24 +362,21 @@ public final class LocalServer: @unchecked Sendable {
 
         switch (request.method, path) {
         case ("GET", "/"):
-            let html = configuration.html()
             sendHTTP(
                 context: context,
                 status: 200,
                 contentType: "text/html; charset=utf-8",
-                body: Data(html.utf8)
+                body: configuration.htmlData()
             )
 
         case ("GET", "/api/state"):
-            guard isAuthorized(context: context, queryCode: query["code"], headers: request.headers) else {
-                sendUnauthorized(context)
+            guard authorize(context: context, queryCode: query["code"], headers: request.headers) else {
                 return
             }
             sendSnapshot(context: context, snapshot: configuration.snapshot())
 
         case ("GET", "/api/glance"):
-            guard isAuthorized(context: context, queryCode: query["code"], headers: request.headers) else {
-                sendUnauthorized(context)
+            guard authorize(context: context, queryCode: query["code"], headers: request.headers) else {
                 return
             }
             let session = configuration.snapshot().activeSession
@@ -375,16 +423,17 @@ public final class LocalServer: @unchecked Sendable {
     }
 
     private func handleWebSocket(_ request: HTTPRequest, context: ConnectionContext) {
-        guard isAuthorized(
+        guard authorize(
             context: context,
             queryCode: request.query["code"],
             headers: request.headers
         ) else {
-            sendUnauthorized(context)
             return
         }
-        guard request.headers["upgrade"]?.lowercased() == "websocket",
-              let key = request.headers["sec-websocket-key"] else {
+        guard containsToken(request.headers["connection"], token: "upgrade"),
+              containsToken(request.headers["upgrade"], token: "websocket"),
+              let key = request.headers["sec-websocket-key"],
+              !key.trimmingCharacters(in: .whitespaces).isEmpty else {
             sendHTTP(
                 context: context,
                 status: 400,
@@ -410,10 +459,16 @@ public final class LocalServer: @unchecked Sendable {
             return
         }
 
+        context.idleTimer?.cancel()
+        context.idleTimer = nil
         context.isWebSocket = true
         webSocketClients.insert(context.id)
+        stateLock.lock()
+        _webSocketClientCount += 1
+        stateLock.unlock()
+
         context.connection.send(content: responseData, completion: .contentProcessed { _ in })
-        if let latest = encode(configuration.snapshot()) {
+        if let latest = snapshotData(for: configuration.snapshot()) {
             sendFrame(context: context, opcode: 0x1, payload: latest)
         }
         receiveWebSocket(context)
@@ -422,11 +477,15 @@ public final class LocalServer: @unchecked Sendable {
     private func receiveWebSocket(_ context: ConnectionContext) {
         context.connection.receive(
             minimumIncompleteLength: 1,
-            maximumLength: 64 * 1_024
+            maximumLength: Self.maxWebSocketBytes
         ) { [weak self, weak context] data, _, isComplete, error in
             guard let self, let context, !context.isClosed else { return }
             if let data {
-                context.buffer.append(data)
+                context.wsBuffer.append(contentsOf: data)
+            }
+            if context.wsBuffer.count - context.wsOffset > Self.maxWebSocketBytes + 14 {
+                self.close(context)
+                return
             }
             self.processWebSocketFrames(context)
             if error != nil || isComplete {
@@ -438,52 +497,68 @@ public final class LocalServer: @unchecked Sendable {
     }
 
     private func processWebSocketFrames(_ context: ConnectionContext) {
-        while context.buffer.count >= 2 {
-            let first = context.buffer[0]
-            let second = context.buffer[1]
+        while context.wsBuffer.count - context.wsOffset >= 2 {
+            let first = context.wsBuffer[context.wsOffset]
+            let second = context.wsBuffer[context.wsOffset + 1]
+            let isFinal = (first & 0x80) != 0
             let opcode = first & 0x0F
             let masked = (second & 0x80) != 0
             var length = Int(second & 0x7F)
-            var offset = 2
+            var headerLength = 2
+            let available = context.wsBuffer.count - context.wsOffset
 
             if length == 126 {
-                guard context.buffer.count >= 4 else { return }
-                length = (Int(context.buffer[2]) << 8) | Int(context.buffer[3])
-                offset = 4
+                guard available >= 4 else { return }
+                length = (Int(context.wsBuffer[context.wsOffset + 2]) << 8)
+                    | Int(context.wsBuffer[context.wsOffset + 3])
+                headerLength = 4
             } else if length == 127 {
-                guard context.buffer.count >= 10 else { return }
+                guard available >= 10 else { return }
                 var largeLength: UInt64 = 0
                 for index in 2..<10 {
-                    largeLength = (largeLength << 8) | UInt64(context.buffer[index])
+                    largeLength = (largeLength << 8) | UInt64(context.wsBuffer[context.wsOffset + index])
                 }
-                guard largeLength <= 1_024 * 1_024 else {
+                guard largeLength <= UInt64(Self.maxWebSocketBytes) else {
                     close(context)
                     return
                 }
                 length = Int(largeLength)
-                offset = 10
+                headerLength = 10
             }
 
-            guard masked, context.buffer.count >= offset + 4 + length else {
-                if !masked {
-                    close(context)
-                }
+            guard length <= Self.maxWebSocketBytes else {
+                close(context)
                 return
             }
-
-            var mask: [UInt8] = []
-            mask.reserveCapacity(4)
-            for index in offset..<(offset + 4) {
-                mask.append(context.buffer[index])
+            if opcode & 0x08 != 0 {
+                guard isFinal else {
+                    close(context)
+                    return
+                }
+                if opcode != 0x8 {
+                    guard headerLength == 2, length <= 125 else {
+                        close(context)
+                        return
+                    }
+                }
             }
-            offset += 4
-
-            var payload = Data()
-            payload.reserveCapacity(length)
-            for index in 0..<length {
-                payload.append(context.buffer[offset + index] ^ mask[index % 4])
+            guard masked else {
+                close(context)
+                return
             }
-            context.buffer.removeFirst(offset + length)
+            guard available >= headerLength + 4 + length else { return }
+
+            let maskStart = context.wsOffset + headerLength
+            let mask = (
+                context.wsBuffer[maskStart],
+                context.wsBuffer[maskStart + 1],
+                context.wsBuffer[maskStart + 2],
+                context.wsBuffer[maskStart + 3]
+            )
+            let payloadStart = maskStart + 4
+            unmask(context: context, start: payloadStart, length: length, mask: mask)
+            let payload = Data(context.wsBuffer[payloadStart..<(payloadStart + length)])
+            context.wsOffset = payloadStart + length
 
             switch opcode {
             case 0x8:
@@ -498,11 +573,54 @@ public final class LocalServer: @unchecked Sendable {
                 return
             }
         }
+
+        if context.wsOffset == context.wsBuffer.count {
+            context.wsBuffer.removeAll(keepingCapacity: true)
+            context.wsOffset = 0
+        } else if context.wsOffset > 32_768 {
+            context.wsBuffer.removeFirst(context.wsOffset)
+            context.wsOffset = 0
+        }
+    }
+
+    private func unmask(
+        context: ConnectionContext,
+        start: Int,
+        length: Int,
+        mask: (UInt8, UInt8, UInt8, UInt8)
+    ) {
+        let maskWord = UInt64(mask.0)
+            | (UInt64(mask.1) << 8)
+            | (UInt64(mask.2) << 16)
+            | (UInt64(mask.3) << 24)
+            | (UInt64(mask.0) << 32)
+            | (UInt64(mask.1) << 40)
+            | (UInt64(mask.2) << 48)
+            | (UInt64(mask.3) << 56)
+        context.wsBuffer.withUnsafeMutableBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
+            var index = 0
+            while index + 8 <= length {
+                let pointer = UnsafeMutableRawPointer(base.advanced(by: start + index))
+                let word = pointer.loadUnaligned(as: UInt64.self)
+                pointer.storeBytes(of: word ^ maskWord, as: UInt64.self)
+                index += 8
+            }
+            let maskBytes = [mask.0, mask.1, mask.2, mask.3]
+            while index < length {
+                base[start + index] ^= maskBytes[index & 3]
+                index += 1
+            }
+        }
     }
 
     private func sendFrame(context: ConnectionContext, opcode: UInt8, payload: Data) {
-        guard !context.isClosed else { return }
-        var frame = Data([0x80 | opcode])
+        sendPreparedFrame(context: context, frame: makeFrame(opcode: opcode, payload: payload))
+    }
+
+    private func makeFrame(opcode: UInt8, payload: Data) -> Data {
+        var frame = Data(capacity: payload.count + 10)
+        frame.append(0x80 | opcode)
         let count = payload.count
         if count < 126 {
             frame.append(UInt8(count))
@@ -518,6 +636,11 @@ public final class LocalServer: @unchecked Sendable {
             }
         }
         frame.append(payload)
+        return frame
+    }
+
+    private func sendPreparedFrame(context: ConnectionContext, frame: Data) {
+        guard !context.isClosed else { return }
         context.connection.send(content: frame, completion: .contentProcessed { [weak self, weak context] error in
             if error != nil, let self, let context {
                 self.close(context)
@@ -527,15 +650,11 @@ public final class LocalServer: @unchecked Sendable {
 
     private func sendClose(context: ConnectionContext, payload: Data) {
         guard !context.isClosed else { return }
-        var frame = Data([0x88])
-        if payload.count < 126 {
-            frame.append(UInt8(payload.count))
-        } else {
-            frame.append(126)
-            frame.append(UInt8((payload.count >> 8) & 0xFF))
-            frame.append(UInt8(payload.count & 0xFF))
-        }
-        frame.append(payload)
+        let truncated = payload.count > 125 ? Data(payload.prefix(125)) : payload
+        var frame = Data(capacity: truncated.count + 2)
+        frame.append(0x88)
+        frame.append(UInt8(truncated.count))
+        frame.append(truncated)
         context.connection.send(content: frame, completion: .contentProcessed { [weak self, weak context] _ in
             if let self, let context {
                 self.close(context)
@@ -546,9 +665,126 @@ public final class LocalServer: @unchecked Sendable {
     private func close(_ context: ConnectionContext) {
         guard !context.isClosed else { return }
         context.isClosed = true
-        webSocketClients.remove(context.id)
+        context.idleTimer?.cancel()
+        context.idleTimer = nil
+        if webSocketClients.remove(context.id) != nil {
+            stateLock.lock()
+            _webSocketClientCount = max(0, _webSocketClientCount - 1)
+            stateLock.unlock()
+        }
         connections.removeValue(forKey: context.id)
         context.connection.cancel()
+    }
+
+    private func authorize(
+        context: ConnectionContext,
+        queryCode: String?,
+        headers: [String: String]
+    ) -> Bool {
+        if isLoopback(context.connection) {
+            return true
+        }
+        let supplied = queryCode ?? headers["x-fizzbox-code"] ?? ""
+        let peer = Self.peerKey(for: context.connection.endpoint)
+        stateLock.lock()
+        let now = Date().timeIntervalSince1970
+        pruneAuthFailuresLocked(now: now)
+        if let failures = authFailuresByPeer[peer], failures.count >= 10 {
+            stateLock.unlock()
+            sendTooManyRequests(context)
+            return false
+        }
+        if constantTimeEqual(supplied, configuration.pairingCode()) {
+            stateLock.unlock()
+            return true
+        }
+        recordAuthFailureLocked(peer: peer, now: now)
+        let limited = (authFailuresByPeer[peer]?.count ?? 0) >= 10
+        stateLock.unlock()
+
+        if limited {
+            sendTooManyRequests(context)
+        } else {
+            sendUnauthorized(context)
+        }
+        return false
+    }
+
+    private func pruneAuthFailuresLocked(now: TimeInterval) {
+        var pruned: [String: [TimeInterval]] = [:]
+        var order: [String] = []
+        for peer in authFailureOrder {
+            guard let values = authFailuresByPeer[peer] else { continue }
+            let fresh = values.filter { now - $0 <= 60 }
+            guard !fresh.isEmpty else { continue }
+            pruned[peer] = fresh
+            order.append(peer)
+        }
+        authFailuresByPeer = pruned
+        authFailureOrder = order
+    }
+
+    private func recordAuthFailureLocked(peer: String, now: TimeInterval) {
+        var values = authFailuresByPeer[peer] ?? []
+        values.removeAll { now - $0 > 60 }
+        values.append(now)
+        authFailuresByPeer[peer] = values
+        if !authFailureOrder.contains(peer) {
+            authFailureOrder.append(peer)
+        }
+        while authFailureOrder.count > 256, let oldest = authFailureOrder.first {
+            authFailureOrder.removeFirst()
+            authFailuresByPeer.removeValue(forKey: oldest)
+        }
+    }
+
+    private func sendTooManyRequests(_ context: ConnectionContext) {
+        sendHTTP(
+            context: context,
+            status: 429,
+            contentType: "application/json; charset=utf-8",
+            body: Data(#"{"error":"too_many_requests"}"#.utf8),
+            extraHeaders: ["Retry-After": "60"]
+        )
+    }
+
+    static func peerKey(for endpoint: NWEndpoint) -> String {
+        guard case .hostPort(let host, _) = endpoint else { return "unknown" }
+        switch host {
+        case .ipv4(let address):
+            return "\(address)"
+        case .ipv6(let address):
+            return normalizedIPv6(Array(address.rawValue))
+        case .name(let name, _):
+            return name.lowercased()
+        @unknown default:
+            return "unknown"
+        }
+    }
+
+    static func normalizedIPv6(_ bytes: [UInt8]) -> String {
+        guard bytes.count == 16 else { return "unknown" }
+        if bytes[0..<10].allSatisfy({ $0 == 0 }), bytes[10] == 0xFF, bytes[11] == 0xFF {
+            return "\(bytes[12]).\(bytes[13]).\(bytes[14]).\(bytes[15])"
+        }
+        var groups: [String] = []
+        groups.reserveCapacity(8)
+        for index in stride(from: 0, to: 16, by: 2) {
+            let value = Int(bytes[index]) << 8 | Int(bytes[index + 1])
+            groups.append(String(format: "%x", value))
+        }
+        return groups.joined(separator: ":")
+    }
+
+    private func constantTimeEqual(_ lhs: String, _ rhs: String) -> Bool {
+        let left = Array(lhs.utf8)
+        let right = Array(rhs.utf8)
+        var difference = left.count == right.count ? 0 : 1
+        let count = min(left.count, right.count)
+        for index in 0..<count {
+            difference |= Int(left[index] ^ right[index])
+        }
+        return difference == 0
     }
 
     private func sendUnauthorized(_ context: ConnectionContext) {
@@ -561,7 +797,7 @@ public final class LocalServer: @unchecked Sendable {
     }
 
     private func sendSnapshot(context: ConnectionContext, snapshot: FizzBoxSnapshot) {
-        guard let data = encode(snapshot) else {
+        guard let data = snapshotData(for: snapshot) else {
             sendHTTP(
                 context: context,
                 status: 500,
@@ -582,7 +818,8 @@ public final class LocalServer: @unchecked Sendable {
         context: ConnectionContext,
         status: Int,
         contentType: String,
-        body: Data
+        body: Data,
+        extraHeaders: [String: String] = [:]
     ) {
         guard !context.isClosed else { return }
         let reason: String
@@ -593,18 +830,19 @@ public final class LocalServer: @unchecked Sendable {
         case 403: reason = "Forbidden"
         case 404: reason = "Not Found"
         case 413: reason = "Payload Too Large"
+        case 429: reason = "Too Many Requests"
         case 500: reason = "Internal Server Error"
         default: reason = "Error"
         }
-        let header = """
-        HTTP/1.1 \(status) \(reason)\r
-        Content-Type: \(contentType)\r
-        Content-Length: \(body.count)\r
-        Cache-Control: no-store\r
-        Connection: close\r
-        \r
-
-        """
+        var header = "HTTP/1.1 \(status) \(reason)\r\n"
+        header += "Content-Type: \(contentType)\r\n"
+        header += "Content-Length: \(body.count)\r\n"
+        header += "Cache-Control: no-store\r\n"
+        header += "Connection: close\r\n"
+        for (key, value) in extraHeaders.sorted(by: { $0.key < $1.key }) {
+            header += "\(key): \(value)\r\n"
+        }
+        header += "\r\n"
         var response = Data(header.utf8)
         response.append(body)
         context.connection.send(content: response, completion: .contentProcessed { [weak self, weak context] _ in
@@ -614,41 +852,64 @@ public final class LocalServer: @unchecked Sendable {
         })
     }
 
-    private func isAuthorized(
-        context: ConnectionContext,
-        queryCode: String?,
-        headers: [String: String]
-    ) -> Bool {
-        if isLoopback(context.connection) {
-            return true
-        }
-        let supplied = queryCode ?? headers["x-fizzbox-code"]
-        return supplied == configuration.pairingCode()
-    }
-
     private func isLoopback(_ connection: NWConnection) -> Bool {
         switch connection.endpoint {
         case .hostPort(let host, _):
-            switch host {
-            case .ipv4(let address):
-                return address.rawValue == Data([127, 0, 0, 1])
-            case .ipv6(let address):
-                return address.rawValue == Data([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
-            case .name(let name, _):
-                return name.lowercased() == "localhost"
-            @unknown default:
-                return false
-            }
+            return Self.isLoopbackHost(host)
         default:
             return false
         }
     }
 
+    static func isLoopbackHost(_ host: NWEndpoint.Host) -> Bool {
+        switch host {
+        case .ipv4(let address):
+            return address.rawValue.first == 127
+        case .ipv6(let address):
+            let bytes = Array(address.rawValue)
+            guard bytes.count == 16 else { return false }
+            if bytes[0..<15].allSatisfy({ $0 == 0 }), bytes[15] == 1 {
+                return true
+            }
+            let mapped = bytes[0..<10].allSatisfy { $0 == 0 }
+                && bytes[10] == 0xFF
+                && bytes[11] == 0xFF
+            return mapped && bytes[12] == 127
+        case .name(let name, _):
+            return name.lowercased() == "localhost"
+        @unknown default:
+            return false
+        }
+    }
+
+    private func containsToken(_ value: String?, token: String) -> Bool {
+        guard let value else { return false }
+        return value
+            .split(separator: ",")
+            .contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == token }
+    }
+
     private func encode(_ snapshot: FizzBoxSnapshot) -> Data? {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys]
-        return try? encoder.encode(snapshot)
+        try? jsonEncoder.encode(snapshot)
+    }
+
+    private func snapshotData(for snapshot: FizzBoxSnapshot) -> Data? {
+        stateLock.lock()
+        if let cachedSnapshot,
+           cachedSnapshot.hasSameDisplayState(as: snapshot),
+           let cachedSnapshotData {
+            stateLock.unlock()
+            return cachedSnapshotData
+        }
+        stateLock.unlock()
+
+        guard let data = encode(snapshot) else { return nil }
+
+        stateLock.lock()
+        cachedSnapshot = snapshot
+        cachedSnapshotData = data
+        stateLock.unlock()
+        return data
     }
 
     private func parseHTTP(_ data: Data) -> HTTPParseOutcome {
@@ -679,18 +940,28 @@ public final class LocalServer: @unchecked Sendable {
             guard let colon = line.firstIndex(of: ":") else { continue }
             let key = String(line[..<colon]).trimmingCharacters(in: .whitespaces).lowercased()
             let value = String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+            if key == "content-length", let existing = headers[key], existing != value {
+                return .invalid
+            }
             headers[key] = value
         }
 
         let contentLength: Int
         if let rawLength = headers["content-length"] {
-            guard let parsed = Int(rawLength), parsed >= 0 else { return .invalid }
+            guard let parsed = Int(rawLength),
+                  parsed >= 0,
+                  parsed <= Self.maxBodyBytes else {
+                return .invalid
+            }
             contentLength = parsed
         } else {
             contentLength = 0
         }
         let bodyStart = headerRange.upperBound
-        guard data.count >= bodyStart + contentLength else { return .incomplete }
+        guard data.count >= bodyStart,
+              data.count - bodyStart >= contentLength else {
+            return .incomplete
+        }
         let body = data.subdata(in: bodyStart..<(bodyStart + contentLength))
         return .complete(
             HTTPRequest(
@@ -708,6 +979,8 @@ private final class ServerConfiguration: @unchecked Sendable {
     private var snapshotProvider: LocalServer.SnapshotProvider
     private var htmlProvider: LocalServer.HTMLProvider
     private var pairingCodeProvider: LocalServer.PairingCodeProvider
+    private var cachedHTMLData: Data?
+    private var htmlGeneration = 0
 
     init(
         snapshotProvider: @escaping LocalServer.SnapshotProvider,
@@ -726,11 +999,24 @@ private final class ServerConfiguration: @unchecked Sendable {
         return provider()
     }
 
-    func html() -> String {
+    func htmlData() -> Data {
         lock.lock()
+        if let cachedHTMLData {
+            lock.unlock()
+            return cachedHTMLData
+        }
         let provider = htmlProvider
+        let generation = htmlGeneration
         lock.unlock()
-        return provider()
+
+        let data = Data(provider().utf8)
+        lock.lock()
+        if cachedHTMLData == nil, generation == htmlGeneration {
+            cachedHTMLData = data
+        }
+        let result = cachedHTMLData ?? data
+        lock.unlock()
+        return result
     }
 
     func pairingCode() -> String {
@@ -743,6 +1029,8 @@ private final class ServerConfiguration: @unchecked Sendable {
     func setHTMLProvider(_ provider: @escaping LocalServer.HTMLProvider) {
         lock.lock()
         htmlProvider = provider
+        cachedHTMLData = nil
+        htmlGeneration += 1
         lock.unlock()
     }
 }
@@ -778,6 +1066,9 @@ private final class ConnectionContext: @unchecked Sendable {
     let id = UUID()
     let connection: NWConnection
     var buffer = Data()
+    var wsBuffer: [UInt8] = []
+    var wsOffset = 0
+    var idleTimer: DispatchSourceTimer?
     var isWebSocket = false
     var isClosed = false
 

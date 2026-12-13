@@ -1,8 +1,6 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Garden standby: `HH:mm` + date, hero `N grown` from `stats.completedCount`,
-/// colorful swaying pixel wildflowers, and `M asked you` in warm orange if > 0.
 public struct GardenStandbyView: View {
     public let stats: DailyStats
     public let now: Date
@@ -37,19 +35,24 @@ public struct GardenStandbyView: View {
 
                 if isLiveAnimated {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                        gardenBody(scale: s, phase: context.date.timeIntervalSinceReferenceDate)
+                        gardenBody(
+                            scale: s,
+                            phase: context.date.timeIntervalSinceReferenceDate,
+                            date: context.date
+                        )
                     }
                 } else {
-                    gardenBody(scale: s, phase: now.timeIntervalSinceReferenceDate)
+                    gardenBody(scale: s, phase: now.timeIntervalSinceReferenceDate, date: now)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func gardenBody(scale s: CGFloat, phase: Double) -> some View {
+    private func gardenBody(scale s: CGFloat, phase: Double, date: Date) -> some View {
         let pad = 14 * s
         let flowerCount = max(3, min(7, stats.completedCount))
+        let isGlass = isGlassBackdrop
 
         ZStack {
             Canvas { context, size in
@@ -58,16 +61,66 @@ public struct GardenStandbyView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text(GlancePalette.formattedClock(now))
+                    Text(GlancePalette.formattedClock(date))
                         .font(GlancePalette.monoFont(size: 11.5 * s, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
+                        .padding(.horizontal, isGlass ? 6 * s : 0)
+                        .padding(.vertical, isGlass ? 2 * s : 0)
+                        .background {
+                            if isGlass {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.10))
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.30), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.5
+                                            )
+                                    )
+                            }
+                        }
+                        .shadow(
+                            color: .black.opacity(isGlass ? 0.55 : 0),
+                            radius: 2 * s,
+                            x: 0,
+                            y: 0.5 * s
+                        )
 
                     Spacer()
 
-                    Text(GlancePalette.formattedMonthDay(now))
+                    Text(GlancePalette.formattedMonthDay(date))
                         .font(GlancePalette.uiFont(size: 11 * s, weight: .medium))
                         .foregroundStyle(GlancePalette.slateTimePhrase)
+                        .padding(.horizontal, isGlass ? 6 * s : 0)
+                        .padding(.vertical, isGlass ? 2 * s : 0)
+                        .background {
+                            if isGlass {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.10))
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.30), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.5
+                                            )
+                                    )
+                            }
+                        }
+                        .shadow(
+                            color: .black.opacity(isGlass ? 0.55 : 0),
+                            radius: 2 * s,
+                            x: 0,
+                            y: 0.5 * s
+                        )
                 }
 
                 Spacer().frame(height: 10 * s)
@@ -77,10 +130,22 @@ public struct GardenStandbyView: View {
                         .font(GlancePalette.heroFont(size: 32 * s))
                         .monospacedDigit()
                         .foregroundStyle(GlancePalette.allSetLime)
+                        .shadow(
+                            color: .black.opacity(isGlass ? 0.48 : 0),
+                            radius: 3 * s,
+                            x: 0,
+                            y: 1
+                        )
                     Text("grown")
                         .font(GlancePalette.heroFont(size: 24 * s))
                         .tracking(-0.6 * s)
                         .foregroundStyle(GlancePalette.creamInk)
+                        .shadow(
+                            color: .black.opacity(isGlass ? 0.48 : 0),
+                            radius: 3 * s,
+                            x: 0,
+                            y: 1
+                        )
                 }
 
                 if stats.askedYouCount > 0 {
@@ -104,14 +169,15 @@ public struct GardenStandbyView: View {
         count: Int
     ) {
         let px = max(2.4, 3.0 * s)
-        // Rich soil bed along bottom
         let cols = Int(ceil(size.width / px))
+        var grassPath = Path()
+        var soilPath = Path()
         for c in 0..<cols {
-            let grassRect = CGRect(x: CGFloat(c) * px, y: size.height - px * 2, width: px * 0.94, height: px * 0.94)
-            context.fill(Path(grassRect), with: .color(Color(hex: 0x1B4D30)))
-            let soilRect = CGRect(x: CGFloat(c) * px, y: size.height - px, width: px * 0.94, height: px * 0.94)
-            context.fill(Path(soilRect), with: .color(Color(hex: 0x10291B)))
+            grassPath.addRect(CGRect(x: CGFloat(c) * px, y: size.height - px * 2, width: px * 0.94, height: px * 0.94))
+            soilPath.addRect(CGRect(x: CGFloat(c) * px, y: size.height - px, width: px * 0.94, height: px * 0.94))
         }
+        context.fill(grassPath, with: .color(Color(hex: 0x1B4D30)))
+        context.fill(soilPath, with: .color(Color(hex: 0x10291B)))
 
         let bloomColors: [Color] = [
             Color(hex: 0xFF7A59),
@@ -126,34 +192,48 @@ public struct GardenStandbyView: View {
         let spacing = size.width / CGFloat(count + 1)
         let groundY = size.height - px * 2
         let heightPattern = [9, 17, 12, 20, 10, 16, 14]
+        var stemDarkPath = Path()
+        var stemLightPath = Path()
+        var leafPath = Path()
+        var leafTipPath = Path()
+        var petalPaths: [Color: Path] = [:]
+        var centerPath = Path()
 
         for i in 0..<count {
             let xCenter = spacing * CGFloat(i + 1)
             let stemHeight = heightPattern[i % heightPattern.count]
             let sway = CGFloat(sin(phase * 1.65 + Double(i) * 1.15)) * px * (0.45 + Double(stemHeight) * 0.025)
 
-            // Stem
             for h in 0..<stemHeight {
                 let frac = CGFloat(h) / CGFloat(stemHeight)
                 let sx = xCenter + sway * frac
                 let sy = groundY - CGFloat(h + 1) * px
-                let stemColor = h < 3 ? Color(hex: 0x227942) : Color(hex: 0x34AC62)
                 let stemRect = CGRect(x: sx - px * 0.5, y: sy, width: px * 0.92, height: px * 0.92)
-                context.fill(Path(stemRect), with: .color(stemColor))
+                if h < 3 {
+                    stemDarkPath.addRect(stemRect)
+                } else {
+                    stemLightPath.addRect(stemRect)
+                }
 
-                // Alternating leaves
                 if h == stemHeight / 3 || (stemHeight > 13 && h == (stemHeight * 2) / 3) {
                     let leafDir: CGFloat = (i + h).isMultiple(of: 2) ? 1 : -1
-                    let leafRect = CGRect(x: sx - px * 0.5 + leafDir * px, y: sy, width: px * 0.92, height: px * 0.92)
-                    context.fill(Path(leafRect), with: .color(Color(hex: 0x4ADE80)))
+                    leafPath.addRect(CGRect(
+                        x: sx - px * 0.5 + leafDir * px,
+                        y: sy,
+                        width: px * 0.92,
+                        height: px * 0.92
+                    ))
                     if stemHeight > 15 {
-                        let tipRect = CGRect(x: sx - px * 0.5 + leafDir * px * 2, y: sy - px * 0.3, width: px * 0.78, height: px * 0.78)
-                        context.fill(Path(tipRect), with: .color(Color(hex: 0x22C55E)))
+                        leafTipPath.addRect(CGRect(
+                            x: sx - px * 0.5 + leafDir * px * 2,
+                            y: sy - px * 0.3,
+                            width: px * 0.78,
+                            height: px * 0.78
+                        ))
                     }
                 }
             }
 
-            // Fuller layered blossom crown
             let headX = xCenter + sway - px * 0.5
             let headY = groundY - CGFloat(stemHeight + 1) * px
             let petalColor = bloomColors[i % bloomColors.count]
@@ -162,17 +242,23 @@ public struct GardenStandbyView: View {
                 ? [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, -2), (-2, 0), (2, 0)]
                 : [(0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, -1)]
             for (dx, dy) in petals {
-                let pRect = CGRect(
+                petalPaths[petalColor, default: Path()].addRect(CGRect(
                     x: headX + CGFloat(dx) * px,
                     y: headY + CGFloat(dy) * px,
                     width: px * 0.94,
                     height: px * 0.94
-                )
-                let shade = (abs(dx) + abs(dy) > 1) ? petalColor.opacity(0.84) : petalColor
-                context.fill(Path(pRect), with: .color(shade))
+                ))
             }
-            let centerRect = CGRect(x: headX, y: headY, width: px * 0.94, height: px * 0.94)
-            context.fill(Path(centerRect), with: .color(Color(hex: 0xFEF08A)))
+            centerPath.addRect(CGRect(x: headX, y: headY, width: px * 0.94, height: px * 0.94))
         }
+
+        context.fill(stemDarkPath, with: .color(Color(hex: 0x227942)))
+        context.fill(stemLightPath, with: .color(Color(hex: 0x34AC62)))
+        context.fill(leafPath, with: .color(Color(hex: 0x4ADE80)))
+        context.fill(leafTipPath, with: .color(Color(hex: 0x22C55E)))
+        for (color, path) in petalPaths {
+            context.fill(path, with: .color(color))
+        }
+        context.fill(centerPath, with: .color(Color(hex: 0xFEF08A)))
     }
 }

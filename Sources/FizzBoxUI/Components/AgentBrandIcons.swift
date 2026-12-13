@@ -2,8 +2,6 @@ import AppKit
 import FizzBoxCore
 import Foundation
 
-/// Embedded official LobeHub 96x96 PNG brand marks (licensed via LobeHub Icons)
-/// so standalone `.app` bundles and SwiftPM tests render crisp native logos with zero path setup.
 @MainActor
 public enum AgentBrandIcons {
     nonisolated static let encodedPNGs: [String: String] = [

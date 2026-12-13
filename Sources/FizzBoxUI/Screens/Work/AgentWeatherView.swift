@@ -1,8 +1,6 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Dot-matrix pixel rain work screen with layered cobalt/indigo streaks, cyan sparkles,
-/// bottom pool ripples, bold tabular clock, and top status summary.
 public struct AgentWeatherView: View {
     public let session: AgentSession
     public let allSessions: [AgentSession]
@@ -29,7 +27,7 @@ public struct AgentWeatherView: View {
     }
 
     private var workingCount: Int {
-        allSessions.filter { $0.status == .onIt }.count
+        allSessions.filter { $0.status == .onIt || $0.status == .teamWork }.count
     }
 
     public var body: some View {
@@ -47,17 +45,27 @@ public struct AgentWeatherView: View {
 
                 if isLiveAnimated {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                        weatherContent(scale: s, phase: context.date.timeIntervalSinceReferenceDate, isGlass: isGlass)
+                        weatherContent(
+                            scale: s,
+                            phase: context.date.timeIntervalSinceReferenceDate,
+                            date: context.date,
+                            isGlass: isGlass
+                        )
                     }
                 } else {
-                    weatherContent(scale: s, phase: now.timeIntervalSinceReferenceDate, isGlass: isGlass)
+                    weatherContent(
+                        scale: s,
+                        phase: now.timeIntervalSinceReferenceDate,
+                        date: now,
+                        isGlass: isGlass
+                    )
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func weatherContent(scale s: CGFloat, phase: Double, isGlass: Bool) -> some View {
+    private func weatherContent(scale s: CGFloat, phase: Double, date: Date, isGlass: Bool) -> some View {
         let pad = 13 * s
         let urgent = needsAttentionCount > 0
         let statusColor = urgent ? GlancePalette.yourTurnCoral : GlancePalette.onItLavender
@@ -71,24 +79,32 @@ public struct AgentWeatherView: View {
                 return "\(max(1, allSessions.count)) active"
             }
         }()
+        let columnHeads: [(head: Double, tail: Double)] = (0..<22).map { col in
+            rainColumn(col: col, phase: phase)
+        }
 
         ZStack {
-            DotMatrixCanvas(columns: 22, rows: 20, dotShape: .circle, dotFillRatio: 0.62) { col, row in
-                sampleRainDot(col: col, row: row, phase: phase, urgent: urgent)
+            DotMatrixCanvas(
+                columns: 22,
+                rows: 20,
+                dotShape: .circle,
+                dotFillRatio: 0.62,
+                isGlassBackdrop: isGlass
+            ) { col, row in
+                sampleRainDot(col: col, row: row, column: columnHeads[col], urgent: urgent)
             }
             .padding(6 * s)
 
-            // Subtle top & bottom OLED contrast scrims so typography pops cleanly
             VStack {
                 LinearGradient(
-                    colors: [Color.black.opacity(isGlass ? 0.34 : 0.88), Color.black.opacity(0.0)],
+                    colors: [Color.black.opacity(isGlass ? 0.18 : 0.88), Color.black.opacity(0.0)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
                 .frame(height: 36 * s)
                 Spacer()
                 LinearGradient(
-                    colors: [Color.black.opacity(0.0), Color.black.opacity(isGlass ? 0.38 : 0.9)],
+                    colors: [Color.black.opacity(0.0), Color.black.opacity(isGlass ? 0.24 : 0.9)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -101,14 +117,39 @@ public struct AgentWeatherView: View {
                     AsteriskSpinner(
                         status: headerStatus,
                         size: 12.5 * s,
-                        phaseOverride: isLiveAnimated ? nil : 0.7,
-                        isLiveAnimated: isLiveAnimated
+                        phaseOverride: isLiveAnimated ? phase : 0.7,
+                        isLiveAnimated: false
                     )
                     .padding(.leading, 2 * s)
 
                     Text(headerLabel)
                         .font(GlancePalette.uiFont(size: 11.5 * s, weight: .bold))
                         .foregroundStyle(statusColor)
+                        .padding(.horizontal, isGlass ? 6.5 * s : 0)
+                        .padding(.vertical, isGlass ? 2.5 * s : 0)
+                        .background {
+                            if isGlass {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.10))
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.34), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.5
+                                            )
+                                    )
+                            }
+                        }
+                        .shadow(
+                            color: .black.opacity(isGlass ? 0.55 : 0),
+                            radius: 2 * s,
+                            x: 0,
+                            y: 0.5 * s
+                        )
 
                     Spacer()
                 }
@@ -116,15 +157,25 @@ public struct AgentWeatherView: View {
                 Spacer()
 
                 HStack(alignment: .bottom) {
-                    Text(GlancePalette.formattedClock(now))
+                    Text(GlancePalette.formattedClock(date))
                         .font(GlancePalette.monoFont(size: 22 * s, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(GlancePalette.creamInk)
-                        .shadow(color: GlancePalette.oledBlack.opacity(0.95), radius: 4 * s, x: 0, y: 1)
+                        .shadow(
+                            color: GlancePalette.oledBlack.opacity(isGlass ? 0.62 : 0.95),
+                            radius: 4 * s,
+                            x: 0,
+                            y: 1
+                        )
+                        .shadow(
+                            color: .black.opacity(isGlass ? 0.30 : 0),
+                            radius: 1,
+                            x: 0,
+                            y: 0.5
+                        )
 
                     Spacer()
 
-                    // Subtle status indicator ring
                     ZStack {
                         Circle()
                             .stroke(session.status.accentColor.opacity(0.35), lineWidth: 1.8 * s)
@@ -148,15 +199,26 @@ public struct AgentWeatherView: View {
         }
     }
 
-    private func sampleRainDot(col: Int, row: Int, phase: Double, urgent: Bool) -> DotMatrixSample? {
-        // Reserve clean breathing space behind top label
+    private func rainColumn(col: Int, phase: Double) -> (head: Double, tail: Double) {
+        let speed = 5.2 + Double((col * 7) % 5) * 1.35
+        let offset = Double((col * 13 + 5) % 19) * 1.1
+        let head = (phase * speed + offset).truncatingRemainder(dividingBy: 22.0) - 2.0
+        let tail = 3.2 + Double((col * 3) % 3) * 1.3
+        return (head, tail)
+    }
+
+    private func sampleRainDot(
+        col: Int,
+        row: Int,
+        column: (head: Double, tail: Double),
+        urgent: Bool
+    ) -> DotMatrixSample? {
         if row <= 2 && col <= 12 {
             return nil
         }
 
-        // Bottom pool ripple in rows 18-19
         if row >= 18 {
-            let rippleWave = 0.5 + 0.5 * sin(Double(col) * 0.85 - phase * 4.2 + Double(row) * 1.4)
+            let rippleWave = 0.5 + 0.5 * sin(Double(col) * 0.85 - column.head * 1.9 + Double(row) * 1.4)
             let shimmer = (col + row) % 3 == 0 ? 0.25 : 0.08
             let poolIntensity = shimmer + 0.42 * rippleWave
             let poolColor = (row == 19 && rippleWave > 0.72)
@@ -165,51 +227,30 @@ public struct AgentWeatherView: View {
             return DotMatrixSample(color: poolColor, intensity: poolIntensity, glow: 0.55)
         }
 
-        // Multi-layered deterministic rain streaks per column
-        let speed = 5.2 + Double((col * 7) % 5) * 1.35
-        let offset = Double((col * 13 + 5) % 19) * 1.1
-        let cycle = 22.0
-        let headY = (phase * speed + offset).truncatingRemainder(dividingBy: cycle) - 2.0
-        let tailLen = 3.2 + Double((col * 3) % 3) * 1.3
-
-        let distBehindHead = headY - Double(row)
+        let distBehindHead = column.head - Double(row)
         var bestIntensity = 0.0
         var isHeadSparkle = false
 
-        if distBehindHead >= 0 && distBehindHead <= tailLen {
-            let norm = 1.0 - (distBehindHead / tailLen)
+        if distBehindHead >= 0 && distBehindHead <= column.tail {
+            let norm = 1.0 - (distBehindHead / column.tail)
             bestIntensity = pow(norm, 1.35)
             isHeadSparkle = distBehindHead < 0.95
         }
 
-        // Secondary background slower streak for depth
-        let speed2 = 3.4 + Double((col * 11 + 2) % 4) * 1.1
-        let offset2 = Double((col * 17 + 9) % 23) * 1.3
-        let headY2 = (phase * speed2 + offset2).truncatingRemainder(dividingBy: 25.0) - 3.0
-        let dist2 = headY2 - Double(row)
-        if dist2 >= 0 && dist2 <= 3.0 {
-            let norm2 = (1.0 - dist2 / 3.0) * 0.55
-            if norm2 > bestIntensity {
-                bestIntensity = norm2
-                isHeadSparkle = false
-            }
-        }
-
         guard bestIntensity > 0.04 else { return nil }
 
-        // Keep bottom-left clock area subtly dimmed so HH:mm stays ultra crisp
         let clockZoneFade: Double = (row >= 15 && col <= 9) ? 0.28 : 1.0
         let finalIntensity = bestIntensity * clockZoneFade
 
         let color: Color
         if isHeadSparkle && col % 4 == 1 {
-            color = Color(hex: 0xE0F7FF) // crisp white-cyan sparkle droplet
+            color = Color(hex: 0xE0F7FF)
         } else if isHeadSparkle {
             color = (urgent && col % 5 == 0) ? Color(hex: 0xFFA26B) : Color(hex: 0x6BE4FF)
         } else if finalIntensity > 0.55 {
-            color = Color(hex: 0x627BFF) // cobalt
+            color = Color(hex: 0x627BFF)
         } else {
-            color = Color(hex: 0x353E9C) // deep indigo
+            color = Color(hex: 0x353E9C)
         }
 
         return DotMatrixSample(

@@ -2,15 +2,13 @@ import CoreGraphics
 import FizzBoxCore
 import Foundation
 
-// MARK: - 3D Geometry Primitives
-
 struct OctopusPoint3D: Sendable {
     var x: Double
     var y: Double
     var z: Double
 }
 
-struct OctopusPose: Sendable {
+struct OctopusPose: Sendable, Equatable {
     var yaw: Double
     var pitch: Double
     var roll: Double
@@ -38,6 +36,62 @@ struct OctopusPose: Sendable {
     )
 }
 
+struct OctopusTransform3x3: Sendable {
+    let m11: Double
+    let m12: Double
+    let m13: Double
+    let m21: Double
+    let m22: Double
+    let m23: Double
+    let m31: Double
+    let m32: Double
+    let m33: Double
+
+    init(
+        pose: OctopusPose,
+        squashX: Double = 1,
+        squashY: Double = 1,
+        depthUnit: Double = 1
+    ) {
+        let yaw = pose.yaw * (Double.pi / 180.0)
+        let pitch = pose.pitch * (Double.pi / 180.0)
+        let roll = pose.roll * (Double.pi / 180.0)
+
+        let cosYaw = cos(yaw)
+        let sinYaw = sin(yaw)
+        let cosPitch = cos(pitch)
+        let sinPitch = sin(pitch)
+        let cosRoll = cos(roll)
+        let sinRoll = sin(roll)
+
+        m11 = cosRoll * cosYaw * squashX
+        m12 = (cosRoll * sinYaw * sinPitch - sinRoll * cosPitch) * squashY
+        m13 = (cosRoll * sinYaw * cosPitch + sinRoll * sinPitch) * depthUnit
+        m21 = sinRoll * cosYaw * squashX
+        m22 = (sinRoll * sinYaw * sinPitch + cosRoll * cosPitch) * squashY
+        m23 = (sinRoll * sinYaw * cosPitch - cosRoll * sinPitch) * depthUnit
+        m31 = -sinYaw * squashX
+        m32 = cosYaw * sinPitch * squashY
+        m33 = cosYaw * cosPitch * depthUnit
+    }
+
+    func apply(_ point: OctopusPoint3D) -> OctopusPoint3D {
+        OctopusPoint3D(
+            x: m11 * point.x + m12 * point.y + m13 * point.z,
+            y: m21 * point.x + m22 * point.y + m23 * point.z,
+            z: m31 * point.x + m32 * point.y + m33 * point.z
+        )
+    }
+
+    func apply(x: Double, y: Double, z: Double) -> OctopusPoint3D {
+        OctopusPoint3D(
+            x: m11 * x + m12 * y + m13 * z,
+            y: m21 * x + m22 * y + m23 * z,
+            z: m31 * x + m32 * y + m33 * z
+        )
+    }
+}
+
 struct OctopusEyePreset: Sendable {
     let offX: Double
     let offY: Double
@@ -61,7 +115,12 @@ struct OctopusMotionSample: Sendable {
     var stateId: String
 }
 
-// MARK: - Decodable Schema
+struct OctopusLODMesh: Sendable {
+    let points: [OctopusPoint3D]
+    let ringCount: Int
+    let pointsPerRing: Int
+    let equatorRingIndex: Int
+}
 
 private struct RawMotionDocument: Decodable {
     let clips: [RawClip]
@@ -108,12 +167,123 @@ private struct RawEyePreset: Decodable {
     let pts: [[Double]]
 }
 
-// MARK: - Compiled Motion & Expression Library
+private struct OctopusEase: Sendable {
+    let x1: Double
+    let y1: Double
+    let x2: Double
+    let y2: Double
 
-private struct CompiledKeyframe: Sendable {
-    let t: Double
-    let v: [Double]
-    let ease: (Double, Double, Double, Double)
+    init(_ values: (Double, Double, Double, Double)) {
+        x1 = values.0
+        y1 = values.1
+        x2 = values.2
+        y2 = values.3
+    }
+}
+
+private struct OctopusTrack1D: Sendable {
+    let times: [Double]
+    let values: [Double]
+    let eases: [OctopusEase]
+
+    func sample(_ time: Double) -> Double? {
+        guard let index = OctopusTrackSearch.index(times: times, time: time) else { return nil }
+        if index >= times.count - 1 { return values[times.count - 1] }
+        let progress = OctopusTrackSearch.progress(
+            from: times[index],
+            to: times[index + 1],
+            time: time,
+            ease: eases[index]
+        )
+        return OctopusMotionLibrary.lerp(values[index], values[index + 1], progress)
+    }
+}
+
+private struct OctopusTrack2D: Sendable {
+    let times: [Double]
+    let valuesX: [Double]
+    let valuesY: [Double]
+    let eases: [OctopusEase]
+
+    func sample(_ time: Double) -> (x: Double, y: Double)? {
+        guard let index = OctopusTrackSearch.index(times: times, time: time) else { return nil }
+        if index >= times.count - 1 {
+            let last = times.count - 1
+            return (valuesX[last], valuesY[last])
+        }
+        let progress = OctopusTrackSearch.progress(
+            from: times[index],
+            to: times[index + 1],
+            time: time,
+            ease: eases[index]
+        )
+        return (
+            OctopusMotionLibrary.lerp(valuesX[index], valuesX[index + 1], progress),
+            OctopusMotionLibrary.lerp(valuesY[index], valuesY[index + 1], progress)
+        )
+    }
+}
+
+private struct OctopusTrack3D: Sendable {
+    let times: [Double]
+    let valuesX: [Double]
+    let valuesY: [Double]
+    let valuesZ: [Double]
+    let eases: [OctopusEase]
+
+    func sample(_ time: Double) -> (x: Double, y: Double, z: Double)? {
+        guard let index = OctopusTrackSearch.index(times: times, time: time) else { return nil }
+        if index >= times.count - 1 {
+            let last = times.count - 1
+            return (valuesX[last], valuesY[last], valuesZ[last])
+        }
+        let progress = OctopusTrackSearch.progress(
+            from: times[index],
+            to: times[index + 1],
+            time: time,
+            ease: eases[index]
+        )
+        return (
+            OctopusMotionLibrary.lerp(valuesX[index], valuesX[index + 1], progress),
+            OctopusMotionLibrary.lerp(valuesY[index], valuesY[index + 1], progress),
+            OctopusMotionLibrary.lerp(valuesZ[index], valuesZ[index + 1], progress)
+        )
+    }
+}
+
+private enum OctopusTrackSearch {
+    static func index(times: [Double], time: Double) -> Int? {
+        guard !times.isEmpty else { return nil }
+        if time <= times[0] { return 0 }
+        if time >= times[times.count - 1] { return times.count - 1 }
+        var low = 0
+        var high = times.count - 1
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if times[mid] <= time {
+                low = mid
+            } else {
+                high = mid - 1
+            }
+        }
+        return low
+    }
+
+    static func progress(
+        from start: Double,
+        to end: Double,
+        time: Double,
+        ease: OctopusEase
+    ) -> Double {
+        let linear = OctopusMotionLibrary.clamp((time - start) / max(end - start, 1e-9), 0, 1)
+        return OctopusMotionLibrary.cubicBezier(
+            x1: ease.x1,
+            y1: ease.y1,
+            x2: ease.x2,
+            y2: ease.y2,
+            time: linear
+        )
+    }
 }
 
 private struct CompiledExpressionEvent: Sendable {
@@ -124,7 +294,11 @@ private struct CompiledExpressionEvent: Sendable {
 private struct CompiledClip: Sendable {
     let name: String
     let duration: Double
-    let tracks: [String: [CompiledKeyframe]]
+    let rotation: OctopusTrack3D?
+    let position: OctopusTrack2D?
+    let squash: OctopusTrack2D?
+    let zoom: OctopusTrack1D?
+    let lids: OctopusTrack1D?
     let expressions: [CompiledExpressionEvent]
 }
 
@@ -176,6 +350,9 @@ public final class OctopusMotionLibrary: Sendable {
     let rings: [[OctopusPoint3D]]
     let equatorIndex: Int
     let outlineRadii: [Double]
+    let fullLOD: OctopusLODMesh
+    let mediumLOD: OctopusLODMesh
+    let compactLOD: OctopusLODMesh
 
     private let clips: [String: CompiledClip]
     let expressions: [String: OctopusExpressionPreset]
@@ -259,12 +436,32 @@ public final class OctopusMotionLibrary: Sendable {
             builtRings.append(ringPoints)
         }
         self.rings = builtRings
-        self.equatorIndex = OctopusMotionData.ringSteps / 2
+        let equator = OctopusMotionData.ringSteps / 2
+        self.equatorIndex = equator
 
         self.outlineRadii = (0..<Self.radialResolution).map { index in
             let angle = (Double(index) / Double(Self.radialResolution)) * Double.pi * 2.0
             return Self.rawOutlineRadius(angle: angle, points: parsedPoints, loftCenter: center)
         }
+
+        self.fullLOD = Self.makeLOD(
+            rings: builtRings,
+            equatorIndex: equator,
+            ringStride: 1,
+            pointStride: 1
+        )
+        self.mediumLOD = Self.makeLOD(
+            rings: builtRings,
+            equatorIndex: equator,
+            ringStride: 1,
+            pointStride: 2
+        )
+        self.compactLOD = Self.makeLOD(
+            rings: builtRings,
+            equatorIndex: equator,
+            ringStride: 2,
+            pointStride: 2
+        )
 
         let decoder = JSONDecoder()
 
@@ -358,7 +555,15 @@ public final class OctopusMotionLibrary: Sendable {
         }
     }
 
-    // MARK: - Surface Projection Helpers
+    func mesh(for size: CGFloat) -> OctopusLODMesh {
+        if size < 38 { return compactLOD }
+        if size < 96 { return mediumLOD }
+        return fullLOD
+    }
+
+    func settleDelay(for stateId: String) -> Double? {
+        states[stateId]?.settleAfter
+    }
 
     func frontSurfaceZ(x: Double, y: Double) -> Double {
         let distance = hypot(x, y)
@@ -416,8 +621,6 @@ public final class OctopusMotionLibrary: Sendable {
         )
     }
 
-    // MARK: - State & Clip Sampling
-
     func sampleClipNamed(_ name: String, time: Double, fallbackExpression: String = "neutral") -> OctopusMotionSample {
         guard let clip = clips[name] else {
             return sampleState("idle", elapsed: time)
@@ -432,7 +635,17 @@ public final class OctopusMotionLibrary: Sendable {
     }
 
     func sampleState(_ stateId: String, elapsed: Double) -> OctopusMotionSample {
-        let state = states[stateId] ?? states["idle"]!
+        guard let state = states[stateId] ?? states["idle"] else {
+            return OctopusMotionSample(
+                rotation: (0, 0, 0),
+                position: (0, 0),
+                squash: (1, 1),
+                scale: nil,
+                lids: 0,
+                expression: "neutral",
+                stateId: stateId
+            )
+        }
         let elapsed = min(max(0, elapsed), state.settleAfter ?? .infinity)
         let fallback = state.expression
         let sourceClips = state.clips.compactMap { clips[$0] }
@@ -480,7 +693,13 @@ public final class OctopusMotionLibrary: Sendable {
     }
 
     func bridgeMotion(from: OctopusMotionSample, to: OctopusMotionSample, progress: Double) -> OctopusMotionSample {
-        let t = Self.cubicBezierAt(Self.bridgeEase, Self.clamp(progress, 0, 1))
+        let t = Self.cubicBezier(
+            x1: Self.bridgeEase.0,
+            y1: Self.bridgeEase.1,
+            x2: Self.bridgeEase.2,
+            y2: Self.bridgeEase.3,
+            time: Self.clamp(progress, 0, 1)
+        )
         let fromScale = from.scale ?? 0.6
         let toScale = to.scale ?? 0.6
 
@@ -515,7 +734,13 @@ public final class OctopusMotionLibrary: Sendable {
         to: OctopusExpressionPreset,
         progress: Double
     ) -> (preset: OctopusExpressionPreset, dip: Double) {
-        let t = Self.cubicBezierAt(Self.faceEase, Self.clamp(progress, 0, 1))
+        let t = Self.cubicBezier(
+            x1: Self.faceEase.0,
+            y1: Self.faceEase.1,
+            x2: Self.faceEase.2,
+            y2: Self.faceEase.3,
+            time: Self.clamp(progress, 0, 1)
+        )
         let hasOval = from.left.oval != nil || from.right.oval != nil || to.left.oval != nil || to.right.oval != nil
         if hasOval {
             let dip = 1.0 - pow(sin(Double.pi * t), 2.0) * 0.96
@@ -547,8 +772,6 @@ public final class OctopusMotionLibrary: Sendable {
         )
     }
 
-    // MARK: - Private Compilation & Math Helpers
-
     private func outlineRadiusAt(x: Double, y: Double) -> Double {
         var angle = atan2(y, x)
         if angle < 0 { angle += Double.pi * 2.0 }
@@ -569,33 +792,71 @@ public final class OctopusMotionLibrary: Sendable {
         var radius = 0.0
         guard !points.isEmpty else { return 1.0 }
         for index in 0..<points.count {
-            let start = points[index]
-            let end = points[(index + 1) % points.count]
-            let sx = start.x - loftCenter.x
-            let sy = start.y - loftCenter.y
-            let ex = end.x - start.x
-            let ey = end.y - start.y
-            let denom = dx * ey - dy * ex
-            if abs(denom) < 1e-7 { continue }
-            let hitRadius = (sx * ey - sy * ex) / denom
-            let edgeT = (sx * dy - sy * dx) / denom
-            if hitRadius > radius && edgeT >= -1e-6 && edgeT <= 1.0 + 1e-6 {
-                radius = hitRadius
+            let next = (index + 1) % points.count
+            let x1 = points[index].x - loftCenter.x
+            let y1 = points[index].y - loftCenter.y
+            let x2 = points[next].x - loftCenter.x
+            let y2 = points[next].y - loftCenter.y
+            let denominator = dx * (y2 - y1) - dy * (x2 - x1)
+            if abs(denominator) < 1e-9 { continue }
+            let t = (dx * y1 - dy * x1) / denominator
+            let s = (x1 * (y2 - y1) - y1 * (x2 - x1)) / denominator
+            if t >= 0, t <= 1, s > 0 {
+                radius = max(radius, s)
             }
         }
-        return radius
+        return radius > 0 ? radius : 1.0
+    }
+
+    private static func makeLOD(
+        rings: [[OctopusPoint3D]],
+        equatorIndex: Int,
+        ringStride: Int,
+        pointStride: Int
+    ) -> OctopusLODMesh {
+        var ringIndices = Array(stride(from: 0, to: rings.count, by: ringStride))
+        if let last = ringIndices.last, last != rings.count - 1 {
+            ringIndices.append(rings.count - 1)
+        }
+        let pointsPerRing = max(1, (rings[0].count + pointStride - 1) / pointStride)
+        var points: [OctopusPoint3D] = []
+        points.reserveCapacity(ringIndices.count * pointsPerRing)
+        var equatorIndexInMesh = -1
+        for (meshIndex, ringIndex) in ringIndices.enumerated() {
+            if ringIndex == equatorIndex {
+                equatorIndexInMesh = meshIndex
+            }
+            let ring = rings[ringIndex]
+            for pointIndex in stride(from: 0, to: ring.count, by: pointStride) {
+                points.append(ring[pointIndex])
+            }
+        }
+        if equatorIndexInMesh < 0 {
+            var bestDistance = Int.max
+            for (meshIndex, ringIndex) in ringIndices.enumerated() {
+                let distance = abs(ringIndex - equatorIndex)
+                if distance < bestDistance {
+                    bestDistance = distance
+                    equatorIndexInMesh = meshIndex
+                }
+            }
+        }
+        return OctopusLODMesh(
+            points: points,
+            ringCount: ringIndices.count,
+            pointsPerRing: pointsPerRing,
+            equatorRingIndex: max(0, equatorIndexInMesh)
+        )
     }
 
     private static func convertEyePreset(_ raw: RawEyePreset) -> OctopusEyePreset {
-        let ovalPair: (rx: Double, ry: Double)?
+        var ovalPair: (rx: Double, ry: Double)?
         if let oval = raw.oval, oval.count >= 2 {
-            ovalPair = (oval[0], oval[1])
-        } else {
-            ovalPair = nil
+            ovalPair = (rx: oval[0], ry: oval[1])
         }
-        let pts = raw.pts.compactMap { pair -> (x: Double, y: Double)? in
-            guard pair.count >= 2 else { return nil }
-            return (pair[0], pair[1])
+        let pts: [(x: Double, y: Double)] = raw.pts.compactMap { point in
+            guard point.count >= 2 else { return nil }
+            return (x: point[0], y: point[1])
         }
         return OctopusEyePreset(
             offX: raw.off.count > 0 ? raw.off[0] : 0,
@@ -606,9 +867,9 @@ public final class OctopusMotionLibrary: Sendable {
         )
     }
 
-    private static func normalizeEase(_ raw: [Double]?) -> (Double, Double, Double, Double) {
-        guard let raw, raw.count == 4 else { return defaultEase }
-        return (raw[0], raw[1], raw[2], raw[3])
+    private static func normalizeEase(_ raw: [Double]?) -> OctopusEase {
+        guard let raw, raw.count == 4 else { return OctopusEase(defaultEase) }
+        return OctopusEase((raw[0], raw[1], raw[2], raw[3]))
     }
 
     private static func normalizeExpression(
@@ -627,21 +888,49 @@ public final class OctopusMotionLibrary: Sendable {
         expressionAliases: [String: String],
         expressionNames: Set<String>
     ) -> CompiledClip {
-        var tracks: [String: [CompiledKeyframe]] = [:]
+        var rotationTimes: [Double] = []
+        var rotationX: [Double] = []
+        var rotationY: [Double] = []
+        var rotationZ: [Double] = []
+        var rotationEases: [OctopusEase] = []
+
+        var positionTimes: [Double] = []
+        var positionX: [Double] = []
+        var positionY: [Double] = []
+        var positionEases: [OctopusEase] = []
+
+        var squashTimes: [Double] = []
+        var squashX: [Double] = []
+        var squashY: [Double] = []
+        var squashEases: [OctopusEase] = []
+
+        var zoomTimes: [Double] = []
+        var zoomValues: [Double] = []
+        var zoomEases: [OctopusEase] = []
+
+        var lidTimes: [Double] = []
+        var lidValues: [Double] = []
+        var lidEases: [OctopusEase] = []
+
         var expressions: [CompiledExpressionEvent] = []
         var blinkTimes: [Double] = []
+
+        func numbers(_ keyframe: RawKeyframe) -> [Double] {
+            if case .numbers(let values) = keyframe.v { return values }
+            return []
+        }
 
         for (sourceKey, keyframes) in clip.tracks {
             let trackName = trackAliases[sourceKey] ?? sourceKey
             if trackName == "expression" {
-                for kf in keyframes {
-                    if case .string(let value) = kf.v {
+                for keyframe in keyframes {
+                    if case .string(let value) = keyframe.v {
                         if value == "blink" {
-                            blinkTimes.append(kf.t)
+                            blinkTimes.append(keyframe.t)
                         } else {
                             expressions.append(
                                 CompiledExpressionEvent(
-                                    t: kf.t,
+                                    t: keyframe.t,
                                     name: normalizeExpression(
                                         value,
                                         aliases: expressionAliases,
@@ -655,37 +944,102 @@ public final class OctopusMotionLibrary: Sendable {
                 continue
             }
 
-            tracks[trackName] = keyframes.map { kf in
-                let values: [Double]
-                if case .numbers(let nums) = kf.v {
-                    values = nums
-                } else {
-                    values = []
+            switch trackName {
+            case "rotation":
+                for keyframe in keyframes {
+                    let values = numbers(keyframe)
+                    rotationTimes.append(keyframe.t)
+                    rotationX.append(values.count > 0 ? values[0] : 0)
+                    rotationY.append(values.count > 1 ? values[1] : 0)
+                    rotationZ.append(values.count > 2 ? values[2] : 0)
+                    rotationEases.append(normalizeEase(keyframe.ease))
                 }
-                return CompiledKeyframe(
-                    t: kf.t,
-                    v: values,
-                    ease: normalizeEase(kf.ease)
-                )
+            case "position":
+                for keyframe in keyframes {
+                    let values = numbers(keyframe)
+                    positionTimes.append(keyframe.t)
+                    positionX.append(values.count > 0 ? values[0] : 0)
+                    positionY.append(values.count > 1 ? values[1] : 0)
+                    positionEases.append(normalizeEase(keyframe.ease))
+                }
+            case "squash":
+                for keyframe in keyframes {
+                    let values = numbers(keyframe)
+                    squashTimes.append(keyframe.t)
+                    squashX.append(values.count > 0 ? values[0] : 1)
+                    squashY.append(values.count > 1 ? values[1] : 1)
+                    squashEases.append(normalizeEase(keyframe.ease))
+                }
+            case "zoom":
+                for keyframe in keyframes {
+                    let values = numbers(keyframe)
+                    zoomTimes.append(keyframe.t)
+                    zoomValues.append(values.first ?? 0)
+                    zoomEases.append(normalizeEase(keyframe.ease))
+                }
+            case "lids":
+                for keyframe in keyframes {
+                    let values = numbers(keyframe)
+                    lidTimes.append(keyframe.t)
+                    lidValues.append(values.first ?? 0)
+                    lidEases.append(normalizeEase(keyframe.ease))
+                }
+            default:
+                continue
             }
         }
 
         if !blinkTimes.isEmpty {
-            var lids = tracks["lids"] ?? []
-            for bt in blinkTimes {
-                lids.append(CompiledKeyframe(t: bt, v: [0], ease: defaultEase))
-                lids.append(CompiledKeyframe(t: bt + blinkSeconds * 0.45, v: [1], ease: defaultEase))
-                lids.append(CompiledKeyframe(t: bt + blinkSeconds, v: [0], ease: defaultEase))
+            for blinkTime in blinkTimes {
+                lidTimes.append(blinkTime)
+                lidValues.append(0)
+                lidEases.append(OctopusEase(defaultEase))
+                lidTimes.append(blinkTime + blinkSeconds * 0.45)
+                lidValues.append(1)
+                lidEases.append(OctopusEase(defaultEase))
+                lidTimes.append(blinkTime + blinkSeconds)
+                lidValues.append(0)
+                lidEases.append(OctopusEase(defaultEase))
             }
-            lids.sort { $0.t < $1.t }
-            tracks["lids"] = lids
+            let order = lidTimes.indices.sorted { lidTimes[$0] < lidTimes[$1] }
+            lidTimes = order.map { lidTimes[$0] }
+            lidValues = order.map { lidValues[$0] }
+            lidEases = order.map { lidEases[$0] }
         }
 
         expressions.sort { $0.t < $1.t }
         return CompiledClip(
             name: clip.name,
             duration: clip.duration,
-            tracks: tracks,
+            rotation: rotationTimes.isEmpty ? nil : OctopusTrack3D(
+                times: rotationTimes,
+                valuesX: rotationX,
+                valuesY: rotationY,
+                valuesZ: rotationZ,
+                eases: rotationEases
+            ),
+            position: positionTimes.isEmpty ? nil : OctopusTrack2D(
+                times: positionTimes,
+                valuesX: positionX,
+                valuesY: positionY,
+                eases: positionEases
+            ),
+            squash: squashTimes.isEmpty ? nil : OctopusTrack2D(
+                times: squashTimes,
+                valuesX: squashX,
+                valuesY: squashY,
+                eases: squashEases
+            ),
+            zoom: zoomTimes.isEmpty ? nil : OctopusTrack1D(
+                times: zoomTimes,
+                values: zoomValues,
+                eases: zoomEases
+            ),
+            lids: lidTimes.isEmpty ? nil : OctopusTrack1D(
+                times: lidTimes,
+                values: lidValues,
+                eases: lidEases
+            ),
             expressions: expressions
         )
     }
@@ -696,78 +1050,84 @@ public final class OctopusMotionLibrary: Sendable {
         fallbackExpression: String,
         stateId: String
     ) -> OctopusMotionSample {
-        var expr = fallbackExpression
+        var expression = fallbackExpression
         for event in clip.expressions {
             if event.t > time + 1e-9 { break }
-            expr = event.name
+            expression = event.name
         }
-        let rot = sampleTrack(clip.tracks["rotation"], time: time)
-        let pos = sampleTrack(clip.tracks["position"], time: time)
-        let sq = sampleTrack(clip.tracks["squash"], time: time)
-        let zm = sampleTrack(clip.tracks["zoom"], time: time)
-        let lids = sampleTrack(clip.tracks["lids"], time: time)?.first ?? 0.0
+        let rotation = clip.rotation?.sample(time) ?? (0, 0, 0)
+        let position = clip.position?.sample(time) ?? (0, 0)
+        let squash = clip.squash?.sample(time) ?? (1, 1)
+        let zoom = clip.zoom?.sample(time)
+        let lids = clip.lids?.sample(time) ?? 0
 
         return OctopusMotionSample(
-            rotation: (
-                rot?.indices.contains(0) == true ? rot![0] : 0,
-                rot?.indices.contains(1) == true ? rot![1] : 0,
-                rot?.indices.contains(2) == true ? rot![2] : 0
-            ),
-            position: (
-                pos?.indices.contains(0) == true ? pos![0] : 0,
-                pos?.indices.contains(1) == true ? pos![1] : 0
-            ),
-            squash: (
-                sq?.indices.contains(0) == true ? sq![0] : 1,
-                sq?.indices.contains(1) == true ? sq![1] : 1
-            ),
-            scale: zm?.first,
+            rotation: rotation,
+            position: position,
+            squash: squash,
+            scale: zoom,
             lids: clamp(lids, 0, 1),
-            expression: expr,
+            expression: expression,
             stateId: stateId
         )
     }
 
-    private static func sampleTrack(_ track: [CompiledKeyframe]?, time: Double) -> [Double]? {
-        guard let track, !track.isEmpty else { return nil }
-        if time <= track[0].t { return track[0].v }
-        if time >= track[track.count - 1].t { return track[track.count - 1].v }
-
-        var index = 0
-        while index < track.count - 2 && track[index + 1].t <= time {
-            index += 1
-        }
-        let from = track[index]
-        let to = track[index + 1]
-        let progress = clamp((time - from.t) / max(to.t - from.t, 1e-9), 0, 1)
-        let eased = cubicBezierAt(from.ease, progress)
-        return zip(from.v, to.v).map { lerp($0, $1, eased) }
-    }
-
-    private static func cubicBezierAt(_ c: (Double, Double, Double, Double), _ time: Double) -> Double {
+    static func cubicBezier(
+        x1: Double,
+        y1: Double,
+        x2: Double,
+        y2: Double,
+        time: Double
+    ) -> Double {
         if time <= 0 { return 0 }
         if time >= 1 { return 1 }
 
         func curveX(_ t: Double) -> Double {
             let omt = 1.0 - t
-            return 3.0 * omt * omt * t * c.0 + 3.0 * omt * t * t * c.2 + t * t * t
-        }
-        func curveY(_ t: Double) -> Double {
-            let omt = 1.0 - t
-            return 3.0 * omt * omt * t * c.1 + 3.0 * omt * t * t * c.3 + t * t * t
+            return 3.0 * omt * omt * t * x1 + 3.0 * omt * t * t * x2 + t * t * t
         }
 
-        var low = 0.0
-        var high = 1.0
-        for _ in 0..<18 {
-            let mid = (low + high) * 0.5
-            if curveX(mid) < time {
-                low = mid
-            } else {
-                high = mid
-            }
+        func curveY(_ t: Double) -> Double {
+            let omt = 1.0 - t
+            return 3.0 * omt * omt * t * y1 + 3.0 * omt * t * t * y2 + t * t * t
         }
-        return curveY((low + high) * 0.5)
+
+        func derivativeX(_ t: Double) -> Double {
+            let omt = 1.0 - t
+            return 3.0 * omt * omt * x1 + 6.0 * omt * t * (x2 - x1) + 3.0 * t * t * (1.0 - x2)
+        }
+
+        func bisect() -> Double {
+            var low = 0.0
+            var high = 1.0
+            for _ in 0..<12 {
+                let mid = (low + high) * 0.5
+                if curveX(mid) < time {
+                    low = mid
+                } else {
+                    high = mid
+                }
+            }
+            return (low + high) * 0.5
+        }
+
+        var t = time
+        for _ in 0..<4 {
+            let error = curveX(t) - time
+            if abs(error) < 1e-7 { break }
+            let derivative = derivativeX(t)
+            if abs(derivative) < 1e-6 {
+                t = bisect()
+                break
+            }
+            let next = t - error / derivative
+            if next < 0 || next > 1 {
+                t = bisect()
+                break
+            }
+            t = next
+        }
+        return curveY(t)
     }
 
     private static func shuffleClips(_ clips: [CompiledClip], stateId: String, cycle: Int) -> [CompiledClip] {
@@ -808,7 +1168,151 @@ public final class OctopusMotionLibrary: Sendable {
     }
 }
 
-// MARK: - Live Spring Physics Rig
+@MainActor
+public final class HoverGazeController {
+    public var gaze: CGPoint?
+
+    public init() {}
+}
+
+@MainActor
+final class OctopusProjectionBuffer {
+    private var rotatedX: [Double] = []
+    private var rotatedY: [Double] = []
+    private var canvasX: [Double] = []
+    private var canvasY: [Double] = []
+
+    private var cachedPath: CGPath?
+    private var cachedPose: OctopusPose?
+    private var cachedSize: CGSize = .zero
+    private var cachedRingCount = 0
+    private var cachedPointsPerRing = 0
+    private var cachedFace: UInt64 = 0
+    private var cachedEquator = 0
+
+    func surfacePath(
+        library: OctopusMotionLibrary,
+        mesh: OctopusLODMesh,
+        pose: OctopusPose,
+        expression: OctopusExpressionPreset,
+        canvasSize: CGSize,
+        reuseIgnoringPose: Bool = false
+    ) -> CGPath {
+        let face = Self.faceSignature(expression)
+        if let cachedPath,
+           cachedSize == canvasSize,
+           cachedRingCount == mesh.ringCount,
+           cachedPointsPerRing == mesh.pointsPerRing,
+           cachedEquator == mesh.equatorRingIndex,
+           cachedFace == face,
+           reuseIgnoringPose || cachedPose == pose {
+            return cachedPath
+        }
+
+        let count = mesh.points.count
+        if rotatedX.count != count {
+            rotatedX = Array(repeating: 0, count: count)
+            rotatedY = Array(repeating: 0, count: count)
+            canvasX = Array(repeating: 0, count: count)
+            canvasY = Array(repeating: 0, count: count)
+        }
+
+        let vbMinX = -5.0
+        let vbMinY = -8.0
+        let vbWidth = library.viewWidth + 10.0
+        let vbHeight = library.viewHeight + 18.0
+        let uniformScale = min(canvasSize.width / vbWidth, canvasSize.height / vbHeight)
+        let originOffsetX = (canvasSize.width - vbWidth * uniformScale) * 0.5 - vbMinX * uniformScale
+        let originOffsetY = (canvasSize.height - vbHeight * uniformScale) * 0.5 - vbMinY * uniformScale
+        let transform = OctopusTransform3x3(
+            pose: pose,
+            squashX: pose.squashX,
+            squashY: pose.squashY,
+            depthUnit: library.depthUnit
+        )
+
+        for index in 0..<count {
+            let rotated = transform.apply(mesh.points[index])
+            rotatedX[index] = rotated.x
+            rotatedY[index] = rotated.y
+            canvasX[index] = originOffsetX
+                + (library.viewCenterX + rotated.x * pose.zoom + pose.offsetX) * uniformScale
+            canvasY[index] = originOffsetY
+                + (library.viewCenterY + rotated.y * pose.zoom + pose.lift) * uniformScale
+        }
+
+        let path = CGMutablePath()
+        let pointsPerRing = mesh.pointsPerRing
+        let equatorBase = mesh.equatorRingIndex * pointsPerRing
+        if mesh.ringCount > 0, pointsPerRing > 0 {
+            path.move(to: CGPoint(x: canvasX[equatorBase], y: canvasY[equatorBase]))
+            for offset in 1..<pointsPerRing {
+                path.addLine(to: CGPoint(x: canvasX[equatorBase + offset], y: canvasY[equatorBase + offset]))
+            }
+            path.closeSubpath()
+        }
+
+        for ringIndex in 0..<max(0, mesh.ringCount - 1) {
+            let backBase = ringIndex * pointsPerRing
+            let frontBase = (ringIndex + 1) * pointsPerRing
+            for offset in 0..<pointsPerRing {
+                let next = (offset + 1) % pointsPerRing
+                let backIndex = backBase + offset
+                let backNext = backBase + next
+                let frontIndex = frontBase + offset
+                let frontNext = frontBase + next
+                let tangentX = rotatedX[backNext] - rotatedX[backIndex]
+                let tangentY = rotatedY[backNext] - rotatedY[backIndex]
+                let riseX = rotatedX[frontIndex] - rotatedX[backIndex]
+                let riseY = rotatedY[frontIndex] - rotatedY[backIndex]
+                if riseX * tangentY - riseY * tangentX <= 0 { continue }
+
+                path.move(to: CGPoint(x: canvasX[backIndex], y: canvasY[backIndex]))
+                path.addLine(to: CGPoint(x: canvasX[backNext], y: canvasY[backNext]))
+                path.addLine(to: CGPoint(x: canvasX[frontNext], y: canvasY[frontNext]))
+                path.addLine(to: CGPoint(x: canvasX[frontIndex], y: canvasY[frontIndex]))
+                path.closeSubpath()
+            }
+        }
+
+        let result: CGPath = path
+        cachedPath = result
+        cachedPose = pose
+        cachedSize = canvasSize
+        cachedRingCount = mesh.ringCount
+        cachedPointsPerRing = mesh.pointsPerRing
+        cachedEquator = mesh.equatorRingIndex
+        cachedFace = face
+        return result
+    }
+
+    private static func faceSignature(_ expression: OctopusExpressionPreset) -> UInt64 {
+        var hash: UInt64 = 1469598103934665603
+        func mix(_ value: Double) {
+            hash ^= value.bitPattern
+            hash = hash &* 1099511628211
+        }
+        func mixEye(_ eye: OctopusEyePreset) {
+            mix(eye.offX)
+            mix(eye.offY)
+            mix(eye.width)
+            if let oval = eye.oval {
+                mix(oval.rx)
+                mix(oval.ry)
+                mix(1)
+            } else {
+                mix(0)
+            }
+            for point in eye.points {
+                mix(point.x)
+                mix(point.y)
+            }
+        }
+        mixEye(expression.left)
+        mixEye(expression.right)
+        return hash
+    }
+}
 
 @MainActor
 final class OctopusPhysicsRig {
@@ -847,6 +1351,12 @@ final class OctopusPhysicsRig {
     private var nextSaccadeTime: TimeInterval = 0
     private var resetSaccadeTime: TimeInterval = 0
     private var lastTriggeredActionID: UUID?
+
+    private var lastEffectiveGaze: CGPoint?
+    private var gazeChangedThisFrame = false
+    private var lastOutputPose: OctopusPose?
+    private var poseDelta: Double = .infinity
+    private var lastStepTime: TimeInterval = 0
 
     init() {
         let initialPreset = OctopusMotionLibrary.shared.expressionPreset(named: "neutral")
@@ -893,12 +1403,41 @@ final class OctopusPhysicsRig {
         }
     }
 
+    func isSettled(at now: TimeInterval, gaze: CGPoint?) -> Bool {
+        guard !gazeChangedThisFrame else { return false }
+        guard bridgeFrom == nil,
+              spinStartTime == 0,
+              blinkStartTime == 0,
+              easterEggClipName == nil,
+              faceStartTime == nil else {
+            return false
+        }
+        guard let settleDelay = library.settleDelay(for: stateId) else { return false }
+        guard now - stateStartTime >= settleDelay - 1e-9 else { return false }
+        guard poseDelta < 0.08 else { return false }
+        let velocityMagnitude = abs(velocity.yaw)
+            + abs(velocity.pitch)
+            + abs(velocity.roll)
+            + abs(velocity.offsetX)
+            + abs(velocity.lift)
+            + abs(velocity.squashX)
+            + abs(velocity.squashY)
+            + abs(velocity.eyeX)
+            + abs(velocity.eyeY)
+            + abs(velocity.zoom)
+        return velocityMagnitude < 1.2
+    }
+
     func step(
         stateId requestedState: String,
         gaze: CGPoint?,
         compact: Bool,
         now: TimeInterval
     ) -> (pose: OctopusPose, expression: OctopusExpressionPreset) {
+        let now = max(0, now)
+        gazeChangedThisFrame = gaze != lastEffectiveGaze
+        lastEffectiveGaze = gaze
+
         if lastTickTime == 0 {
             lastTickTime = now
             stateId = requestedState
@@ -910,8 +1449,8 @@ final class OctopusPhysicsRig {
 
         let dt = OctopusMotionLibrary.clamp(now - lastTickTime, 0.001, 0.05)
         lastTickTime = now
+        lastStepTime = now
 
-        // Automatic subtle idle/working saccade & blink
         if gaze == nil && (stateId == "idle" || stateId == "working") {
             if now >= nextSaccadeTime {
                 let phase = sin(now * 2.17) * cos(now * 1.31)
@@ -932,7 +1471,6 @@ final class OctopusPhysicsRig {
             nextAutoBlinkTime = now + 2.7 + abs(cos(now * 2.3)) * 2.8
         }
 
-        // Sample state motion clip & bridge
         var motion = library.sampleState(stateId, elapsed: max(0, now - stateStartTime))
         if let easterEggClipName,
            let duration = library.duration(named: easterEggClipName) {
@@ -979,7 +1517,6 @@ final class OctopusPhysicsRig {
             stateId: motion.stateId
         )
 
-        // Blend facial expression
         let targetPreset = library.expressionPreset(named: motion.expression)
         if faceToName != motion.expression {
             faceFrom = faceCurrent
@@ -1004,11 +1541,12 @@ final class OctopusPhysicsRig {
         }
         currentExpressionName = motion.expression
 
-        // Blink envelope
         var blinkOpen = 1.0
         if blinkStartTime > 0 {
             let elapsedMs = (now - blinkStartTime) * 1000.0
-            if elapsedMs < 70 {
+            if elapsedMs < 0 {
+                blinkStartTime = 0
+            } else if elapsedMs < 70 {
                 blinkOpen = 1.0 - OctopusMotionLibrary.easeOutCubic(elapsedMs / 70.0) * 0.98
             } else if elapsedMs < 115 {
                 blinkOpen = 0.02
@@ -1020,8 +1558,8 @@ final class OctopusPhysicsRig {
         }
 
         let gazeScale = compact ? 0.32 : 1.0
-        let gazeX = gaze != nil ? OctopusMotionLibrary.clamp(Double(gaze!.x), -1, 1) : lookTarget.x
-        let gazeY = gaze != nil ? OctopusMotionLibrary.clamp(Double(gaze!.y), -1, 1) : lookTarget.y
+        let gazeX = gaze.map { OctopusMotionLibrary.clamp(Double($0.x), -1, 1) } ?? lookTarget.x
+        let gazeY = gaze.map { OctopusMotionLibrary.clamp(Double($0.y), -1, 1) } ?? lookTarget.y
 
         let breathe = sin(now * 1.35) * 0.4
         let zoom = motion.scale.map { OctopusMotionLibrary.clamp($0 / 0.6, 0.72, 1.28) } ?? 1.0
@@ -1054,6 +1592,20 @@ final class OctopusPhysicsRig {
 
         var outputPose = pose
         outputPose.yaw += spinAngle
+        if let previous = lastOutputPose {
+            poseDelta = abs(outputPose.yaw - previous.yaw)
+                + abs(outputPose.pitch - previous.pitch)
+                + abs(outputPose.roll - previous.roll)
+                + abs(outputPose.offsetX - previous.offsetX)
+                + abs(outputPose.lift - previous.lift)
+                + abs(outputPose.squashX - previous.squashX) * 10
+                + abs(outputPose.squashY - previous.squashY) * 10
+                + abs(outputPose.eyeX - previous.eyeX)
+                + abs(outputPose.eyeY - previous.eyeY)
+                + abs(outputPose.eyeOpen - previous.eyeOpen) * 10
+                + abs(outputPose.zoom - previous.zoom) * 10
+        }
+        lastOutputPose = outputPose
         return (outputPose, faceCurrent)
     }
 

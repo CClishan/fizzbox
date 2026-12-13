@@ -2,9 +2,9 @@ import AppKit
 import FizzBoxCore
 import SwiftUI
 
-/// Avatar Lab's eyed cloud, drawn as a flat vector in the same stroke language
-/// as `AsteriskSpinner`.
 public struct CloudIndicator: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public let status: AgentStatus
     public var size: CGFloat = 34
     public var palette: CloudColorPalette = .statusSync
@@ -38,8 +38,8 @@ public struct CloudIndicator: View {
         Group {
             if let phaseOverride {
                 render(phase: phaseOverride)
-            } else if isLiveAnimated && shouldAnimate {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
+            } else if isLiveAnimated && !reduceMotion {
+                TimelineView(.animation(minimumInterval: frameInterval)) { context in
                     render(phase: context.date.timeIntervalSinceReferenceDate)
                 }
             } else {
@@ -53,11 +53,15 @@ public struct CloudIndicator: View {
             guard let actionTrigger else { return }
             activeAction = actionTrigger.action
             actionStartedAt = Date.timeIntervalSinceReferenceDate
+            let duration = CloudActionPose.duration(for: actionTrigger.action)
+            try? await Task.sleep(for: .seconds(duration))
+            guard !Task.isCancelled, activeAction == actionTrigger.action else { return }
+            activeAction = nil
         }
     }
 
-    private var shouldAnimate: Bool {
-        true
+    private var frameInterval: Double {
+        activeAction == nil ? 1.0 / 30.0 : 1.0 / 60.0
     }
 
     @ViewBuilder
@@ -109,14 +113,14 @@ public struct CloudIndicator: View {
                     CloudGlyphGeometry.body.applying(transform),
                     with: .color(colors.body)
                 )
-                for eye in CloudGlyphGeometry.eyes {
-                    let eyeRect = eye.boundingRect
+                for (index, eye) in CloudGlyphGeometry.eyes.enumerated() {
+                    let eyeBounds = CloudGlyphGeometry.eyeBounds[index]
                     let eyeTransform = CGAffineTransform(
-                        translationX: eyeRect.midX,
-                        y: eyeRect.midY
+                        translationX: eyeBounds.midX,
+                        y: eyeBounds.midY
                     )
                     .scaledBy(x: 1, y: actionPose.eyeScaleY)
-                    .translatedBy(x: -eyeRect.midX, y: -eyeRect.midY)
+                    .translatedBy(x: -eyeBounds.midX, y: -eyeBounds.midY)
                     context.fill(
                         eye.applying(eyeTransform).applying(transform),
                         with: .color(colors.eye)
@@ -142,56 +146,71 @@ public struct CloudIndicator: View {
     }
 }
 
-struct CloudPaletteColors {
+struct CloudPaletteColors: Sendable {
     let body: Color
     let eye: Color
     let glow: Color
 
-    static func resolve(palette: CloudColorPalette, status: AgentStatus) -> CloudPaletteColors {
-        switch palette {
-        case .statusSync:
+    private static let ink = CloudPaletteColors(
+        body: Color(hex: 0x3B3547),
+        eye: Color(hex: 0xFFFDF7),
+        glow: Color(hex: 0xA89BC4)
+    )
+    private static let cream = CloudPaletteColors(
+        body: Color(hex: 0xF1EADD),
+        eye: Color(hex: 0x161513),
+        glow: Color(hex: 0xFFFAF0)
+    )
+    private static let violet = CloudPaletteColors(
+        body: Color(hex: 0x6438FF),
+        eye: Color(hex: 0xFFF8FF),
+        glow: Color(hex: 0x8B6BFF)
+    )
+    private static let coral = CloudPaletteColors(
+        body: Color(hex: 0xFF5C48),
+        eye: Color(hex: 0xFFF9F5),
+        glow: Color(hex: 0xFF8367)
+    )
+    private static let mint = CloudPaletteColors(
+        body: Color(hex: 0x0F9F7A),
+        eye: Color(hex: 0xF5FFF9),
+        glow: Color(hex: 0x4BD3AE)
+    )
+    private static let amber = CloudPaletteColors(
+        body: Color(hex: 0xFFBE3D),
+        eye: Color(hex: 0x2B1B00),
+        glow: Color(hex: 0xFFD37A)
+    )
+
+    private static let statusTable: [AgentStatus: CloudPaletteColors] = {
+        var table: [AgentStatus: CloudPaletteColors] = [:]
+        for status in AgentStatus.allCases {
             let body = status.accentColor
-            return CloudPaletteColors(
+            table[status] = CloudPaletteColors(
                 body: body,
                 eye: CloudGlyphGeometry.eyeColor(for: body),
                 glow: status.glowColor
             )
+        }
+        return table
+    }()
+
+    static func resolve(palette: CloudColorPalette, status: AgentStatus) -> CloudPaletteColors {
+        switch palette {
+        case .statusSync:
+            return statusTable[status] ?? ink
         case .ink:
-            return CloudPaletteColors(
-                body: Color(hex: 0x3B3547),
-                eye: Color(hex: 0xFFFDF7),
-                glow: Color(hex: 0xA89BC4)
-            )
+            return ink
         case .cream:
-            return CloudPaletteColors(
-                body: Color(hex: 0xF1EADD),
-                eye: Color(hex: 0x161513),
-                glow: Color(hex: 0xFFFAF0)
-            )
+            return cream
         case .violet:
-            return CloudPaletteColors(
-                body: Color(hex: 0x6438FF),
-                eye: Color(hex: 0xFFF8FF),
-                glow: Color(hex: 0x8B6BFF)
-            )
+            return violet
         case .coral:
-            return CloudPaletteColors(
-                body: Color(hex: 0xFF5C48),
-                eye: Color(hex: 0xFFF9F5),
-                glow: Color(hex: 0xFF8367)
-            )
+            return coral
         case .mint:
-            return CloudPaletteColors(
-                body: Color(hex: 0x0F9F7A),
-                eye: Color(hex: 0xF5FFF9),
-                glow: Color(hex: 0x4BD3AE)
-            )
+            return mint
         case .amber:
-            return CloudPaletteColors(
-                body: Color(hex: 0xFFBE3D),
-                eye: Color(hex: 0x2B1B00),
-                glow: Color(hex: 0xFFD37A)
-            )
+            return amber
         }
     }
 }
@@ -283,6 +302,8 @@ private enum CloudGlyphGeometry {
             "M87.84 62.65L89.59 63.54L90.98 64.93L91.88 66.69L92.19 68.63L92.19 83.64L91.88 85.58L90.98 87.34L89.59 88.73L87.84 89.62L85.89 89.93L83.95 89.62L82.19 88.73L80.80 87.34L79.91 85.58L79.60 83.64L79.60 68.63L79.91 66.69L80.80 64.93L82.19 63.54L83.95 62.65L85.89 62.34Z"
         )
     ]
+
+    static let eyeBounds = eyes.map(\.boundingRect)
 
     static func fitTransform(in rect: CGRect) -> CGAffineTransform {
         let bounds = body.boundingRect

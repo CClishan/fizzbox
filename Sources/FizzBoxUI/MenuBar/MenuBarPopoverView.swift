@@ -2,23 +2,28 @@ import AppKit
 import FizzBoxCore
 import SwiftUI
 
-/// Dark-native macOS MenuBarExtra popover (`width: 356pt`) for controlling FizzBox cube visuals,
-/// active agent sessions, demo presets, hook integrations, and LAN mobile OLED mirror.
 public struct MenuBarPopoverView: View {
     @Bindable public var store: FizzBoxStore
     public var onToggleCube: (() -> Void)?
     public var onSnapToBottomCenter: (() -> Void)?
+    public var isLiveInteractive: Bool = true
+    public var usesOwnBackdrop: Bool = true
 
     @State private var copiedURL: Bool = false
+    @State private var copyResetTask: Task<Void, Never>?
 
     public init(
         store: FizzBoxStore,
         onToggleCube: (() -> Void)? = nil,
-        onSnapToBottomCenter: (() -> Void)? = nil
+        onSnapToBottomCenter: (() -> Void)? = nil,
+        isLiveInteractive: Bool = true,
+        usesOwnBackdrop: Bool = true
     ) {
         self.store = store
         self.onToggleCube = onToggleCube
         self.onSnapToBottomCenter = onSnapToBottomCenter
+        self.isLiveInteractive = isLiveInteractive
+        self.usesOwnBackdrop = usesOwnBackdrop
     }
 
     public var body: some View {
@@ -30,157 +35,173 @@ public struct MenuBarPopoverView: View {
 
             Divider().overlay(Color.white.opacity(0.08))
 
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 12) {
-                    demoSection
-                    sessionsSection
-                    visualStudioSection
-                    connectionsSection
-                    lanMirrorSection
+            if isLiveInteractive {
+                ScrollView(.vertical, showsIndicators: false) {
+                    sectionsBody
                 }
-                .padding(14)
+                .frame(height: 540)
+            } else {
+                sectionsBody
             }
-            .frame(height: 540)
         }
         .frame(width: 356)
-        .background(Color(hex: 0x0D0E12))
+        .background {
+            if usesOwnBackdrop {
+                NativeGlassPopoverBackdrop(
+                    statusAccent: headerStatus.accentColor,
+                    isLiveInteractive: isLiveInteractive
+                )
+            }
+        }
         .foregroundStyle(GlancePalette.creamInk)
         .preferredColorScheme(.dark)
+        .onDisappear {
+            copyResetTask?.cancel()
+            copyResetTask = nil
+        }
     }
 
-    // MARK: - Top Status Header
+    private var sectionsBody: some View {
+        NativeGlassContainer(spacing: 12) {
+            VStack(spacing: 12) {
+                demoSection
+                sessionsSection
+                visualStudioSection
+                connectionsSection
+                lanMirrorSection
+            }
+            .padding(14)
+        }
+    }
 
     private var topHeaderSection: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(GlancePalette.oledBlack)
-                        .frame(width: 26, height: 26)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .stroke(Color.white.opacity(0.14), lineWidth: 0.75)
-                        )
-                    switch store.preferences.heroIndicatorStyle {
-                    case .octopus:
-                        OctopusMascotView(
-                            status: headerStatus,
-                            palette: store.preferences.octopusPalette,
-                            size: 17,
-                            isLiveAnimated: false
-                        )
-                    case .asterisk:
-                        AsteriskSpinner(
-                            status: headerStatus,
-                            size: 14,
-                            isLiveAnimated: false
-                        )
-                    case .cloud:
-                        CloudIndicator(
-                            status: headerStatus,
-                            size: 23,
-                            palette: store.preferences.cloudPalette,
-                            isLiveAnimated: false
-                        )
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text("FizzBox")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .foregroundStyle(GlancePalette.creamInk)
-
-                        statusPill
-                    }
-
-                    Text("Glance Box 1 · 桌面 Agent 方屏")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(GlancePalette.slateTimePhrase)
-                }
-
-                Spacer()
-
-                Button {
-                    if let onToggleCube {
-                        onToggleCube()
-                    } else {
-                        store.isCubeVisible.toggle()
-                    }
-                } label: {
-                    Image(systemName: store.isCubeVisible ? "eye.fill" : "eye.slash")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(store.isCubeVisible ? GlancePalette.creamInk : GlancePalette.stillThereMist)
-                        .frame(width: 28, height: 28)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.white.opacity(0.07))
-                        )
-                }
-                .buttonStyle(.plain)
-                .help(store.isCubeVisible ? "隐藏桌面方屏" : "显示桌面方屏")
-            }
-
-            HStack(spacing: 8) {
-                Button {
-                    onSnapToBottomCenter?()
-                } label: {
-                    Label("吸回显示器底部", systemImage: "dock.rectangle")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.white.opacity(0.07))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
-                                )
-                        )
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    store.toggleDemoMode()
-                } label: {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(store.isDemoMode ? GlancePalette.allSetLime : Color.white.opacity(0.28))
-                            .frame(width: 6, height: 6)
-                        Text("Demo 模式")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(store.isDemoMode ? GlancePalette.allSetLime : GlancePalette.creamInk.opacity(0.85))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(store.isDemoMode ? GlancePalette.allSetLime.opacity(0.14) : Color.white.opacity(0.07))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .stroke(
-                                        store.isDemoMode ? GlancePalette.allSetLime.opacity(0.35) : Color.white.opacity(0.08),
-                                        lineWidth: 0.75
-                                    )
-                            )
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-
-            HStack(spacing: 6) {
-                Text("表壳")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(GlancePalette.slateTimePhrase)
-                    .frame(width: 28, alignment: .leading)
-
-                ForEach(BezelStyle.allCases) { bezel in
-                    chipButton(
-                        title: bezel.title,
-                        isSelected: store.preferences.bezelStyle == bezel
+        NativeGlassContainer(spacing: 8) {
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    NativeGlassChip(
+                        cornerRadius: 7,
+                        isSelected: true,
+                        accent: headerStatus.accentColor,
+                        isLiveInteractive: isLiveInteractive
                     ) {
-                        store.preferences.bezelStyle = bezel
+                        Group {
+                            switch store.preferences.heroIndicatorStyle {
+                            case .octopus:
+                                OctopusMascotView(
+                                    status: headerStatus,
+                                    palette: store.preferences.octopusPalette,
+                                    size: 17,
+                                    isLiveAnimated: false
+                                )
+                            case .asterisk:
+                                AsteriskSpinner(
+                                    status: headerStatus,
+                                    size: 14,
+                                    isLiveAnimated: false
+                                )
+                            case .cloud:
+                                CloudIndicator(
+                                    status: headerStatus,
+                                    size: 23,
+                                    palette: store.preferences.cloudPalette,
+                                    isLiveAnimated: false
+                                )
+                            }
+                        }
+                        .frame(width: 26, height: 26)
+                    }
+    
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 6) {
+                            Text("FizzBox")
+                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .foregroundStyle(GlancePalette.creamInk)
+    
+                            statusPill
+                        }
+    
+                        Text("Glance Box 1 · 桌面 Agent 方屏")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(GlancePalette.slateTimePhrase)
+                    }
+    
+                    Spacer()
+    
+                    Button {
+                        if let onToggleCube {
+                            onToggleCube()
+                        } else {
+                            store.isCubeVisible.toggle()
+                        }
+                    } label: {
+                        Image(systemName: store.isCubeVisible ? "eye.fill" : "eye.slash")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(store.isCubeVisible ? GlancePalette.creamInk : GlancePalette.stillThereMist)
+                            .frame(width: 28, height: 28)
+                            .nativeGlassInteractiveCircle(
+                                accent: GlancePalette.creamInk,
+                                isHighlighted: store.isCubeVisible,
+                                isLiveInteractive: isLiveInteractive
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help(store.isCubeVisible ? "隐藏桌面方屏" : "显示桌面方屏")
+                }
+    
+                HStack(spacing: 8) {
+                    Button {
+                        onSnapToBottomCenter?()
+                    } label: {
+                        NativeGlassChip(
+                            cornerRadius: 7,
+                            isLiveInteractive: isLiveInteractive
+                        ) {
+                            Label("吸回显示器底部", systemImage: "dock.rectangle")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                        }
+                    }
+                    .buttonStyle(.plain)
+    
+                    Button {
+                        store.toggleDemoMode()
+                    } label: {
+                        NativeGlassChip(
+                            cornerRadius: 7,
+                            isSelected: store.isDemoMode,
+                            accent: GlancePalette.allSetLime,
+                            isLiveInteractive: isLiveInteractive
+                        ) {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(store.isDemoMode ? GlancePalette.allSetLime : Color.white.opacity(0.28))
+                                    .frame(width: 6, height: 6)
+                                Text("Demo 模式")
+                                    .font(.system(size: 11, weight: .semibold))
+                            }
+                            .foregroundStyle(store.isDemoMode ? GlancePalette.allSetLime : GlancePalette.creamInk.opacity(0.85))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+    
+                HStack(spacing: 6) {
+                    Text("表壳")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(GlancePalette.slateTimePhrase)
+                        .frame(width: 28, alignment: .leading)
+    
+                    ForEach(BezelStyle.allCases) { bezel in
+                        chipButton(
+                            title: bezel.title,
+                            isSelected: store.preferences.bezelStyle == bezel
+                        ) {
+                            store.preferences.bezelStyle = bezel
+                        }
                     }
                 }
             }
@@ -230,11 +251,26 @@ public struct MenuBarPopoverView: View {
             .padding(.vertical, 2)
             .background(
                 Capsule()
-                    .fill(color.opacity(0.16))
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.14), color.opacity(0.18)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay(
+                        Capsule()
+                            .stroke(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.36), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.5
+                            )
+                    )
             )
     }
-
-    // MARK: - Demo Presets
 
     private var demoSection: some View {
         sectionCard(title: "快速预览状态", icon: "sparkles") {
@@ -251,18 +287,21 @@ public struct MenuBarPopoverView: View {
                     Button {
                         store.setDemoPreset(preset)
                     } label: {
-                        Text(shortTitle(for: preset))
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .padding(.horizontal, 4)
-                            .foregroundStyle(isSelected ? GlancePalette.oledBlack : GlancePalette.creamInk.opacity(0.86))
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(isSelected ? GlancePalette.creamInk : Color.white.opacity(0.06))
-                            )
+                        NativeGlassChip(
+                            cornerRadius: 6,
+                            isSelected: isSelected,
+                            accent: GlancePalette.creamInk,
+                            isLiveInteractive: isLiveInteractive
+                        ) {
+                            Text(shortTitle(for: preset))
+                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .padding(.horizontal, 4)
+                                .foregroundStyle(isSelected ? GlancePalette.creamInk : GlancePalette.creamInk.opacity(0.86))
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -277,8 +316,6 @@ public struct MenuBarPopoverView: View {
         default: return preset.title
         }
     }
-
-    // MARK: - Active Sessions
 
     private var sessionsSection: some View {
         sectionCard(
@@ -357,12 +394,42 @@ public struct MenuBarPopoverView: View {
                             .padding(8)
                             .background(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(isSelected ? Color.white.opacity(0.11) : Color.white.opacity(0.04))
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                Color.white.opacity(isSelected ? 0.15 : 0.06),
+                                                Color(hex: 0x0A0D15).opacity(isSelected ? 0.34 : 0.20)
+                                            ],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                    .overlay(alignment: .leading) {
+                                        Capsule()
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [
+                                                        session.status.accentColor.opacity(0.95),
+                                                        session.status.accentColor.opacity(0.30)
+                                                    ],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                )
+                                            )
+                                            .frame(width: 2.5)
+                                            .padding(.vertical, 7)
+                                            .shadow(
+                                                color: session.status.accentColor.opacity(0.55),
+                                                radius: 4
+                                            )
+                                    }
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                                             .stroke(
-                                                isSelected ? session.status.accentColor.opacity(0.45) : Color.white.opacity(0.05),
-                                                lineWidth: 0.75
+                                                isSelected
+                                                    ? session.status.accentColor.opacity(0.55)
+                                                    : Color.white.opacity(0.10),
+                                                lineWidth: isSelected ? 1.0 : 0.75
                                             )
                                     )
                             )
@@ -374,12 +441,10 @@ public struct MenuBarPopoverView: View {
         }
     }
 
-    // MARK: - Visual Studio
 
     private var visualStudioSection: some View {
         sectionCard(title: "外观与画面", icon: "cube.fill") {
             VStack(alignment: .leading, spacing: 10) {
-                // Work themes
                 chipRowLabel("工作画面")
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(WorkScreenTheme.allCases) { theme in
@@ -392,7 +457,6 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                // Right-side Hero Indicator
                 chipRowLabel("右侧动态图标")
                 HStack(spacing: 6) {
                     ForEach(HeroIndicatorStyle.allCases) { style in
@@ -440,7 +504,6 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                // Idle themes
                 chipRowLabel("待机画面")
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(IdleScreenTheme.allCases) { theme in
@@ -455,7 +518,6 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                // Size
                 chipRowLabel("尺寸")
                 HStack(spacing: 6) {
                     ForEach(CubeSizePreset.allCases) { size in
@@ -468,7 +530,6 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                // Window level
                 chipRowLabel("窗口层级")
                 HStack(spacing: 6) {
                     ForEach(WindowLevelMode.allCases) { level in
@@ -481,7 +542,6 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
-                // Alert style
                 chipRowLabel("提醒风格")
                 HStack(spacing: 6) {
                     ForEach(AlertCardStyle.allCases) { alertStyle in
@@ -496,25 +556,30 @@ public struct MenuBarPopoverView: View {
 
                 Divider().overlay(Color.white.opacity(0.06))
 
-                Toggle("多会话自动轮播", isOn: $store.preferences.autoRotateSessions)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
+                glassToggleRow(
+                    title: "多会话自动轮播",
+                    isOn: store.preferences.autoRotateSessions
+                ) {
+                    store.preferences.autoRotateSessions.toggle()
+                }
 
-                Toggle("吸附屏幕边缘与底部居中", isOn: $store.preferences.snapToScreenEdges)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
+                glassToggleRow(
+                    title: "吸附屏幕边缘与底部居中",
+                    isOn: store.preferences.snapToScreenEdges
+                ) {
+                    store.preferences.snapToScreenEdges.toggle()
+                }
 
-                Toggle("OLED 像素微网格纹理", isOn: $store.preferences.showPixelGridOverlay)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
+                glassToggleRow(
+                    title: "OLED 像素微网格纹理",
+                    isOn: store.preferences.showPixelGridOverlay
+                ) {
+                    store.preferences.showPixelGridOverlay.toggle()
+                }
             }
         }
     }
 
-    // MARK: - Connections & Hooks
 
     private var connectionsSection: some View {
         sectionCard(title: "Agent 接入状态", icon: "cable.connector") {
@@ -569,6 +634,17 @@ public struct MenuBarPopoverView: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color.white.opacity(0.05))
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.22), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.5
+                )
+        )
     }
 
     private func hookActionRow(
@@ -596,21 +672,22 @@ public struct MenuBarPopoverView: View {
                     installAction()
                 }
             } label: {
-                Text(installed ? "卸载" : "一键安装")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(installed ? GlancePalette.checkInCrimson : GlancePalette.oledBlack)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(installed ? GlancePalette.checkInCrimson.opacity(0.16) : GlancePalette.creamInk)
-                    )
+                NativeGlassChip(
+                    cornerRadius: 6,
+                    isSelected: !installed,
+                    accent: installed ? GlancePalette.checkInCrimson : GlancePalette.creamInk,
+                    isLiveInteractive: isLiveInteractive
+                ) {
+                    Text(installed ? "卸载" : "一键安装")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(installed ? GlancePalette.checkInCrimson : GlancePalette.creamInk)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                }
             }
             .buttonStyle(.plain)
         }
     }
-
-    // MARK: - LAN Mirror
 
     private var lanMirrorSection: some View {
         let baseURL = store.snapshot.lanURL ?? "http://localhost:\(store.snapshot.serverPort)"
@@ -620,13 +697,17 @@ public struct MenuBarPopoverView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     if let url = URL(string: fullURL) {
-                        Link(destination: url) {
+                        Button {
+                            NSWorkspace.shared.open(url)
+                        } label: {
                             Text(baseURL)
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(GlancePalette.onItLavender)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
+                        .buttonStyle(.plain)
+                        .help("打开手机副屏")
                     } else {
                         Text(baseURL)
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -636,22 +717,27 @@ public struct MenuBarPopoverView: View {
                     Spacer()
 
                     Button {
+                        copyResetTask?.cancel()
                         copyToPasteboard(fullURL)
                         copiedURL = true
-                        Task {
+                        copyResetTask = Task { @MainActor in
                             try? await Task.sleep(for: .seconds(1.5))
+                            guard !Task.isCancelled else { return }
                             copiedURL = false
                         }
                     } label: {
-                        Text(copiedURL ? "已复制" : "复制链接")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(copiedURL ? GlancePalette.allSetLime : GlancePalette.creamInk)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.white.opacity(0.08))
-                            )
+                        NativeGlassChip(
+                            cornerRadius: 6,
+                            isSelected: copiedURL,
+                            accent: GlancePalette.allSetLime,
+                            isLiveInteractive: isLiveInteractive
+                        ) {
+                            Text(copiedURL ? "已复制" : "复制链接")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(copiedURL ? GlancePalette.allSetLime : GlancePalette.creamInk)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -669,7 +755,32 @@ public struct MenuBarPopoverView: View {
                         .padding(.vertical, 3)
                         .background(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(GlancePalette.oledBlack)
+                                .fill(Color(hex: 0x05070C).opacity(0.42))
+                                .overlay(
+                                    LinearGradient(
+                                        colors: [Color.black.opacity(0.30), .clear],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                    .frame(height: 7)
+                                    .frame(maxHeight: .infinity, alignment: .top)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .stroke(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color.black.opacity(0.55),
+                                                    Color.white.opacity(0.04),
+                                                    Color.white.opacity(0.14)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.75
+                                        )
+                                )
                         )
 
                     Spacer()
@@ -677,15 +788,16 @@ public struct MenuBarPopoverView: View {
                     Button {
                         store.regeneratePairingCode()
                     } label: {
-                        Label("刷新配对码", systemImage: "arrow.clockwise")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(GlancePalette.creamInk.opacity(0.85))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.white.opacity(0.08))
-                            )
+                        NativeGlassChip(
+                            cornerRadius: 6,
+                            isLiveInteractive: isLiveInteractive
+                        ) {
+                            Label("刷新配对码", systemImage: "arrow.clockwise")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(GlancePalette.creamInk.opacity(0.85))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                        }
                     }
                     .buttonStyle(.plain)
                 }
@@ -697,34 +809,26 @@ public struct MenuBarPopoverView: View {
         }
     }
 
-    // MARK: - Helpers
-
     private func sectionCard<Content: View>(
         title: String,
         icon: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(GlancePalette.slateTimePhrase)
-                Text(title)
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(GlancePalette.mutedCreamInk)
-            }
+        NativeGlassSectionCard(cornerRadius: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: icon)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(GlancePalette.slateTimePhrase)
+                    Text(title)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .foregroundStyle(GlancePalette.mutedCreamInk)
+                }
 
-            content()
+                content()
+            }
+            .padding(10)
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(hex: 0x15171E))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(Color.white.opacity(0.07), lineWidth: 0.75)
-                )
-        )
     }
 
     private func chipRowLabel(_ title: String) -> some View {
@@ -733,24 +837,85 @@ public struct MenuBarPopoverView: View {
             .foregroundStyle(GlancePalette.slateTimePhrase)
     }
 
+    private func glassToggleRow(
+        title: String,
+        isOn: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(GlancePalette.creamInk)
+
+                Spacer()
+
+                Capsule()
+                    .fill(
+                        isOn
+                            ? GlancePalette.allSetLime.opacity(0.82)
+                            : Color.white.opacity(0.14)
+                    )
+                    .frame(width: 27, height: 15)
+                    .overlay(alignment: isOn ? .trailing : .leading) {
+                        Circle()
+                            .fill(isOn ? GlancePalette.oledBlack.opacity(0.88) : Color.white.opacity(0.72))
+                            .frame(width: 11, height: 11)
+                            .padding(.horizontal, 2)
+                    }
+                    .overlay(
+                        Capsule()
+                            .stroke(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.35), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.5
+                            )
+                    )
+            }
+            .contentShape(Rectangle())
+            .padding(.vertical, 1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOn ? "已开启" : "已关闭")
+    }
+
     private func chipButton(
         title: String,
         isSelected: Bool,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(title)
+            NativeGlassChip(
+                cornerRadius: 6,
+                isSelected: isSelected,
+                accent: GlancePalette.creamInk,
+                isLiveInteractive: isLiveInteractive
+            ) {
+                HStack(spacing: 4) {
+                    if isSelected {
+                        Circle()
+                            .fill(GlancePalette.creamInk)
+                            .frame(width: 3.5, height: 3.5)
+                    }
+                    Text(title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                }
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.78)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
                 .padding(.horizontal, 6)
-                .foregroundStyle(isSelected ? GlancePalette.oledBlack : GlancePalette.creamInk.opacity(0.86))
-                .background(
+                .foregroundStyle(isSelected ? GlancePalette.creamInk : GlancePalette.creamInk.opacity(0.86))
+            }
+            .overlay {
+                if isSelected {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isSelected ? GlancePalette.creamInk : Color.white.opacity(0.06))
-                )
+                        .stroke(GlancePalette.creamInk.opacity(0.55), lineWidth: 0.8)
+                }
+            }
         }
         .buttonStyle(.plain)
     }

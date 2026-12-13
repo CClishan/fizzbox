@@ -1,8 +1,6 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Warehouse pixel puzzle view: 3 horizontal dotted tracks where pixel agents
-/// push glowing framed crates toward concentric green target circles.
 public struct SokobanView: View {
     public let session: AgentSession
     public let allSessions: [AgentSession]
@@ -46,32 +44,87 @@ public struct SokobanView: View {
 
                 if isLiveAnimated {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                        sokobanBody(scale: s, phase: context.date.timeIntervalSinceReferenceDate)
+                        sokobanBody(
+                            scale: s,
+                            phase: context.date.timeIntervalSinceReferenceDate,
+                            date: context.date
+                        )
                     }
                 } else {
-                    sokobanBody(scale: s, phase: now.timeIntervalSinceReferenceDate)
+                    sokobanBody(scale: s, phase: now.timeIntervalSinceReferenceDate, date: now)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func sokobanBody(scale s: CGFloat, phase: Double) -> some View {
+    private func sokobanBody(scale s: CGFloat, phase: Double, date: Date) -> some View {
         let pad = 14 * s
         let trackSessions = buildTrackSessions()
+        let isGlass = preferences.bezelStyle == .nativeGlass
 
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(GlancePalette.formattedClock(now))
+                Text(GlancePalette.formattedClock(date))
                     .font(GlancePalette.monoFont(size: 11.5 * s, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(GlancePalette.creamInk.opacity(0.9))
+                    .padding(.horizontal, isGlass ? 6 * s : 0)
+                    .padding(.vertical, isGlass ? 2 * s : 0)
+                    .background {
+                        if isGlass {
+                            Capsule()
+                                .fill(Color.white.opacity(0.10))
+                                .overlay(
+                                    Capsule()
+                                        .stroke(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.30), .clear],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.5
+                                        )
+                                )
+                        }
+                    }
+                    .shadow(
+                        color: .black.opacity(isGlass ? 0.55 : 0),
+                        radius: 2 * s,
+                        x: 0,
+                        y: 0.5 * s
+                    )
 
                 Spacer()
 
                 Text("\(pushingCount) pushing")
                     .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
                     .foregroundStyle(GlancePalette.onItLavender)
+                    .padding(.horizontal, isGlass ? 6 * s : 0)
+                    .padding(.vertical, isGlass ? 2 * s : 0)
+                    .background {
+                        if isGlass {
+                            Capsule()
+                                .fill(Color.white.opacity(0.10))
+                                .overlay(
+                                    Capsule()
+                                        .stroke(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.30), .clear],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.5
+                                        )
+                                )
+                        }
+                    }
+                    .shadow(
+                        color: .black.opacity(isGlass ? 0.55 : 0),
+                        radius: 2 * s,
+                        x: 0,
+                        y: 0.5 * s
+                    )
             }
 
             Spacer(minLength: 6 * s)
@@ -86,12 +139,24 @@ public struct SokobanView: View {
                 Text("\(needsAttentionCount) asks you")
                     .font(GlancePalette.uiFont(size: 11.5 * s, weight: .bold))
                     .foregroundStyle(GlancePalette.yourTurnCoral)
+                    .shadow(
+                        color: .black.opacity(isGlass ? 0.55 : 0),
+                        radius: 2 * s,
+                        x: 0,
+                        y: 0.5 * s
+                    )
             } else {
                 Text(session.title)
                     .font(GlancePalette.uiFont(size: 11 * s, weight: .medium))
                     .foregroundStyle(GlancePalette.mutedCreamInk.opacity(0.78))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .shadow(
+                        color: .black.opacity(isGlass ? 0.50 : 0),
+                        radius: 2 * s,
+                        x: 0,
+                        y: 0.5 * s
+                    )
             }
         }
         .padding(pad)
@@ -119,37 +184,34 @@ public struct SokobanView: View {
         let crateSize = 15 * s
         let agentSize = 13 * s
 
+        var floorPath = Path()
+        var targetRingPath = Path()
+        var targetCorePath = Path()
+
         for lane in 0..<laneCount {
             let cy = laneHeight * (CGFloat(lane) + 0.5)
-
-            // Dotted warehouse floor track
             let dotCount = 13
             for d in 0..<dotCount {
                 let dx = startX + (trackSpan * CGFloat(d) / CGFloat(dotCount - 1))
-                let dotRect = CGRect(x: dx - 1.2 * s, y: cy - 1.2 * s, width: 2.4 * s, height: 2.4 * s)
-                context.fill(Path(ellipseIn: dotRect), with: .color(Color.white.opacity(0.11)))
+                floorPath.addEllipse(in: CGRect(x: dx - 1.2 * s, y: cy - 1.2 * s, width: 2.4 * s, height: 2.4 * s))
             }
+            targetRingPath.addEllipse(in: CGRect(x: targetX - 7 * s, y: cy - 7 * s, width: 14 * s, height: 14 * s))
+            targetCorePath.addEllipse(in: CGRect(x: targetX - 3 * s, y: cy - 3 * s, width: 6 * s, height: 6 * s))
+        }
+        context.fill(floorPath, with: .color(Color.white.opacity(0.11)))
+        context.stroke(targetRingPath, with: .color(GlancePalette.allSetLime.opacity(0.62)), lineWidth: 1.5 * s)
+        context.fill(targetCorePath, with: .color(GlancePalette.allSetLime.opacity(0.85)))
 
-            // Concentric green target circle on the right
-            let outerTarget = CGRect(x: targetX - 7 * s, y: cy - 7 * s, width: 14 * s, height: 14 * s)
-            let innerTarget = CGRect(x: targetX - 3 * s, y: cy - 3 * s, width: 6 * s, height: 6 * s)
-            context.stroke(
-                Path(ellipseIn: outerTarget),
-                with: .color(GlancePalette.allSetLime.opacity(0.62)),
-                style: StrokeStyle(lineWidth: 1.5 * s)
-            )
-            context.fill(Path(ellipseIn: innerTarget), with: .color(GlancePalette.allSetLime.opacity(0.85)))
-
+        for lane in 0..<laneCount {
+            let cy = laneHeight * (CGFloat(lane) + 0.5)
             guard lane < tracks.count else { continue }
             let trackSession = tracks[lane]
 
-            // Progress along track based on status
             let progress: CGFloat
             switch trackSession.status {
             case .allSet:
                 progress = 1.0
             case .yourTurn, .overToYou, .checkIn:
-                // Blocked mid-way, subtly pulsing
                 progress = 0.54 + 0.02 * CGFloat(sin(phase * 3.0 + Double(lane)))
             case .stillThere:
                 progress = 0.36
@@ -169,14 +231,10 @@ public struct SokobanView: View {
             )
             let crateColor = trackSession.status.accentColor
 
-            // Crate glow
-            let glowRect = crateRect.insetBy(dx: -5 * s, dy: -5 * s)
             context.fill(
-                Path(roundedRect: glowRect, cornerRadius: 5 * s),
+                Path(roundedRect: crateRect.insetBy(dx: -5 * s, dy: -5 * s), cornerRadius: 5 * s),
                 with: .color(crateColor.opacity(0.18))
             )
-
-            // Framed wooden/neon crate
             context.fill(
                 Path(roundedRect: crateRect, cornerRadius: 3 * s),
                 with: .color(crateColor.opacity(0.26))
@@ -184,17 +242,16 @@ public struct SokobanView: View {
             context.stroke(
                 Path(roundedRect: crateRect, cornerRadius: 3 * s),
                 with: .color(crateColor),
-                style: StrokeStyle(lineWidth: 1.6 * s)
+                lineWidth: 1.6 * s
             )
-            // Diagonal crate cross-brace
             var brace = Path()
             brace.move(to: CGPoint(x: crateRect.minX + 2.5 * s, y: crateRect.minY + 2.5 * s))
             brace.addLine(to: CGPoint(x: crateRect.maxX - 2.5 * s, y: crateRect.maxY - 2.5 * s))
-            context.stroke(brace, with: .color(crateColor.opacity(0.7)), style: StrokeStyle(lineWidth: 1.2 * s))
+            context.stroke(brace, with: .color(crateColor.opacity(0.7)), lineWidth: 1.2 * s)
 
-            // Pixel agent character pushing behind the crate
             let agentX = max(startX - 4 * s, crateRect.minX - agentSize - 2 * s)
-            let bobY = trackSession.status == .onIt ? CGFloat(abs(sin(phase * 6.0 + Double(lane)))) * (-1.8 * s) : 0
+            let isBobbing = trackSession.status == .onIt || trackSession.status == .teamWork
+            let bobY = isBobbing ? CGFloat(abs(sin(phase * 6.0 + Double(lane)))) * (-1.8 * s) : 0
             drawPushBot(
                 in: &context,
                 origin: CGPoint(x: agentX, y: cy - agentSize * 0.5 + bobY),
@@ -212,14 +269,15 @@ public struct SokobanView: View {
             (1, 2), (2, 2), (3, 2),
             (0, 3), (2, 3)
         ]
+        var path = Path()
         for (c, r) in pixels {
-            let rect = CGRect(
+            path.addRect(CGRect(
                 x: origin.x + CGFloat(c) * px,
                 y: origin.y + CGFloat(r) * px,
                 width: px * 0.9,
                 height: px * 0.9
-            )
-            context.fill(Path(rect), with: .color(color))
+            ))
         }
+        context.fill(path, with: .color(color))
     }
 }

@@ -2,22 +2,24 @@ import AppKit
 import FizzBoxCore
 import SwiftUI
 
-/// Native 3D-lofted Octopus avatar faithful to Avatar Lab's `OctopusAvatar.jsx`,
-/// supporting 6 color palettes, cursor gaze tracking, status-driven motion clips &
-/// expressions, and interactive poke reactions (`blink`, `nod`, `bounce`, `spin`).
 public struct OctopusMascotView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public let status: AgentStatus
     public var palette: OctopusColorPalette = .cream
     public var size: CGFloat = 46
     public var isAllowSide: Bool = false
     public var gaze: CGPoint? = nil
+    public var gazeSource: HoverGazeController? = nil
     public var actionTrigger: OctopusActionTrigger? = nil
     public var phaseOverride: Double? = nil
     public var isLiveAnimated: Bool = true
     public var onPoke: (() -> Void)? = nil
 
     @State private var rig = OctopusPhysicsRig()
-    @State private var localActionTrigger: OctopusActionTrigger?
+    @State private var projection = OctopusProjectionBuffer()
+    @State private var actionPulse = false
+    @State private var statusBurst = false
 
     public init(
         status: AgentStatus,
@@ -25,6 +27,7 @@ public struct OctopusMascotView: View {
         size: CGFloat = 46,
         isAllowSide: Bool = false,
         gaze: CGPoint? = nil,
+        gazeSource: HoverGazeController? = nil,
         actionTrigger: OctopusActionTrigger? = nil,
         phaseOverride: Double? = nil,
         isLiveAnimated: Bool = true,
@@ -35,6 +38,7 @@ public struct OctopusMascotView: View {
         self.size = size
         self.isAllowSide = isAllowSide
         self.gaze = gaze
+        self.gazeSource = gazeSource
         self.actionTrigger = actionTrigger
         self.phaseOverride = phaseOverride
         self.isLiveAnimated = isLiveAnimated
@@ -43,8 +47,12 @@ public struct OctopusMascotView: View {
 
     public var body: some View {
         let resolvedColors = OctopusPaletteColors.resolve(palette: palette, status: status)
+        let library = OctopusMotionLibrary.shared
+        let mesh = library.mesh(for: size)
         let width = size
         let height = size * 1.06
+        let isActiveFrame = actionPulse || statusBurst
+        let frameInterval = isActiveFrame ? 1.0 / 60.0 : 1.0 / 30.0
 
         Group {
             if let phaseOverride {
@@ -57,27 +65,34 @@ public struct OctopusMascotView: View {
                 renderMascot(
                     pose: frame.pose,
                     expression: frame.expression,
-                    colors: resolvedColors
+                    colors: resolvedColors,
+                    mesh: mesh,
+                    canvasBuffer: nil,
+                    isSettled: false
                 )
-            } else if isLiveAnimated {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
-                    let t = context.date.timeIntervalSinceReferenceDate
+            } else if isLiveAnimated && !reduceMotion {
+                TimelineView(.animation(minimumInterval: frameInterval)) { context in
+                    let t = max(0, context.date.timeIntervalSinceReferenceDate)
+                    let liveGaze = gaze ?? gazeSource?.gaze
                     let requestedState = OctopusMotionLibrary.stateID(
                         for: status,
                         isAllowSide: isAllowSide
                     )
-                    let activeTrigger = actionTrigger ?? localActionTrigger
-                    let _ = rig.handleActionTrigger(activeTrigger, now: t)
+                    let _ = rig.handleActionTrigger(actionTrigger, now: t)
                     let frame = rig.step(
                         stateId: requestedState,
-                        gaze: gaze,
+                        gaze: liveGaze,
                         compact: size < 36,
                         now: t
                     )
+                    let settled = rig.isSettled(at: t, gaze: liveGaze)
                     renderMascot(
                         pose: frame.pose,
                         expression: frame.expression,
-                        colors: resolvedColors
+                        colors: resolvedColors,
+                        mesh: mesh,
+                        canvasBuffer: projection,
+                        isSettled: settled
                     )
                 }
             } else {
@@ -90,12 +105,38 @@ public struct OctopusMascotView: View {
                 renderMascot(
                     pose: frame.pose,
                     expression: frame.expression,
-                    colors: resolvedColors
+                    colors: resolvedColors,
+                    mesh: mesh,
+                    canvasBuffer: nil,
+                    isSettled: false
                 )
             }
         }
         .frame(width: width, height: height)
         .contentShape(Rectangle())
+        .task(id: actionTrigger?.id) {
+            guard let triggerID = actionTrigger?.id else { return }
+            actionPulse = true
+            try? await Task.sleep(for: .seconds(0.9))
+            guard actionTrigger?.id == triggerID else { return }
+            actionPulse = false
+        }
+        .task(id: status) {
+            statusBurst = true
+            let burst: Double
+            if status == .allSet {
+                burst = 3.8
+            } else if status == .checkIn {
+                burst = 3.1
+            } else if status == .idle {
+                burst = 0.9
+            } else {
+                burst = 2.2
+            }
+            try? await Task.sleep(for: .seconds(burst))
+            guard !Task.isCancelled else { return }
+            statusBurst = false
+        }
         .modifier(PokeGestureModifier(onPoke: onPoke))
     }
 
@@ -103,14 +144,16 @@ public struct OctopusMascotView: View {
     private func renderMascot(
         pose: OctopusPose,
         expression: OctopusExpressionPreset,
-        colors: OctopusPaletteColors
+        colors: OctopusPaletteColors,
+        mesh: OctopusLODMesh,
+        canvasBuffer: OctopusProjectionBuffer?,
+        isSettled: Bool
     ) -> some View {
         let library = OctopusMotionLibrary.shared
         let compact = size < 34
 
         ZStack {
             if !compact && status != .idle {
-                // Soft OLED atmospheric status halo behind the octopus
                 Circle()
                     .fill(
                         RadialGradient(
@@ -133,6 +176,9 @@ public struct OctopusMascotView: View {
                     context: &context,
                     canvasSize: canvasSize,
                     library: library,
+                    mesh: mesh,
+                    buffer: canvasBuffer,
+                    isSettled: isSettled,
                     pose: pose,
                     expression: expression,
                     colors: colors,
@@ -146,6 +192,9 @@ public struct OctopusMascotView: View {
         context: inout GraphicsContext,
         canvasSize: CGSize,
         library: OctopusMotionLibrary,
+        mesh: OctopusLODMesh,
+        buffer: OctopusProjectionBuffer?,
+        isSettled: Bool,
         pose: OctopusPose,
         expression: OctopusExpressionPreset,
         colors: OctopusPaletteColors,
@@ -156,9 +205,7 @@ public struct OctopusMascotView: View {
         let vbWidth = library.viewWidth + 10.0
         let vbHeight = library.viewHeight + 18.0
 
-        let scaleX = canvasSize.width / vbWidth
-        let scaleY = canvasSize.height / vbHeight
-        let uniformScale = min(scaleX, scaleY)
+        let uniformScale = min(canvasSize.width / vbWidth, canvasSize.height / vbHeight)
         let originOffsetX = (canvasSize.width - vbWidth * uniformScale) * 0.5 - vbMinX * uniformScale
         let originOffsetY = (canvasSize.height - vbHeight * uniformScale) * 0.5 - vbMinY * uniformScale
 
@@ -169,7 +216,6 @@ public struct OctopusMascotView: View {
             )
         }
 
-        // Ground shadow ellipse
         if !compact {
             let shadowScale = OctopusMotionLibrary.clamp(
                 1.0 - pose.lift * 0.012 - (pose.squashY - 1.0) * 0.4,
@@ -202,59 +248,22 @@ public struct OctopusMascotView: View {
             )
         }
 
-        let pointStride = size < 96 ? 2 : 1
-        let ringStride = size < 38 ? 2 : 1
-        var selectedRings: [[OctopusPoint3D]] = []
-        var equatorIndexInSelected = -1
-        for ringIdx in stride(from: 0, to: library.rings.count, by: ringStride) {
-            if ringIdx == library.equatorIndex {
-                equatorIndexInSelected = selectedRings.count
-            }
-            selectedRings.append(library.rings[ringIdx])
-        }
-        if selectedRings.last?.count != library.rings.last?.count || ringStride > 1 {
-            if (library.rings.count - 1) % ringStride != 0 {
-                selectedRings.append(library.rings[library.rings.count - 1])
-            }
-        }
-        if equatorIndexInSelected < 0 {
-            equatorIndexInSelected = selectedRings.count / 2
-        }
-
-        let bodyDepth = library.depthUnit
-        var rotatedRings: [[OctopusPoint3D]] = []
-        var projectedRings: [[CGPoint]] = []
-        rotatedRings.reserveCapacity(selectedRings.count)
-        projectedRings.reserveCapacity(selectedRings.count)
-
-        for ring in selectedRings {
-            var rotated: [OctopusPoint3D] = []
-            var projected: [CGPoint] = []
-            let approxCount = (ring.count + pointStride - 1) / pointStride
-            rotated.reserveCapacity(approxCount)
-            projected.reserveCapacity(approxCount)
-
-            for idx in stride(from: 0, to: ring.count, by: pointStride) {
-                let pt = ring[idx]
-                let rot = library.rotatePoint(
-                    OctopusPoint3D(
-                        x: pt.x * pose.squashX,
-                        y: pt.y * pose.squashY,
-                        z: pt.z * bodyDepth
-                    ),
-                    pose: pose
-                )
-                rotated.append(rot)
-                projected.append(
-                    toCanvas(
-                        library.viewCenterX + rot.x * pose.zoom + pose.offsetX,
-                        library.viewCenterY + rot.y * pose.zoom + pose.lift
-                    )
-                )
-            }
-            rotatedRings.append(rotated)
-            projectedRings.append(projected)
-        }
+        let bodyPath = buffer?.surfacePath(
+            library: library,
+            mesh: mesh,
+            pose: pose,
+            expression: expression,
+            canvasSize: canvasSize,
+            reuseIgnoringPose: isSettled
+        ) ?? OctopusProjectionBuffer().surfacePath(
+            library: library,
+            mesh: mesh,
+            pose: pose,
+            expression: expression,
+            canvasSize: canvasSize,
+            reuseIgnoringPose: false
+        )
+        let surfacePath = Path(bodyPath)
 
         let shading = GraphicsContext.Shading.radialGradient(
             Gradient(stops: [
@@ -269,75 +278,18 @@ public struct OctopusMascotView: View {
             startRadius: 0,
             endRadius: max(library.viewWidth, library.viewHeight) * 0.95 * uniformScale
         )
-
-        // Draw equator base silhouette
-        if equatorIndexInSelected >= 0, equatorIndexInSelected < projectedRings.count {
-            let eqPts = projectedRings[equatorIndexInSelected]
-            if let first = eqPts.first {
-                var basePath = Path()
-                basePath.move(to: first)
-                for pt in eqPts.dropFirst() {
-                    basePath.addLine(to: pt)
-                }
-                basePath.closeSubpath()
-                context.fill(basePath, with: shading)
-            }
-        }
-
-        // Collect front-facing quads sorted back-to-front
-        struct QuadItem {
-            let depth: Double
-            let p0: CGPoint
-            let p1: CGPoint
-            let p2: CGPoint
-            let p3: CGPoint
-        }
-        var quads: [QuadItem] = []
-        for rIdx in 0..<max(0, rotatedRings.count - 1) {
-            let backRot = rotatedRings[rIdx]
-            let frontRot = rotatedRings[rIdx + 1]
-            let backProj = projectedRings[rIdx]
-            let frontProj = projectedRings[rIdx + 1]
-            let count = backRot.count
-            for idx in 0..<count {
-                let next = (idx + 1) % count
-                let tx = backRot[next].x - backRot[idx].x
-                let ty = backRot[next].y - backRot[idx].y
-
-                let rx = frontRot[idx].x - backRot[idx].x
-                let ry = frontRot[idx].y - backRot[idx].y
-
-                let nz = rx * ty - ry * tx
-                if nz <= 0 { continue }
-
-                let avgDepth = (backRot[idx].z + backRot[next].z + frontRot[idx].z + frontRot[next].z) * 0.25
-                quads.append(
-                    QuadItem(
-                        depth: avgDepth,
-                        p0: backProj[idx],
-                        p1: backProj[next],
-                        p2: frontProj[next],
-                        p3: frontProj[idx]
-                    )
-                )
-            }
-        }
-        quads.sort { $0.depth < $1.depth }
-
-        var surfacePath = Path()
-        for q in quads {
-            surfacePath.move(to: q.p0)
-            surfacePath.addLine(to: q.p1)
-            surfacePath.addLine(to: q.p2)
-            surfacePath.addLine(to: q.p3)
-            surfacePath.closeSubpath()
-        }
         context.fill(surfacePath, with: shading)
 
-        // Draw 3D-projected eyes clipped to surface
-        let frontNormal = library.rotatePoint(OctopusPoint3D(x: 0, y: 0, z: 1), pose: pose)
+        let rotationTransform = OctopusTransform3x3(pose: pose)
+        let frontNormal = rotationTransform.apply(x: 0, y: 0, z: 1)
         guard frontNormal.z > 0.015, library.eyeAnchors.count >= 2 else { return }
         let eyeAlpha = OctopusMotionLibrary.clamp(frontNormal.z * 8.0, 0, 1)
+        let eyeTransform = OctopusTransform3x3(
+            pose: pose,
+            squashX: pose.squashX,
+            squashY: pose.squashY
+        )
+        let bodyDepth = library.depthUnit
 
         context.drawLayer { eyeLayer in
             eyeLayer.clip(to: surfacePath)
@@ -374,8 +326,11 @@ public struct OctopusMascotView: View {
                         x: pt.x - library.loftCenter.x,
                         y: pt.y - library.loftCenter.y
                     ) * bodyDepth + bodyDepth * 0.008 + 0.04
-                    let p = library.projectPoint(OctopusPoint3D(x: pt.x, y: pt.y, z: z), pose: pose)
-                    return toCanvas(p.x, p.y)
+                    let projected = eyeTransform.apply(x: pt.x, y: pt.y, z: z)
+                    return toCanvas(
+                        library.viewCenterX + projected.x * pose.zoom + pose.offsetX,
+                        library.viewCenterY + projected.y * pose.zoom + pose.lift
+                    )
                 }
 
                 guard let first = projectedEye.first else { continue }
@@ -420,35 +375,48 @@ private struct PokeGestureModifier: ViewModifier {
     }
 }
 
-// MARK: - Palette Resolution
-
-struct OctopusPaletteColors {
+struct OctopusPaletteColors: Sendable {
     let bodyHi: Color
     let bodyMid: Color
     let bodyLo: Color
     let eye: Color
     let shadow: Color
 
+    private static let cream = OctopusPaletteColors(
+        bodyHi: Color(hex: 0xFFFAF0),
+        bodyMid: Color(hex: 0xF1EADD),
+        bodyLo: Color(hex: 0xCFC5B5),
+        eye: Color(hex: 0x161513),
+        shadow: Color.black
+    )
+
+    private static let violet = buildShadedPalette(base: Color(hex: 0x6438FF), explicitEye: Color(hex: 0xFFF8FF))
+    private static let coral = buildShadedPalette(base: Color(hex: 0xFF5C48), explicitEye: Color(hex: 0xFFF9F5))
+    private static let mint = buildShadedPalette(base: Color(hex: 0x0F9F7A), explicitEye: Color(hex: 0xF5FFF9))
+    private static let amber = buildShadedPalette(base: Color(hex: 0xFFBE3D), explicitEye: Color(hex: 0x2B1B00))
+
+    private static let statusTable: [AgentStatus: OctopusPaletteColors] = {
+        var table: [AgentStatus: OctopusPaletteColors] = [:]
+        for status in AgentStatus.allCases {
+            table[status] = buildShadedPalette(base: status.accentColor)
+        }
+        return table
+    }()
+
     static func resolve(palette: OctopusColorPalette, status: AgentStatus) -> OctopusPaletteColors {
         switch palette {
         case .cream:
-            return OctopusPaletteColors(
-                bodyHi: Color(hex: 0xFFFAF0),
-                bodyMid: Color(hex: 0xF1EADD),
-                bodyLo: Color(hex: 0xCFC5B5),
-                eye: Color(hex: 0x161513),
-                shadow: Color.black
-            )
+            return cream
         case .statusSync:
-            return buildShadedPalette(base: status.accentColor)
+            return statusTable[status] ?? cream
         case .violet:
-            return buildShadedPalette(base: Color(hex: 0x6438FF), explicitEye: Color(hex: 0xFFF8FF))
+            return violet
         case .coral:
-            return buildShadedPalette(base: Color(hex: 0xFF5C48), explicitEye: Color(hex: 0xFFF9F5))
+            return coral
         case .mint:
-            return buildShadedPalette(base: Color(hex: 0x0F9F7A), explicitEye: Color(hex: 0xF5FFF9))
+            return mint
         case .amber:
-            return buildShadedPalette(base: Color(hex: 0xFFBE3D), explicitEye: Color(hex: 0x2B1B00))
+            return amber
         }
     }
 

@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * Export the FizzBox landing surface into the koroo-blog checkout.
- *
- * Usage:
- *   node export-to-koroo.mjs [koroo-blog-root]
- */
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -70,8 +64,6 @@ for (const file of files) {
 
 const auditSources = ["landing.html", "landing.css", "landing.js"].map((name) => join(HERE, name));
 const referenced = new Map();
-// Asset paths start at a boundary; this avoids matching GitHub URLs such as
-// https://github.com/CClishan/fizzbox/releases.
 const pattern = /(?<![A-Za-z0-9._-])\/fizzbox\/[A-Za-z0-9._/-]+/g;
 
 for (const source of auditSources) {

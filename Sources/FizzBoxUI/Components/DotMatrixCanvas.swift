@@ -12,7 +12,6 @@ public struct DotMatrixSample: Sendable {
     }
 }
 
-/// Hardware LED dot-matrix grid renderer with dim unlit matrix wells and glowing phosphor cores.
 public struct DotMatrixCanvas: View {
     public enum DotShape: Sendable {
         case circle
@@ -24,6 +23,7 @@ public struct DotMatrixCanvas: View {
     public var dotShape: DotShape
     public var dotFillRatio: CGFloat
     public var unlitColor: Color
+    public var isGlassBackdrop: Bool = false
     public var sampler: (Int, Int) -> DotMatrixSample?
 
     public init(
@@ -32,6 +32,7 @@ public struct DotMatrixCanvas: View {
         dotShape: DotShape = .circle,
         dotFillRatio: CGFloat = 0.64,
         unlitColor: Color = GlancePalette.matrixWell,
+        isGlassBackdrop: Bool = false,
         sampler: @escaping (Int, Int) -> DotMatrixSample?
     ) {
         self.columns = max(1, columns)
@@ -39,8 +40,16 @@ public struct DotMatrixCanvas: View {
         self.dotShape = dotShape
         self.dotFillRatio = dotFillRatio
         self.unlitColor = unlitColor
+        self.isGlassBackdrop = isGlassBackdrop
         self.sampler = sampler
     }
+
+    private struct BucketKey: Hashable {
+        let color: Color
+        let bucket: Int
+    }
+
+    private static let bloomOpacities: [Double] = [0.16, 0.28, 0.42]
 
     public var body: some View {
         Canvas { context, size in
@@ -53,9 +62,16 @@ public struct DotMatrixCanvas: View {
             let originX = (size.width - gridW) * 0.5
             let originY = (size.height - gridH) * 0.5
 
-            // Pass 1: dim physical LED wells + active phosphor outer glow
+            let samples = Self.sampleGrid(columns: columns, rows: rows, sampler: sampler)
+
+            var wellPath = Path()
+            var bloomPaths: [BucketKey: Path] = [:]
+            var corePaths: [BucketKey: Path] = [:]
+            var hotCorePath = Path()
+
             for r in 0..<rows {
                 for c in 0..<columns {
+                    let sample = samples[r * columns + c]
                     let cx = originX + (CGFloat(c) + 0.5) * cellW
                     let cy = originY + (CGFloat(r) + 0.5) * cellH
                     let wellRect = CGRect(
@@ -64,43 +80,28 @@ public struct DotMatrixCanvas: View {
                         width: dotSize,
                         height: dotSize
                     )
-                    context.fill(dotPath(in: wellRect), with: .color(unlitColor))
+                    addDot(to: &wellPath, in: wellRect)
 
-                    if let sample = sampler(c, r), sample.intensity > 0.02 {
-                        let clamped = min(1.0, max(0.0, sample.intensity))
-                        if sample.glow > 0.05 {
-                            let glowDiameter = dotSize * (1.85 + 0.85 * sample.glow)
-                            let glowRect = CGRect(
-                                x: cx - glowDiameter * 0.5,
-                                y: cy - glowDiameter * 0.5,
-                                width: glowDiameter,
-                                height: glowDiameter
-                            )
-                            context.fill(
-                                Path(ellipseIn: glowRect),
-                                with: .radialGradient(
-                                    Gradient(colors: [
-                                        sample.color.opacity(0.45 * clamped * sample.glow),
-                                        sample.color.opacity(0.14 * clamped * sample.glow),
-                                        .clear
-                                    ]),
-                                    center: CGPoint(x: cx, y: cy),
-                                    startRadius: 0,
-                                    endRadius: glowDiameter * 0.5
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Pass 2: crisp inner phosphor cores
-            for r in 0..<rows {
-                for c in 0..<columns {
-                    guard let sample = sampler(c, r), sample.intensity > 0.02 else { continue }
+                    guard let sample, sample.intensity > 0.02 else { continue }
                     let clamped = min(1.0, max(0.0, sample.intensity))
-                    let cx = originX + (CGFloat(c) + 0.5) * cellW
-                    let cy = originY + (CGFloat(r) + 0.5) * cellH
+
+                    if sample.glow > 0.05 {
+                        let glowStrength = clamped * min(1.0, max(0.0, sample.glow))
+                        let glowBucket = min(2, max(0, Int(glowStrength * 3.0)))
+                        let glowDiameter = dotSize * (1.85 + 0.85 * sample.glow)
+                        let glowRect = CGRect(
+                            x: cx - glowDiameter * 0.5,
+                            y: cy - glowDiameter * 0.5,
+                            width: glowDiameter,
+                            height: glowDiameter
+                        )
+                        let key = BucketKey(color: sample.color, bucket: glowBucket)
+                        var bloomPath = bloomPaths[key] ?? Path()
+                        bloomPath.addEllipse(in: glowRect)
+                        bloomPaths[key] = bloomPath
+                    }
+
+                    let intensityBucket = min(4, max(0, Int(clamped * 5.0)))
                     let activeSize = dotSize * (0.86 + 0.16 * clamped)
                     let activeRect = CGRect(
                         x: cx - activeSize * 0.5,
@@ -108,10 +109,10 @@ public struct DotMatrixCanvas: View {
                         width: activeSize,
                         height: activeSize
                     )
-                    context.fill(
-                        dotPath(in: activeRect),
-                        with: .color(sample.color.opacity(0.30 + 0.70 * clamped))
-                    )
+                    let coreKey = BucketKey(color: sample.color, bucket: intensityBucket)
+                    var corePath = corePaths[coreKey] ?? Path()
+                    addDot(to: &corePath, in: activeRect)
+                    corePaths[coreKey] = corePath
 
                     if clamped > 0.72 {
                         let coreSize = activeSize * 0.44
@@ -121,22 +122,52 @@ public struct DotMatrixCanvas: View {
                             width: coreSize,
                             height: coreSize
                         )
-                        context.fill(
-                            dotPath(in: coreRect),
-                            with: .color(Color.white.opacity(0.32 * (clamped - 0.5)))
-                        )
+                        addDot(to: &hotCorePath, in: coreRect)
                     }
                 }
             }
+
+            context.fill(wellPath, with: .color(isGlassBackdrop ? Color.white.opacity(0.08) : unlitColor))
+
+            if !bloomPaths.isEmpty {
+                context.drawLayer { layer in
+                    layer.addFilter(.blur(radius: max(1.0, dotSize * 0.9)))
+                    for (key, path) in bloomPaths {
+                        layer.fill(path, with: .color(key.color.opacity(Self.bloomOpacities[key.bucket])))
+                    }
+                }
+            }
+
+            for (key, path) in corePaths {
+                let tier = (Double(key.bucket) + 0.5) / 5.0
+                context.fill(path, with: .color(key.color.opacity(0.30 + 0.70 * tier)))
+            }
+
+            context.fill(hotCorePath, with: .color(Color.white.opacity(0.22)))
         }
     }
 
-    private func dotPath(in rect: CGRect) -> Path {
+    private func addDot(to path: inout Path, in rect: CGRect) {
         switch dotShape {
         case .circle:
-            return Path(ellipseIn: rect)
+            path.addEllipse(in: rect)
         case .roundedSquare:
-            return Path(roundedRect: rect, cornerRadius: rect.width * 0.28)
+            path.addRoundedRect(in: rect, cornerSize: CGSize(width: rect.width * 0.28, height: rect.width * 0.28))
         }
+    }
+
+    static func sampleGrid(
+        columns: Int,
+        rows: Int,
+        sampler: (Int, Int) -> DotMatrixSample?
+    ) -> [DotMatrixSample?] {
+        var samples: [DotMatrixSample?] = []
+        samples.reserveCapacity(columns * rows)
+        for row in 0..<rows {
+            for column in 0..<columns {
+                samples.append(sampler(column, row))
+            }
+        }
+        return samples
     }
 }

@@ -1,23 +1,25 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Crisp custom Canvas pixel/vector icon for each coding agent, avoiding blurry SF Symbols.
 public struct AgentIconView: View {
     public let agent: AgentKind
     public var orchestratedByT3: Bool = false
     public var size: CGFloat = 18
     public var monochromeInk: Color? = nil
+    public var isGlassBackdrop: Bool = false
 
     public init(
         agent: AgentKind,
         orchestratedByT3: Bool = false,
         size: CGFloat = 18,
-        monochromeInk: Color? = nil
+        monochromeInk: Color? = nil,
+        isGlassBackdrop: Bool = false
     ) {
         self.agent = agent
         self.orchestratedByT3 = orchestratedByT3
         self.size = size
         self.monochromeInk = monochromeInk
+        self.isGlassBackdrop = isGlassBackdrop
     }
 
     public var body: some View {
@@ -54,7 +56,7 @@ public struct AgentIconView: View {
             .frame(width: size, height: size)
 
             if orchestratedByT3 && agent != .t3 {
-                T3MicroPill(size: size, monochromeInk: monochromeInk)
+                T3MicroPill(size: size, monochromeInk: monochromeInk, isGlassBackdrop: isGlassBackdrop)
             }
         }
         .accessibilityLabel(agent.displayName)
@@ -89,21 +91,14 @@ public struct AgentIconView: View {
     }
 
     private func drawClaudePixelCrab(in context: inout GraphicsContext, size: CGSize) {
-        // 9x7 pixel robot/crab silhouette in warm coral & dark eyes
         let primary = monochromeInk ?? Color(hex: 0xF17A4A)
         let eyeColor = monochromeInk == nil ? Color(hex: 0x161210) : GlancePalette.fullOrangeBackground
         let pixels: [(Int, Int)] = [
-            // Antenna / ear nubs
             (1, 0), (7, 0),
-            // Head top
             (2, 1), (3, 1), (4, 1), (5, 1), (6, 1),
-            // Upper body + side arms
             (0, 2), (1, 2), (2, 2), (3, 2), (4, 2), (5, 2), (6, 2), (7, 2), (8, 2),
-            // Face row (eyes punched out at 2,3 and 6,3)
             (0, 3), (1, 3), (3, 3), (4, 3), (5, 3), (7, 3), (8, 3),
-            // Lower body
             (1, 4), (2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (7, 4),
-            // Feet
             (2, 5), (3, 5), (5, 5), (6, 5),
             (1, 6), (2, 6), (6, 6), (7, 6)
         ]
@@ -124,7 +119,6 @@ public struct AgentIconView: View {
             context.fill(Path(roundedRect: rect, cornerRadius: unit * 0.14), with: .color(primary))
         }
 
-        // Crisp eye cutouts
         for eyeCol in [2, 6] {
             let rect = CGRect(
                 x: originX + CGFloat(eyeCol) * unit,
@@ -142,16 +136,13 @@ public struct AgentIconView: View {
         let badgeColor = monochromeInk ?? Color(hex: 0x9BB5FF)
         let inkColor = monochromeInk == nil ? Color(hex: 0x0A0C12) : GlancePalette.fullOrangeBackground
 
-        // Rounded cloud/pill silhouette
         let pillRect = CGRect(x: w * 0.08, y: h * 0.18, width: w * 0.84, height: h * 0.64)
         let pillPath = Path(roundedRect: pillRect, cornerRadius: h * 0.24)
         context.fill(pillPath, with: .color(badgeColor))
 
-        // Upper cloud puff accent
         let puff = Path(ellipseIn: CGRect(x: w * 0.22, y: h * 0.10, width: w * 0.36, height: h * 0.28))
         context.fill(puff, with: .color(badgeColor))
 
-        // Crisp >_ glyph
         var chevron = Path()
         chevron.move(to: CGPoint(x: w * 0.27, y: h * 0.40))
         chevron.addLine(to: CGPoint(x: w * 0.44, y: h * 0.51))
@@ -178,7 +169,6 @@ public struct AgentIconView: View {
         let primary = monochromeInk ?? Color(hex: 0x67E8F9)
         let accent = monochromeInk ?? Color(hex: 0xA88BFF)
 
-        // Outer neon A-prism arc
         var prism = Path()
         prism.move(to: CGPoint(x: w * 0.16, y: h * 0.84))
         prism.addQuadCurve(
@@ -199,7 +189,6 @@ public struct AgentIconView: View {
             style: StrokeStyle(lineWidth: max(1.6, w * 0.13), lineCap: .round, lineJoin: .round)
         )
 
-        // Luminous levitating crossbar arc
         var bar = Path()
         bar.move(to: CGPoint(x: w * 0.33, y: h * 0.60))
         bar.addQuadCurve(
@@ -250,12 +239,9 @@ public struct AgentIconView: View {
 
     private func drawT3MicroGrid(in context: inout GraphicsContext, size: CGSize) {
         let color = monochromeInk ?? GlancePalette.creamInk
-        // 7x5 micro pixel grid spelling "T3"
         let pixels: [(Int, Int)] = [
-            // T
             (0, 0), (1, 0), (2, 0),
             (1, 1), (1, 2), (1, 3), (1, 4),
-            // 3
             (4, 0), (5, 0), (6, 0),
             (6, 1),
             (4, 2), (5, 2), (6, 2),
@@ -306,13 +292,19 @@ public struct AgentIconView: View {
 private struct T3MicroPill: View {
     let size: CGFloat
     let monochromeInk: Color?
+    let isGlassBackdrop: Bool
 
     var body: some View {
         let fontSize = max(7.5, size * 0.48)
         let hPad = max(3.5, size * 0.24)
         let vPad = max(1.0, size * 0.08)
         let fg: Color = monochromeInk == nil ? GlancePalette.creamInk.opacity(0.92) : GlancePalette.creamInk
-        let bg: Color = monochromeInk == nil ? Color.white.opacity(0.14) : Color.black.opacity(0.28)
+        let bg: Color = {
+            if isGlassBackdrop {
+                return Color.white.opacity(0.18)
+            }
+            return monochromeInk == nil ? Color.white.opacity(0.14) : Color.black.opacity(0.28)
+        }()
         let strokeColor: Color = Color.white.opacity(monochromeInk == nil ? 0.16 : 0.0)
 
         Text("T3")
@@ -326,7 +318,22 @@ private struct T3MicroPill: View {
                 Capsule()
                     .fill(bg)
                     .overlay(
-                        Capsule().stroke(strokeColor, lineWidth: 0.5)
+                        Capsule().stroke(
+                            isGlassBackdrop ? Color.white.opacity(0.34) : strokeColor,
+                            lineWidth: 0.5
+                        )
+                    )
+                    .overlay(
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.18), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .blendMode(.plusLighter)
+                            .opacity(isGlassBackdrop ? 1 : 0)
                     )
             )
     }

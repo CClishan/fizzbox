@@ -2,14 +2,12 @@ import FizzBoxCore
 import SwiftUI
 
 public enum GlancePalette {
-    // Core hardware & screen colors
     public static let oledBlack = Color(hex: 0x060608)
     public static let pureBlack = Color(hex: 0x030305)
     public static let creamInk = Color(hex: 0xF3EEE2)
     public static let mutedCreamInk = Color(hex: 0xB8B3A7)
     public static let slateTimePhrase = Color(hex: 0x7F97B3)
 
-    // Status accent palette
     public static let onItLavender = Color(hex: 0x9D9BFF)
     public static let onItBloomOrchid = Color(hex: 0xC48BFF)
     public static let onItBloomIndigo = Color(hex: 0x7C7BFF)
@@ -23,16 +21,13 @@ public enum GlancePalette {
     public static let checkInCrimson = Color(hex: 0xFF5247)
     public static let stillThereMist = Color(hex: 0x9EA4B2)
 
-    // Hardware bezel colors
     public static let obsidianTop = Color(hex: 0x24252A)
     public static let obsidianBottom = Color(hex: 0x141518)
     public static let ceramicTop = Color(hex: 0xEFEFE8)
     public static let ceramicBottom = Color(hex: 0xDCDCD2)
 
-    // Unlit LED well
     public static let matrixWell = Color.white.opacity(0.045)
 
-    // Typography helpers scaled proportionally from classic 212pt reference
     public static func scale(for sideLength: CGFloat) -> CGFloat {
         max(0.6, sideLength / 212.0)
     }
@@ -50,60 +45,40 @@ public enum GlancePalette {
     }
 
     public static func formattedClock(_ date: Date) -> String {
-        let formatter = clockFormatter
-        return formatter.string(from: date)
+        let parts = parts(for: date)
+        return "\(pad(parts.hour)):\(pad(parts.minute))"
     }
 
     public static func formattedClockHours(_ date: Date) -> String {
-        hoursFormatter.string(from: date)
+        pad(parts(for: date).hour)
     }
 
     public static func formattedClockMinutes(_ date: Date) -> String {
-        minutesFormatter.string(from: date)
+        pad(parts(for: date).minute)
     }
 
     public static func formattedWeekday(_ date: Date) -> String {
-        weekdayFormatter.string(from: date)
+        let index = min(max((parts(for: date).weekday ?? 1) - 1, 0), weekdays.count - 1)
+        return weekdays[index]
     }
 
     public static func formattedMonthDay(_ date: Date) -> String {
-        monthDayFormatter.string(from: date)
+        let parts = parts(for: date)
+        let index = min(max((parts.month ?? 1) - 1, 0), months.count - 1)
+        return "\(months[index]) \(parts.day ?? 1)"
     }
 
-    private static let clockFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "HH:mm"
-        return f
-    }()
+    private static let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-    private static let hoursFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "HH"
-        return f
-    }()
+    private static func parts(for date: Date) -> DateComponents {
+        Calendar.current.dateComponents([.hour, .minute, .weekday, .month, .day], from: date)
+    }
 
-    private static let minutesFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "mm"
-        return f
-    }()
-
-    private static let weekdayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEE"
-        return f
-    }()
-
-    private static let monthDayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "MMM d"
-        return f
-    }()
+    private static func pad(_ value: Int?) -> String {
+        let resolved = max(0, value ?? 0)
+        return resolved < 10 ? "0\(resolved)" : "\(resolved)"
+    }
 }
 
 public extension AgentStatus {

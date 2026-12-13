@@ -4,8 +4,6 @@ import FizzBoxCore
 import Observation
 import SwiftUI
 
-/// Manages the floating 1:1 hardware cube NSPanel: borderless, transparent, draggable anywhere,
-/// magnetic edge + bottom-center monitor mount snapping, live level & size updates, and persisted origin.
 @MainActor
 public final class FloatingPanelController {
     public let store: FizzBoxStore
@@ -19,24 +17,37 @@ public final class FloatingPanelController {
     private var hostingView: NSHostingView<FizzBoxCubeView>?
     private var observationTask: Task<Void, Never>?
     private var autoRotateTask: Task<Void, Never>?
-    private var eventMonitor: Any?
 
     private var isPointerDownInPanel = false
     private var isDraggingPanel = false
     private var dragStartMouseLocation: NSPoint = .zero
     private var dragStartPanelOrigin: NSPoint = .zero
     private var lastSizePreset: CubeSizePreset
+    private var hasInstalledNotifications = false
+    nonisolated private let cleanupToken = PanelCleanupToken()
 
     public init(store: FizzBoxStore) {
         self.store = store
         self.lastSizePreset = store.preferences.sizePreset
         setupPanelIfNeeded()
+        installNotifications()
         startObservingStore()
         startAutoRotateLoop()
     }
 
+    deinit {
+        cleanupToken.cleanup()
+    }
+
     public func show() {
         setupPanelIfNeeded()
+        installNotifications()
+        if observationTask == nil {
+            startObservingStore()
+        }
+        if autoRotateTask == nil {
+            startAutoRotateLoop()
+        }
         store.isCubeVisible = true
         applyPreferencesToPanel()
         panel?.orderFrontRegardless()
@@ -81,16 +92,16 @@ public final class FloatingPanelController {
         observationTask = nil
         autoRotateTask?.cancel()
         autoRotateTask = nil
-        if let eventMonitor {
-            NSEvent.removeMonitor(eventMonitor)
-            self.eventMonitor = nil
-        }
+        cleanupToken.cleanup()
+        hasInstalledNotifications = false
         panel?.close()
         panel = nil
         hostingView = nil
     }
 
-    // MARK: - Panel Setup
+    var currentWindowLevel: NSWindow.Level? {
+        panel?.level
+    }
 
     private func setupPanelIfNeeded() {
         guard panel == nil else { return }
@@ -155,7 +166,6 @@ public final class FloatingPanelController {
     private func applyPreferencesToPanel() {
         guard let panel else { return }
 
-        // Window level
         switch store.preferences.windowLevel {
         case .floating:
             panel.level = .floating
@@ -163,7 +173,6 @@ public final class FloatingPanelController {
             panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)))
         }
 
-        // Size resize keeping visual bottom-center anchor aligned cleanly
         let targetPreset = store.preferences.sizePreset
         let targetPanelSize = FizzBoxCubeView.panelSize(
             for: targetPreset,
@@ -210,25 +219,32 @@ public final class FloatingPanelController {
         }
     }
 
-    // MARK: - Observation & Auto-Rotate
-
     private func startObservingStore() {
         observationTask?.cancel()
         observationTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await withCheckedContinuation { continuation in
-                    withObservationTracking {
-                        _ = self.store.preferences.windowLevel
-                        _ = self.store.preferences.sizePreset
-                        _ = self.store.isCubeVisible
-                    } onChange: {
-                        continuation.resume()
+                let gate = ObservationResumeGate()
+                await withTaskCancellationHandler {
+                    await withCheckedContinuation { continuation in
+                        gate.install(continuation)
+                        withObservationTracking {
+                            _ = self.store.preferences.windowLevel
+                            _ = self.store.preferences.sizePreset
+                            _ = self.store.isCubeVisible
+                        } onChange: {
+                            gate.resume()
+                        }
                     }
+                } onCancel: {
+                    gate.resume()
                 }
                 if Task.isCancelled { break }
                 self.applyPreferencesToPanel()
             }
+        }
+        if let observationTask {
+            cleanupToken.setObservationCancel { observationTask.cancel() }
         }
     }
 
@@ -241,21 +257,21 @@ public final class FloatingPanelController {
                 guard self.store.preferences.autoRotateSessions,
                       self.store.snapshot.sessions.count > 1,
                       !self.isDraggingPanel,
+                      self.store.isCubeVisible,
+                      self.store.isDisplayAwake,
                       !(self.store.snapshot.activeSession?.status.isUrgent ?? false) else {
                     continue
                 }
                 self.store.selectNextSession()
             }
         }
+        if let autoRotateTask {
+            cleanupToken.setAutoRotateCancel { autoRotateTask.cancel() }
+        }
     }
 
-    // MARK: - Dragging & Magnetic Snapping
-
     private func installDragEventMonitor() {
-        if let eventMonitor {
-            NSEvent.removeMonitor(eventMonitor)
-        }
-        eventMonitor = NSEvent.addLocalMonitorForEvents(
+        let monitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
         ) { [weak self] event in
             guard let self, let panel = self.panel, event.window === panel else {
@@ -263,6 +279,57 @@ public final class FloatingPanelController {
             }
             return self.handlePanelMouseEvent(event, panel: panel)
         }
+        cleanupToken.setEventMonitor(monitor)
+    }
+
+    private func installNotifications() {
+        guard !hasInstalledNotifications else { return }
+        hasInstalledNotifications = true
+
+        observe(NotificationCenter.default, name: NSApplication.didChangeScreenParametersNotification) { [weak self] in
+            self?.reclampPanelToVisibleDisplay()
+        }
+        observe(NotificationCenter.default, name: NSApplication.didResignActiveNotification) { [weak self] in
+            self?.isPointerDownInPanel = false
+            self?.isDraggingPanel = false
+        }
+        observe(NSWorkspace.shared.notificationCenter, name: NSWorkspace.screensDidSleepNotification) { [weak self] in
+            self?.store.isDisplayAwake = false
+        }
+        observe(NSWorkspace.shared.notificationCenter, name: NSWorkspace.screensDidWakeNotification) { [weak self] in
+            self?.store.isDisplayAwake = true
+            self?.reclampPanelToVisibleDisplay()
+        }
+    }
+
+    private func observe(
+        _ center: NotificationCenter,
+        name: Notification.Name,
+        handler: @escaping @MainActor () -> Void
+    ) {
+        let token = center.addObserver(forName: name, object: nil, queue: .main) { _ in
+            Task { @MainActor in
+                handler()
+            }
+        }
+        cleanupToken.addObserver(center, token: token)
+    }
+
+    private func reclampPanelToVisibleDisplay() {
+        guard let panel else { return }
+        let preset = store.preferences.sizePreset
+        let clamped = snappedPanelOrigin(
+            forProposedPanelOrigin: panel.frame.origin,
+            preset: preset
+        )
+        guard clamped != panel.frame.origin else { return }
+        panel.setFrameOrigin(clamped)
+        saveVisualOrigin(
+            NSPoint(
+                x: clamped.x + shadowPadding,
+                y: clamped.y + bottomPadding(for: preset)
+            )
+        )
     }
 
     private func handlePanelMouseEvent(_ event: NSEvent, panel: NSPanel) -> NSEvent? {
@@ -354,7 +421,6 @@ public final class FloatingPanelController {
             y: panelOrigin.y + bottomPad
         )
 
-        // Clamp within visibleFrame cleanly, leaving full room for below-cube hover dock
         let minX = visible.minX + edgeMargin
         let maxX = max(minX, visible.maxX - side - edgeMargin)
         let minY = visible.minY + dockClearance
@@ -364,7 +430,6 @@ public final class FloatingPanelController {
         visualOrigin.y = min(max(visualOrigin.y, minY), maxY)
 
         if store.preferences.snapToScreenEdges {
-            // 1. Magnetic bottom-center monitor mount position
             let bottomCenterX = visible.midX - side * 0.5
             let bottomMountY = minY
             if abs(visualOrigin.x - bottomCenterX) <= snapThreshold &&
@@ -372,7 +437,6 @@ public final class FloatingPanelController {
                 visualOrigin.x = bottomCenterX
                 visualOrigin.y = bottomMountY
             } else {
-                // 2. Magnetic screen visibleFrame edges
                 if abs(visualOrigin.x - minX) <= snapThreshold {
                     visualOrigin.x = minX
                 } else if abs(visualOrigin.x - maxX) <= snapThreshold {
@@ -416,7 +480,6 @@ public final class FloatingPanelController {
         let point = NSPoint(x: coords[0], y: coords[1])
         let side = store.preferences.sizePreset.sideLength
         let center = NSPoint(x: point.x + side * 0.5, y: point.y + side * 0.5)
-        // Only restore if still on a connected display
         let onConnectedScreen = NSScreen.screens.contains { $0.visibleFrame.insetBy(dx: -40, dy: -40).contains(center) }
         return onConnectedScreen ? point : nil
     }
@@ -425,4 +488,111 @@ public final class FloatingPanelController {
 private final class CubePanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+}
+
+private final class ObservationResumeGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isFinished = false
+
+    func install(_ continuation: CheckedContinuation<Void, Never>) {
+        lock.lock()
+        if isFinished {
+            lock.unlock()
+            continuation.resume()
+            return
+        }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    func resume() {
+        lock.lock()
+        guard !isFinished else {
+            lock.unlock()
+            return
+        }
+        isFinished = true
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume()
+    }
+}
+
+private final class PanelCleanupToken: @unchecked Sendable {
+    private let lock = NSLock()
+    private var observerTokens: [(NotificationCenter, NSObjectProtocol)] = []
+    private var observationCancel: (() -> Void)?
+    private var autoRotateCancel: (() -> Void)?
+    nonisolated(unsafe) private var eventMonitor: Any?
+
+    func addObserver(_ center: NotificationCenter, token: NSObjectProtocol) {
+        lock.lock()
+        observerTokens.append((center, token))
+        lock.unlock()
+    }
+
+    func setObservationCancel(_ cancel: @escaping () -> Void) {
+        lock.lock()
+        let previous = observationCancel
+        observationCancel = cancel
+        lock.unlock()
+        previous?()
+    }
+
+    func setAutoRotateCancel(_ cancel: @escaping () -> Void) {
+        lock.lock()
+        let previous = autoRotateCancel
+        autoRotateCancel = cancel
+        lock.unlock()
+        previous?()
+    }
+
+    func setEventMonitor(_ monitor: Any?) {
+        lock.lock()
+        let previous = eventMonitor
+        eventMonitor = monitor
+        lock.unlock()
+        Self.removeMonitor(previous)
+    }
+
+    func cleanup() {
+        lock.lock()
+        let observers = observerTokens
+        let observation = observationCancel
+        let autoRotate = autoRotateCancel
+        let monitor = eventMonitor
+        observerTokens.removeAll()
+        observationCancel = nil
+        autoRotateCancel = nil
+        eventMonitor = nil
+        lock.unlock()
+        for (center, token) in observers {
+            center.removeObserver(token)
+        }
+        observation?()
+        autoRotate?()
+        Self.removeMonitor(monitor)
+    }
+
+    private static func removeMonitor(_ monitor: Any?) {
+        guard let monitor else { return }
+        if Thread.isMainThread {
+            NSEvent.removeMonitor(monitor)
+        } else {
+            let reference = MonitorReference(monitor)
+            DispatchQueue.main.async {
+                NSEvent.removeMonitor(reference.monitor)
+            }
+        }
+    }
+}
+
+private final class MonitorReference: @unchecked Sendable {
+    let monitor: Any
+
+    init(_ monitor: Any) {
+        self.monitor = monitor
+    }
 }

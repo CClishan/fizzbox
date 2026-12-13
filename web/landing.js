@@ -43,9 +43,7 @@ function applyLanguage(lang, persist) {
   if (persist) {
     try {
       window.localStorage.setItem(STORAGE_KEY, lang);
-    } catch {
-      /* Storage can be unavailable in private or embedded contexts. */
-    }
+    } catch {}
   }
 }
 
@@ -56,9 +54,7 @@ function initialLanguage() {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === "zh" || stored === "en") return stored;
-  } catch {
-    /* Fall through to Chinese. */
-  }
+  } catch {}
 
   return "zh";
 }
@@ -240,6 +236,9 @@ const canvasEntries = [];
 const canvasInfo = new WeakMap();
 let canvasObserver = null;
 let canvasFrame = null;
+let resizeFrame = null;
+let clockTimer = null;
+let clockNodes = { hours: [], minutes: [], weekday: [], date: [], miniClock: [], miniDate: [] };
 
 function currentTheme() {
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
@@ -271,9 +270,7 @@ function applyTheme(theme, persist) {
   if (persist) {
     try {
       window.localStorage.setItem(THEME_KEY, next);
-    } catch {
-      /* Storage can be unavailable in private or embedded contexts. */
-    }
+    } catch {}
   }
 }
 
@@ -451,6 +448,7 @@ function registerCanvas(canvas, key) {
     width: 0,
     height: 0,
     dpr: 1,
+    gradients: {},
   };
   canvasEntries.push(entry);
   canvasInfo.set(canvas, entry);
@@ -467,6 +465,7 @@ function resizeCanvas(entry) {
   if (entry.canvas.width !== pixelWidth || entry.canvas.height !== pixelHeight) {
     entry.canvas.width = pixelWidth;
     entry.canvas.height = pixelHeight;
+    entry.gradients = {};
   }
 
   entry.width = rect.width;
@@ -481,17 +480,18 @@ function drawCanvas(entry, time) {
   if (!draw) return;
   entry.ctx.setTransform(entry.dpr, 0, 0, entry.dpr, 0, 0);
   entry.ctx.clearRect(0, 0, entry.width, entry.height);
-  draw(entry.ctx, entry.width, entry.height, time);
+  draw(entry.ctx, entry.width, entry.height, time, entry.gradients);
 }
 
 function ensureCanvasLoop() {
-  if (reducedMotion || canvasFrame !== null) return;
+  if (reducedMotion || document.hidden || canvasFrame !== null) return;
   if (!canvasEntries.some((entry) => entry.visible)) return;
   canvasFrame = window.requestAnimationFrame(canvasTick);
 }
 
 function canvasTick(now) {
   canvasFrame = null;
+  if (document.hidden) return;
   let hasVisible = false;
 
   canvasEntries.forEach((entry) => {
@@ -506,9 +506,13 @@ function canvasTick(now) {
 }
 
 window.addEventListener("resize", () => {
-  canvasEntries.forEach((entry) => {
-    if (!entry.visible) return;
-    if (resizeCanvas(entry)) drawCanvas(entry, reducedMotion ? 2.4 : performance.now() / 1000);
+  if (resizeFrame !== null) return;
+  resizeFrame = window.requestAnimationFrame(() => {
+    resizeFrame = null;
+    canvasEntries.forEach((entry) => {
+      if (!entry.visible) return;
+      if (resizeCanvas(entry)) drawCanvas(entry, reducedMotion ? 2.4 : performance.now() / 1000);
+    });
   });
 });
 
@@ -519,24 +523,47 @@ function updateClocks() {
   const weekday = WEEKDAYS[now.getDay()];
   const date = `${MONTHS[now.getMonth()]} ${now.getDate()}`;
 
-  document.querySelectorAll("[data-clock-hours]").forEach((node) => {
+  clockNodes.hours.forEach((node) => {
     node.textContent = hours;
   });
-  document.querySelectorAll("[data-clock-minutes]").forEach((node) => {
+  clockNodes.minutes.forEach((node) => {
     node.textContent = minutes;
   });
-  document.querySelectorAll("[data-clock-weekday]").forEach((node) => {
+  clockNodes.weekday.forEach((node) => {
     node.textContent = weekday;
   });
-  document.querySelectorAll("[data-clock-date]").forEach((node) => {
+  clockNodes.date.forEach((node) => {
     node.textContent = date;
   });
-  document.querySelectorAll("[data-mini-clock]").forEach((node) => {
+  clockNodes.miniClock.forEach((node) => {
     node.textContent = `${hours}:${minutes}`;
   });
-  document.querySelectorAll("[data-mini-date]").forEach((node) => {
+  clockNodes.miniDate.forEach((node) => {
     node.textContent = date;
   });
+}
+
+function cacheClockNodes() {
+  clockNodes = {
+    hours: [...document.querySelectorAll("[data-clock-hours]")],
+    minutes: [...document.querySelectorAll("[data-clock-minutes]")],
+    weekday: [...document.querySelectorAll("[data-clock-weekday]")],
+    date: [...document.querySelectorAll("[data-clock-date]")],
+    miniClock: [...document.querySelectorAll("[data-mini-clock]")],
+    miniDate: [...document.querySelectorAll("[data-mini-date]")],
+  };
+}
+
+function scheduleClockTick() {
+  if (document.hidden) return;
+  if (clockTimer !== null) window.clearTimeout(clockTimer);
+  const now = new Date();
+  const delay = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 50;
+  clockTimer = window.setTimeout(() => {
+    clockTimer = null;
+    updateClocks();
+    scheduleClockTick();
+  }, delay);
 }
 
 function hash(value) {
@@ -560,7 +587,47 @@ function roundedRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
-function drawWeather(ctx, width, height, time) {
+function cachedLinearGradient(ctx, cache, key, coords, stops) {
+  if (!cache[key]) {
+    const gradient = ctx.createLinearGradient(...coords);
+    for (const [offset, color] of stops) gradient.addColorStop(offset, color);
+    cache[key] = gradient;
+  }
+  return cache[key];
+}
+
+function cachedRadialGradient(ctx, cache, key, coords, stops) {
+  if (!cache[key]) {
+    const gradient = ctx.createRadialGradient(...coords);
+    for (const [offset, color] of stops) gradient.addColorStop(offset, color);
+    cache[key] = gradient;
+  }
+  return cache[key];
+}
+
+function cachedDotGridPath(cache, key, width, height, radiusScale) {
+  if (!cache[key]) {
+    const padding = Math.min(width, height) * 0.075;
+    const cols = 22;
+    const rows = 20;
+    const cellWidth = (width - padding * 2) / cols;
+    const cellHeight = (height - padding * 2) / rows;
+    const radius = Math.min(cellWidth, cellHeight) * radiusScale;
+    const path = new Path2D();
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const x = padding + (col + 0.5) * cellWidth;
+        const y = padding + (row + 0.5) * cellHeight;
+        path.moveTo(x + radius, y);
+        path.arc(x, y, radius, 0, Math.PI * 2);
+      }
+    }
+    cache[key] = path;
+  }
+  return cache[key];
+}
+
+function drawWeather(ctx, width, height, time, cache) {
   ctx.fillStyle = "#060608";
   ctx.fillRect(0, 0, width, height);
 
@@ -571,26 +638,32 @@ function drawWeather(ctx, width, height, time) {
   const cellHeight = (height - padding * 2) / rows;
   const radius = Math.min(cellWidth, cellHeight) * 0.31;
   const palette = ["#4E7BFF", "#39C9FF", "#E39BFF", "#FF6A2B"];
+  const colX = new Array(cols);
+  const colHead = new Array(cols);
+  const rowY = new Array(rows);
+
+  for (let col = 0; col < cols; col += 1) {
+    const speed = 5 + ((col * 7) % 5) * 1.3;
+    const offset = ((col * 13 + 5) % 19) * 1.1;
+    colX[col] = padding + (col + 0.5) * cellWidth;
+    colHead[col] = ((time * speed + offset) % (rows + 4)) - 2;
+  }
+  for (let row = 0; row < rows; row += 1) {
+    rowY[row] = padding + (row + 0.5) * cellHeight;
+  }
+
+  ctx.fillStyle = "rgba(255,255,255,0.045)";
+  ctx.fill(cachedDotGridPath(cache, "weather-grid", width, height, 0.31));
 
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
-      const x = padding + (col + 0.5) * cellWidth;
-      const y = padding + (row + 0.5) * cellHeight;
-      ctx.fillStyle = "rgba(255,255,255,0.045)";
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-
-      const speed = 5 + ((col * 7) % 5) * 1.3;
-      const offset = ((col * 13 + 5) % 19) * 1.1;
-      const head = ((time * speed + offset) % (rows + 4)) - 2;
-      const distance = head - row;
+      const distance = colHead[col] - row;
       if (distance >= 0 && distance <= 4.2) {
         const alpha = Math.pow(1 - distance / 4.2, 1.2);
         ctx.globalAlpha = 0.22 + alpha * 0.78;
         ctx.fillStyle = palette[(col + row) % palette.length];
         ctx.beginPath();
-        ctx.arc(x, y, radius * (0.72 + alpha * 0.4), 0, Math.PI * 2);
+        ctx.arc(colX[col], rowY[row], radius * (0.72 + alpha * 0.4), 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
@@ -609,10 +682,11 @@ function drawWeather(ctx, width, height, time) {
   }
 }
 
-function drawFireflies(ctx, width, height, time) {
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, "#04050a");
-  sky.addColorStop(1, "#070705");
+function drawFireflies(ctx, width, height, time, cache) {
+  const sky = cachedLinearGradient(ctx, cache, "sky", [0, 0, 0, height], [
+    [0, "#04050a"],
+    [1, "#070705"],
+  ]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
@@ -628,10 +702,11 @@ function drawFireflies(ctx, width, height, time) {
 
   const moonX = width * 0.82;
   const moonY = height * 0.18;
-  const moon = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, width * 0.18);
-  moon.addColorStop(0, "rgba(255,240,200,0.9)");
-  moon.addColorStop(0.2, "rgba(255,230,170,0.35)");
-  moon.addColorStop(1, "rgba(255,230,170,0)");
+  const moon = cachedRadialGradient(ctx, cache, "moon", [moonX, moonY, 0, moonX, moonY, width * 0.18], [
+    [0, "rgba(255,240,200,0.9)"],
+    [0.2, "rgba(255,230,170,0.35)"],
+    [1, "rgba(255,230,170,0)"],
+  ]);
   ctx.fillStyle = moon;
   ctx.beginPath();
   ctx.arc(moonX, moonY, width * 0.18, 0, Math.PI * 2);
@@ -745,10 +820,11 @@ function drawFish(ctx, x, y, size, direction, color) {
   ctx.restore();
 }
 
-function drawAquarium(ctx, width, height, time) {
-  const water = ctx.createLinearGradient(0, 0, 0, height);
-  water.addColorStop(0, "#061225");
-  water.addColorStop(1, "#02050b");
+function drawAquarium(ctx, width, height, time, cache) {
+  const water = cachedLinearGradient(ctx, cache, "water", [0, 0, 0, height], [
+    [0, "#061225"],
+    [1, "#02050b"],
+  ]);
   ctx.fillStyle = water;
   ctx.fillRect(0, 0, width, height);
 
@@ -783,16 +859,20 @@ function drawAquarium(ctx, width, height, time) {
   for (let index = 0; index < 10; index += 1) {
     const direction = index % 2 === 0 ? 1 : -1;
     const speed = 0.035 + hash(index + 20) * 0.03;
-    const x = ((time * speed + hash(index + 2) + (direction < 0 ? 0.5 : 0)) % 1) * width;
+    const x =
+      direction < 0
+        ? (1 - ((time * speed + hash(index + 2) + 0.5) % 1)) * width
+        : ((time * speed + hash(index + 2)) % 1) * width;
     const y = height * (0.2 + 0.62 * hash(index + 5)) + Math.sin(time * 2 + index) * height * 0.02;
     drawFish(ctx, x, y, width * 0.035, direction, palette[index % palette.length]);
   }
 }
 
-function drawGarden(ctx, width, height, time) {
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
-  sky.addColorStop(0, "#030407");
-  sky.addColorStop(1, "#070705");
+function drawGarden(ctx, width, height, time, cache) {
+  const sky = cachedLinearGradient(ctx, cache, "sky", [0, 0, 0, height], [
+    [0, "#030407"],
+    [1, "#070705"],
+  ]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
@@ -852,7 +932,7 @@ function drawGarden(ctx, width, height, time) {
   }
 }
 
-function drawSky(ctx, width, height, time) {
+function drawSky(ctx, width, height, time, cache) {
   ctx.fillStyle = "#040814";
   ctx.fillRect(0, 0, width, height);
 
@@ -865,9 +945,10 @@ function drawSky(ctx, width, height, time) {
   const sunX = width * 0.56;
   const sunY = height * 0.36;
 
-  const bloom = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, width * 0.38);
-  bloom.addColorStop(0, "rgba(255,190,100,0.16)");
-  bloom.addColorStop(1, "rgba(255,190,100,0)");
+  const bloom = cachedRadialGradient(ctx, cache, "bloom", [sunX, sunY, 0, sunX, sunY, width * 0.38], [
+    [0, "rgba(255,190,100,0.16)"],
+    [1, "rgba(255,190,100,0)"],
+  ]);
   ctx.fillStyle = bloom;
   ctx.fillRect(0, 0, width, height);
 
@@ -897,13 +978,20 @@ function drawSky(ctx, width, height, time) {
   }
 }
 
-function drawLava(ctx, width, height, time) {
+function drawLava(ctx, width, height, time, cache) {
   ctx.fillStyle = "#060506";
   ctx.fillRect(0, 0, width, height);
 
-  const ambient = ctx.createRadialGradient(width * 0.5, height * 0.48, 0, width * 0.5, height * 0.48, width * 0.5);
-  ambient.addColorStop(0, "rgba(240,106,40,0.18)");
-  ambient.addColorStop(1, "rgba(0,0,0,0)");
+  const ambient = cachedRadialGradient(
+    ctx,
+    cache,
+    "ambient",
+    [width * 0.5, height * 0.48, 0, width * 0.5, height * 0.48, width * 0.5],
+    [
+      [0, "rgba(240,106,40,0.18)"],
+      [1, "rgba(0,0,0,0)"],
+    ]
+  );
   ctx.fillStyle = ambient;
   ctx.fillRect(0, 0, width, height);
 
@@ -921,23 +1009,28 @@ function drawLava(ctx, width, height, time) {
   const cellHeight = (height - padding * 2) / rows;
   const radius = Math.min(cellWidth, cellHeight) * 0.31;
 
+  ctx.fillStyle = "rgba(255,255,255,0.045)";
+  ctx.fill(cachedDotGridPath(cache, "lava-grid", width, height, 0.31 * 0.72));
+
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const x = padding + (col + 0.5) * cellWidth;
       const y = padding + (row + 0.5) * cellHeight;
       let heat = 0;
-      blobs.forEach((blob) => {
+      for (let blobIndex = 0; blobIndex < blobs.length; blobIndex += 1) {
+        const blob = blobs[blobIndex];
         const dx = (x - blob.x) / blob.r;
         const dy = (y - blob.y) / blob.r;
-        heat = Math.max(heat, Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy)));
-      });
-
-      if (heat > 0.04) {
-        const pulse = 0.88 + 0.12 * Math.sin(time * 2 + col * 0.7 + row * 0.4);
-        ctx.fillStyle = `rgba(255, ${Math.round(90 + 125 * heat)}, ${Math.round(30 + 55 * heat)}, ${(0.18 + 0.82 * heat) * pulse})`;
-      } else {
-        ctx.fillStyle = "rgba(255,255,255,0.045)";
+        const distSq = dx * dx + dy * dy;
+        if (distSq < 1) {
+          const candidate = 1 - Math.sqrt(distSq);
+          if (candidate > heat) heat = candidate;
+        }
       }
+      if (heat <= 0.04) continue;
+
+      const pulse = 0.88 + 0.12 * Math.sin(time * 2 + col * 0.7 + row * 0.4);
+      ctx.fillStyle = `rgba(255, ${Math.round(90 + 125 * heat)}, ${Math.round(30 + 55 * heat)}, ${(0.18 + 0.82 * heat) * pulse})`;
       ctx.beginPath();
       ctx.arc(x, y, radius * (0.72 + heat * 0.34), 0, Math.PI * 2);
       ctx.fill();
@@ -945,7 +1038,7 @@ function drawLava(ctx, width, height, time) {
   }
 }
 
-function drawMatrix(ctx, width, height, time) {
+function drawMatrix(ctx, width, height, time, cache) {
   ctx.fillStyle = "#030503";
   ctx.fillRect(0, 0, width, height);
 
@@ -954,38 +1047,36 @@ function drawMatrix(ctx, width, height, time) {
   const rows = 20;
   const cellWidth = (width - padding * 2) / cols;
   const cellHeight = (height - padding * 2) / rows;
-  const radius = Math.min(cellWidth, cellHeight) * 0.31;
   const characters = "01アイウエオカキクケコサシスセソタチツテト";
+  const colX = new Array(cols);
+  const colHead = new Array(cols);
+  const rowY = new Array(rows);
 
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const x = padding + (col + 0.5) * cellWidth;
-      const y = padding + (row + 0.5) * cellHeight;
-      ctx.fillStyle = "rgba(255,255,255,0.045)";
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  for (let col = 0; col < cols; col += 1) {
+    const speed = 1.6 + ((col * 7) % 5) * 0.5;
+    const offset = (col * 13 + 5) % 19;
+    colX[col] = padding + (col + 0.5) * cellWidth;
+    colHead[col] = ((time * speed + offset) % (rows + 6)) - 3;
   }
+  for (let row = 0; row < rows; row += 1) {
+    rowY[row] = padding + (row + 0.5) * cellHeight;
+  }
+
+  ctx.fillStyle = "rgba(255,255,255,0.045)";
+  ctx.fill(cachedDotGridPath(cache, "matrix-grid", width, height, 0.31));
 
   ctx.font = `${Math.max(7, Math.round(cellHeight * 0.92))}px "SF Mono", ui-monospace, monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
   for (let col = 0; col < cols; col += 1) {
-    const speed = 1.6 + ((col * 7) % 5) * 0.5;
-    const offset = (col * 13 + 5) % 19;
-    const head = ((time * speed + offset) % (rows + 6)) - 3;
-
     for (let row = 0; row < rows; row += 1) {
-      const distance = head - row;
+      const distance = colHead[col] - row;
       if (distance < 0 || distance >= 7) continue;
       const alpha = Math.pow(1 - distance / 7, 1.35);
       const character = characters[(col * 7 + row * 3 + Math.floor(time * 2.4)) % characters.length];
-      const x = padding + (col + 0.5) * cellWidth;
-      const y = padding + (row + 0.5) * cellHeight;
       ctx.fillStyle = distance < 0.8 ? `rgba(225,255,230,${alpha})` : `rgba(94,255,132,${alpha})`;
-      ctx.fillText(character, x, y);
+      ctx.fillText(character, colX[col], rowY[row]);
     }
   }
 }
@@ -1003,5 +1094,23 @@ const DRAWERS = {
 
 applyTheme(currentTheme(), false);
 initLiveScreens();
+cacheClockNodes();
 updateClocks();
-window.setInterval(updateClocks, 1000);
+scheduleClockTick();
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (clockTimer !== null) {
+      window.clearTimeout(clockTimer);
+      clockTimer = null;
+    }
+    if (canvasFrame !== null) {
+      window.cancelAnimationFrame(canvasFrame);
+      canvasFrame = null;
+    }
+    return;
+  }
+  updateClocks();
+  scheduleClockTick();
+  ensureCanvasLoop();
+});

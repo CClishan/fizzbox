@@ -56,12 +56,13 @@ public final class SystemMetrics: @unchecked Sendable {
         var busy: UInt64 = 0
         var total: UInt64 = 0
         let statesPerCPU = Int(CPU_STATE_MAX)
+        guard Int(cpuInfoCount) >= Int(cpuCount) * statesPerCPU else { return nil }
         for cpu in 0..<Int(cpuCount) {
             let base = cpu * statesPerCPU
-            let user = UInt64(cpuInfo[base + Int(CPU_STATE_USER)])
-            let system = UInt64(cpuInfo[base + Int(CPU_STATE_SYSTEM)])
-            let nice = UInt64(cpuInfo[base + Int(CPU_STATE_NICE)])
-            let idle = UInt64(cpuInfo[base + Int(CPU_STATE_IDLE)])
+            let user = UInt64(UInt32(bitPattern: cpuInfo[base + Int(CPU_STATE_USER)]))
+            let system = UInt64(UInt32(bitPattern: cpuInfo[base + Int(CPU_STATE_SYSTEM)]))
+            let nice = UInt64(UInt32(bitPattern: cpuInfo[base + Int(CPU_STATE_NICE)]))
+            let idle = UInt64(UInt32(bitPattern: cpuInfo[base + Int(CPU_STATE_IDLE)]))
             busy += user + system + nice
             total += user + system + nice + idle
         }

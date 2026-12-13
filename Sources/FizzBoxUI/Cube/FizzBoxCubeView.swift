@@ -1,9 +1,9 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Physical 1:1 Glance Box 1 hardware cube wrapping the active Work or Idle OLED screen,
-/// optional subtle pixel-grid micro-texture, and whisper-quiet hover controls.
 public struct FizzBoxCubeView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public var store: FizzBoxStore
     public var isInteractive: Bool
     public var fixedDate: Date?
@@ -18,8 +18,9 @@ public struct FizzBoxCubeView: View {
     @State private var isHoveringDock: Bool = false
     @State private var isHoverHUDVisible: Bool = false
     @State private var hoverHideTask: Task<Void, Never>?
-    @State private var hoverGaze: CGPoint?
+    @State private var gazeController = HoverGazeController()
     @State private var cloudPokeIndex: Int = 0
+    @Namespace private var glassNamespace
 
     public init(
         store: FizzBoxStore,
@@ -83,12 +84,57 @@ public struct FizzBoxCubeView: View {
         let bottomPad = hasDockSlot ? Self.dockBottomPadding(for: store.preferences.sizePreset, shadowPadding: shadowPadding) : shadowPadding
         let showDockNow = forceShowHoverDock || (isInteractive && isHoverHUDVisible)
 
+        Group {
+            if bezelStyle == .nativeGlass {
+                NativeGlassContainer(spacing: 14) {
+                    cubeStack(
+                        side: side,
+                        outerCorner: outerCorner,
+                        screenCorner: screenCorner,
+                        screenSide: screenSide,
+                        bezelStyle: bezelStyle,
+                        bottomPad: bottomPad,
+                        hasDockSlot: hasDockSlot,
+                        showDockNow: showDockNow,
+                        renderDate: renderDate,
+                        scale: scale
+                    )
+                }
+            } else {
+                cubeStack(
+                    side: side,
+                    outerCorner: outerCorner,
+                    screenCorner: screenCorner,
+                    screenSide: screenSide,
+                    bezelStyle: bezelStyle,
+                    bottomPad: bottomPad,
+                    hasDockSlot: hasDockSlot,
+                    showDockNow: showDockNow,
+                    renderDate: renderDate,
+                    scale: scale
+                )
+            }
+        }
+        .background(Color.clear)
+    }
+
+    @ViewBuilder
+    private func cubeStack(
+        side: CGFloat,
+        outerCorner: CGFloat,
+        screenCorner: CGFloat,
+        screenSide: CGFloat,
+        bezelStyle: BezelStyle,
+        bottomPad: CGFloat,
+        hasDockSlot: Bool,
+        showDockNow: Bool,
+        renderDate: Date,
+        scale: CGFloat
+    ) -> some View {
         VStack(spacing: 0) {
             ZStack {
-                // Physical hardware chassis
                 hardwareChassis(side: side, outerCorner: outerCorner, bezelStyle: bezelStyle)
 
-                // Recessed inner OLED glass lip (opaque hardware bezels only)
                 if bezelStyle != .framelessGlass && bezelStyle != .nativeGlass {
                     RoundedRectangle(cornerRadius: screenCorner + 2.5, style: .continuous)
                         .fill(GlancePalette.pureBlack)
@@ -108,18 +154,17 @@ public struct FizzBoxCubeView: View {
                         )
                 }
 
-                // Active screen content
                 activeScreen(now: renderDate, screenSide: screenSide)
                     .frame(width: screenSide, height: screenSide)
                     .overlay {
                         if store.preferences.showPixelGridOverlay && bezelStyle != .nativeGlass {
                             OLEDMicroGridOverlay()
+                                .drawingGroup()
                                 .allowsHitTesting(false)
                         }
                     }
                     .overlay {
                         if bezelStyle != .nativeGlass {
-                            // Subtle glass reflection sheen at very top edge
                             RoundedRectangle(cornerRadius: screenCorner, style: .continuous)
                                 .stroke(
                                     LinearGradient(
@@ -145,7 +190,6 @@ public struct FizzBoxCubeView: View {
                         }
                     }
 
-                // Frameless glass hairline rim
                 if store.preferences.bezelStyle == .framelessGlass {
                     RoundedRectangle(cornerRadius: screenCorner, style: .continuous)
                         .stroke(Color.white.opacity(0.16), lineWidth: 0.75)
@@ -160,50 +204,85 @@ public struct FizzBoxCubeView: View {
                 guard isInteractive else { return }
                 isHoveringCube = hovering
                 if !hovering {
-                    hoverGaze = nil
+                    gazeController.gaze = nil
                 }
                 updateHoverVisibility()
             }
             .onContinuousHover { phase in
-                guard isInteractive else { return }
+                guard isInteractive, isOctopusGazeActive else { return }
                 switch phase {
                 case .active(let location):
                     let nx = max(-1.0, min(1.0, (location.x / side) * 2.0 - 1.0))
                     let ny = max(-1.0, min(1.0, (location.y / side) * 2.0 - 1.0))
-                    hoverGaze = CGPoint(x: nx, y: ny)
+                    gazeController.gaze = CGPoint(x: nx, y: ny)
                 case .ended:
-                    hoverGaze = nil
+                    gazeController.gaze = nil
                 }
             }
 
-            // Below-cube hover control dock tray (click-through when idle)
             if hasDockSlot {
                 ZStack(alignment: .top) {
                     if showDockNow {
-                        VStack(spacing: 0) {
-                            Spacer(minLength: max(4, 7 * scale))
-                            hoverHUD(scale: scale)
-                            Spacer(minLength: 2)
+                        glassDockChrome {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: max(4, 7 * scale))
+                                hoverHUD(scale: scale)
+                                Spacer(minLength: 2)
+                            }
+                            .frame(width: min(side, max(142, side * 0.94)), height: bottomPad)
+                            .contentShape(Rectangle())
+                            .onHover { hovering in
+                                guard isInteractive else { return }
+                                isHoveringDock = hovering
+                                updateHoverVisibility()
+                            }
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                         }
-                        .frame(width: min(side, max(142, side * 0.94)), height: bottomPad)
-                        .contentShape(Rectangle())
-                        .onHover { hovering in
-                            guard isInteractive else { return }
-                            isHoveringDock = hovering
-                            updateHoverVisibility()
-                        }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
                 .frame(width: side + shadowPadding * 2, height: bottomPad)
                 .allowsHitTesting(showDockNow && isInteractive)
-                .animation(.easeOut(duration: 0.16), value: showDockNow)
+                .animation(
+                    reduceMotion
+                        ? nil
+                        : (bezelStyle == .nativeGlass
+                            ? .spring(response: 0.28, dampingFraction: 0.82)
+                            : .easeOut(duration: 0.16)),
+                    value: showDockNow
+                )
             } else {
                 Spacer()
                     .frame(height: shadowPadding)
             }
         }
-        .background(Color.clear)
+    }
+
+    @ViewBuilder
+    private func glassDockChrome<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        if #available(macOS 26.0, *),
+           store.preferences.bezelStyle == .nativeGlass,
+           isInteractive,
+           fixedDate == nil {
+            content()
+                .glassEffectID("hover-dock", in: glassNamespace)
+                .glassEffectTransition(.materialize)
+        } else {
+            content()
+        }
+    }
+
+    private var isOctopusGazeActive: Bool {
+        store.preferences.heroIndicatorStyle == .octopus
+            && store.preferences.workTheme == .glanceCard
+            && !store.snapshot.isIdle
+            && store.preferences.pinnedIdleTheme == nil
+            && store.isCubeVisible
+            && store.isDisplayAwake
+    }
+
+    private var activeStatusAccent: Color? {
+        guard !store.snapshot.isIdle, store.preferences.pinnedIdleTheme == nil else { return nil }
+        return store.snapshot.activeSession?.status.accentColor
     }
 
     private func updateHoverVisibility() {
@@ -315,15 +394,18 @@ public struct FizzBoxCubeView: View {
         case .nativeGlass:
             NativeGlassSurface(
                 cornerRadius: outerCorner,
+                statusAccent: activeStatusAccent,
                 isLiveInteractive: isInteractive && fixedDate == nil,
-                tintOpacity: 0.28
+                tintOpacity: 0.20,
+                style: .clear,
+                isHovered: isHoveringCube
             )
         }
     }
 
     @ViewBuilder
     private func activeScreen(now: Date, screenSide: CGFloat) -> some View {
-        let isLive = isInteractive && fixedDate == nil
+        let isLive = isInteractive && fixedDate == nil && store.isCubeVisible && store.isDisplayAwake
         let isGlass = store.preferences.bezelStyle == .nativeGlass
 
         if store.snapshot.isIdle || store.preferences.pinnedIdleTheme != nil {
@@ -355,7 +437,7 @@ public struct FizzBoxCubeView: View {
                     isLiveAnimated: isLive,
                     forceFlipSide: forceFlipSide,
                     phaseOverride: phaseOverride,
-                    gaze: isInteractive ? hoverGaze : nil,
+                    gazeSource: isInteractive ? gazeController : nil,
                     octopusActionTrigger: isInteractive ? store.octopusActionTrigger : nil,
                     onPokeOctopus: isInteractive ? { cycleHeroPoke() } : nil
                 )
@@ -446,7 +528,10 @@ public struct FizzBoxCubeView: View {
         .padding(.vertical, 3 * s)
         .background {
             if isGlass {
-                NativeGlassCapsuleBackground(isLiveInteractive: isInteractive && fixedDate == nil)
+                NativeGlassCapsuleBackground(
+                    statusAccent: activeStatusAccent,
+                    isLiveInteractive: isInteractive && fixedDate == nil
+                )
             } else {
                 Capsule()
                     .fill(Color(hex: 0x131419).opacity(0.92))
@@ -468,19 +553,30 @@ public struct FizzBoxCubeView: View {
         helpText: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        let isGlass = store.preferences.bezelStyle == .nativeGlass
+        let button = Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: iconSize, weight: .semibold))
                 .foregroundStyle(isHighlighted ? GlancePalette.allSetLime : GlancePalette.creamInk.opacity(0.92))
+                .shadow(color: .black.opacity(isGlass ? 0.40 : 0), radius: 1.2, x: 0, y: 0.5)
                 .frame(width: side, height: side)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(helpText)
+
+        if isGlass {
+            button.nativeGlassInteractiveCircle(
+                accent: isHighlighted ? GlancePalette.allSetLime : activeStatusAccent,
+                isHighlighted: isHighlighted,
+                isLiveInteractive: isInteractive && fixedDate == nil
+            )
+        } else {
+            button
+        }
     }
 }
 
-/// Ultra-subtle hardware OLED subpixel grid micro-texture.
 private struct OLEDMicroGridOverlay: View {
     var body: some View {
         Canvas { context, size in

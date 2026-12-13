@@ -1,9 +1,9 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Signature 8-petal rounded asterisk flower (`✳️` style from Glance Box 1)
-/// with layered physical OLED pixel-lamp bloom, rotation on `.onIt`, and breathing pulse.
 public struct AsteriskSpinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     public let status: AgentStatus
     public var size: CGFloat = 34
     public var phaseOverride: Double? = nil
@@ -28,8 +28,8 @@ public struct AsteriskSpinner: View {
         Group {
             if let phaseOverride {
                 renderFlower(phase: phaseOverride)
-            } else if isLiveAnimated && shouldAnimate {
-                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
+            } else if isLiveAnimated && shouldAnimate && !reduceMotion {
+                TimelineView(.animation(minimumInterval: frameInterval)) { context in
                     let t = context.date.timeIntervalSinceReferenceDate
                     renderFlower(phase: t)
                 }
@@ -38,6 +38,10 @@ public struct AsteriskSpinner: View {
             }
         }
         .frame(width: size, height: size)
+    }
+
+    private var frameInterval: Double {
+        status == .onIt || status == .teamWork ? 1.0 / 60.0 : 1.0 / 30.0
     }
 
     private var shouldAnimate: Bool {
@@ -69,7 +73,6 @@ public struct AsteriskSpinner: View {
 
         ZStack {
             if showBloom {
-                // Outer atmospheric OLED phosphor halo
                 Circle()
                     .fill(
                         RadialGradient(
@@ -86,7 +89,6 @@ public struct AsteriskSpinner: View {
                     .frame(width: size * 1.65, height: size * 1.65)
                     .allowsHitTesting(false)
 
-                // Tighter warm lamp core bloom
                 Circle()
                     .fill(
                         RadialGradient(
@@ -124,7 +126,6 @@ public struct AsteriskSpinner: View {
                     flower.addLine(to: outerEnd)
                 }
 
-                // Soft underglow stroke
                 if showBloom {
                     context.drawLayer { layer in
                         layer.addFilter(.blur(radius: max(1.5, size * 0.07)))
@@ -136,14 +137,12 @@ public struct AsteriskSpinner: View {
                     }
                 }
 
-                // Crisp physical petals
                 context.stroke(
                     flower,
                     with: .color(baseColor),
                     style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
                 )
 
-                // Subtle specular center hub
                 let hubRadius = strokeWidth * 0.55
                 let hubRect = CGRect(
                     x: center.x - hubRadius,

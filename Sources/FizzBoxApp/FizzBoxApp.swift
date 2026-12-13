@@ -50,16 +50,36 @@ struct FizzBoxApp: App {
         FizzBoxAppDelegate.sharedRuntime
     }
 
+    private var popoverAccent: Color? {
+        if runtime.store.snapshot.needsAttentionCount > 0 {
+            return GlancePalette.yourTurnCoral
+        }
+        return runtime.store.snapshot.activeSession?.status.accentColor
+    }
+
     var body: some Scene {
         MenuBarExtra {
             VStack(spacing: 0) {
                 MenuBarPopoverView(
                     store: runtime.store,
                     onToggleCube: { runtime.panelController.toggle() },
-                    onSnapToBottomCenter: { runtime.panelController.snapToBottomCenter() }
+                    onSnapToBottomCenter: { runtime.panelController.snapToBottomCenter() },
+                    usesOwnBackdrop: false
                 )
 
-                Divider().overlay(Color.white.opacity(0.08))
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.04),
+                                Color.white.opacity(0.16),
+                                Color.white.opacity(0.04)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(height: 0.75)
 
                 HStack {
                     Text("端口 \(runtime.store.snapshot.serverPort)")
@@ -68,16 +88,24 @@ struct FizzBoxApp: App {
 
                     Spacer()
 
-                    Button("退出 FizzBox") {
+                    Button {
                         NSApp.terminate(nil)
+                    } label: {
+                        NativeGlassChip(cornerRadius: 9) {
+                            Text("退出 FizzBox")
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundStyle(GlancePalette.mutedCreamInk)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 5)
+                        }
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(GlancePalette.mutedCreamInk)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(Color(hex: 0x0D0E12))
+            }
+            .background {
+                NativeGlassPopoverBackdrop(statusAccent: popoverAccent)
             }
             .preferredColorScheme(.dark)
         } label: {

@@ -287,7 +287,17 @@ public struct FizzBoxSnapshot: Codable, Sendable, Equatable {
     }
 
     public var workingCount: Int {
-        sessions.filter { $0.status == .onIt }.count
+        sessions.filter { $0.status == .onIt || $0.status == .teamWork }.count
+    }
+
+    public func hasSameDisplayState(as other: FizzBoxSnapshot) -> Bool {
+        sessions == other.sessions
+            && selectedSessionID == other.selectedSessionID
+            && preferences == other.preferences
+            && stats == other.stats
+            && serverPort == other.serverPort
+            && lanURL == other.lanURL
+            && pairingCode == other.pairingCode
     }
 
     public var needsAttentionCount: Int {

@@ -11,6 +11,7 @@ public struct GlanceCardView: View {
     public var forceFlipSide: Bool?
     public var phaseOverride: Double?
     public var gaze: CGPoint?
+    public var gazeSource: HoverGazeController?
     public var octopusActionTrigger: OctopusActionTrigger?
     public var onPokeOctopus: (() -> Void)?
 
@@ -23,6 +24,7 @@ public struct GlanceCardView: View {
         forceFlipSide: Bool? = nil,
         phaseOverride: Double? = nil,
         gaze: CGPoint? = nil,
+        gazeSource: HoverGazeController? = nil,
         octopusActionTrigger: OctopusActionTrigger? = nil,
         onPokeOctopus: (() -> Void)? = nil
     ) {
@@ -34,6 +36,7 @@ public struct GlanceCardView: View {
         self.forceFlipSide = forceFlipSide
         self.phaseOverride = phaseOverride
         self.gaze = gaze
+        self.gazeSource = gazeSource
         self.octopusActionTrigger = octopusActionTrigger
         self.onPokeOctopus = onPokeOctopus
     }
@@ -62,11 +65,11 @@ public struct GlanceCardView: View {
                 if let forceFlipSide {
                     darkCardBody(side: side, scale: s, showBackAllow: forceFlipSide, cursorPhase: 0.4)
                 } else if isLiveAnimated {
-                    TimelineView(.periodic(from: now, by: 0.25)) { context in
+                    TimelineView(.periodic(from: now, by: 3.5)) { context in
                         let t = context.date.timeIntervalSinceReferenceDate
                         let showBack = Int(floor(t / 3.5)) % 2 == 1
                         darkCardBody(side: side, scale: s, showBackAllow: showBack, cursorPhase: t)
-                            .animation(.easeInOut(duration: 0.35), value: showBack)
+                            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: showBack)
                     }
                 } else {
                     let t = now.timeIntervalSinceReferenceDate
@@ -79,27 +82,50 @@ public struct GlanceCardView: View {
         }
     }
 
-    // MARK: - Full-Orange Alert Card
-
     @ViewBuilder
     private func fullOrangeBody(side: CGFloat, scale s: CGFloat) -> some View {
         let pad = 14 * s
         let contentWidth = max(40, side - pad * 2)
         let isGlass = preferences.bezelStyle == .nativeGlass
-        let tagText = (session.projectName?.isEmpty == false ? session.projectName! : session.agent.shortTag)
+        let tagText = (session.projectName.flatMap { $0.isEmpty ? nil : $0 } ?? session.agent.shortTag)
             .uppercased()
 
         ZStack {
             LinearGradient(
                 colors: [
-                    Color(hex: 0xF57230),
-                    GlancePalette.fullOrangeBackground,
-                    Color(hex: 0xE6601F)
+                    Color(hex: 0xF57230).opacity(isGlass ? 0.68 : 1.0),
+                    GlancePalette.fullOrangeBackground.opacity(isGlass ? 0.73 : 1.0),
+                    Color(hex: 0xE6601F).opacity(isGlass ? 0.78 : 1.0)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            .opacity(isGlass ? 0.80 : 1.0)
+
+            if isGlass {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.14),
+                        Color(hex: 0xFFD9B8).opacity(0.06),
+                        .clear
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 52)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .allowsHitTesting(false)
+
+                RadialGradient(
+                    colors: [
+                        Color(hex: 0xFFE7CC).opacity(0.18),
+                        .clear
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.18),
+                    startRadius: 1,
+                    endRadius: max(80, side * 0.72)
+                )
+                    .allowsHitTesting(false)
+            }
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6 * s) {
@@ -107,7 +133,8 @@ public struct GlanceCardView: View {
                         agent: session.agent,
                         orchestratedByT3: session.orchestratedByT3,
                         size: 14 * s,
-                        monochromeInk: GlancePalette.fullOrangeInk
+                        monochromeInk: GlancePalette.fullOrangeInk,
+                        isGlassBackdrop: isGlass
                     )
 
                     Text(tagText)
@@ -118,10 +145,19 @@ public struct GlanceCardView: View {
 
                     Spacer(minLength: 4 * s)
 
-                    Text(GlancePalette.formattedClock(now))
-                        .font(GlancePalette.monoFont(size: 10.5 * s, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(GlancePalette.fullOrangeInk.opacity(0.84))
+                    if isLiveAnimated {
+                        TimelineView(.everyMinute) { context in
+                            Text(GlancePalette.formattedClock(context.date))
+                                .font(GlancePalette.monoFont(size: 10.5 * s, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(GlancePalette.fullOrangeInk.opacity(0.84))
+                        }
+                    } else {
+                        Text(GlancePalette.formattedClock(now))
+                            .font(GlancePalette.monoFont(size: 10.5 * s, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(GlancePalette.fullOrangeInk.opacity(0.84))
+                    }
                 }
 
                 Spacer(minLength: 2 * s)
@@ -152,7 +188,7 @@ public struct GlanceCardView: View {
                         color: GlancePalette.fullOrangeInk,
                         width: max(2, 2.3 * s),
                         height: 13.5 * s,
-                        isLiveAnimated: isLiveAnimated
+                        isLiveAnimated: isLiveAnimated && !reduceMotion
                     )
                     .padding(.bottom, 1.5 * s)
                 }
@@ -162,8 +198,6 @@ public struct GlanceCardView: View {
         }
         .frame(width: side, height: side)
     }
-
-    // MARK: - Signature Dark Card
 
     @ViewBuilder
     private func darkCardBody(side: CGFloat, scale s: CGFloat, showBackAllow: Bool, cursorPhase: Double) -> some View {
@@ -178,7 +212,6 @@ public struct GlanceCardView: View {
                 GlancePalette.oledBlack
             }
 
-            // Subtle ambient OLED/glass phosphor lamp bloom behind hero region
             RadialGradient(
                 colors: [
                     session.status.accentColor.opacity(showBackAllow ? 0.16 : (isGlass ? 0.22 : 0.11)),
@@ -189,6 +222,19 @@ public struct GlanceCardView: View {
                 startRadius: 2 * s,
                 endRadius: 96 * s
             )
+
+            if isGlass {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color(hex: 0x060810).opacity(0.10), location: 0.0),
+                        .init(color: Color(hex: 0x060810).opacity(0.16), location: 0.52),
+                        .init(color: Color(hex: 0x060810).opacity(0.20), location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .allowsHitTesting(false)
+            }
 
             VStack(alignment: .leading, spacing: 0) {
                 topBar(scale: s)
@@ -209,7 +255,8 @@ public struct GlanceCardView: View {
                     footerContent(scale: s, contentWidth: contentWidth)
                 }
             }
-            .shadow(color: .black.opacity(isGlass ? 0.34 : 0.0), radius: 2, x: 0, y: 1)
+            .shadow(color: .black.opacity(isGlass ? 0.46 : 0.0), radius: 1.2, x: 0, y: 1)
+            .shadow(color: .black.opacity(isGlass ? 0.28 : 0.0), radius: 5, x: 0, y: 2)
             .frame(width: contentWidth, alignment: .leading)
             .padding(pad)
         }
@@ -218,11 +265,13 @@ public struct GlanceCardView: View {
 
     @ViewBuilder
     private func topBar(scale s: CGFloat) -> some View {
+        let isGlass = preferences.bezelStyle == .nativeGlass
         HStack(spacing: 6 * s) {
             AgentIconView(
                 agent: session.agent,
                 orchestratedByT3: session.orchestratedByT3,
-                size: 14.5 * s
+                size: 14.5 * s,
+                isGlassBackdrop: isGlass
             )
 
             statusPhraseView(scale: s)
@@ -239,7 +288,6 @@ public struct GlanceCardView: View {
 
     @ViewBuilder
     private func statusPhraseView(scale s: CGFloat) -> some View {
-        let dur = session.formattedDuration(at: now)
         switch (session.status, session.activeSubagentSummary) {
         case (.teamWork, let summary?):
             Text(summary)
@@ -247,29 +295,60 @@ public struct GlanceCardView: View {
                 .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
                 .monospacedDigit()
         case (.allSet, _), (.checkIn, _):
-            HStack(spacing: 3 * s) {
+            durationPhrase(scale: s, isTook: true)
+        default:
+            durationPhrase(scale: s, isTook: false)
+        }
+    }
+
+    @ViewBuilder
+    private func durationPhrase(scale s: CGFloat, isTook: Bool) -> some View {
+        if isLiveAnimated {
+            TimelineView(.everyMinute) { context in
+                durationPhraseText(date: context.date, scale: s, isTook: isTook)
+            }
+        } else {
+            durationPhraseText(date: now, scale: s, isTook: isTook)
+        }
+    }
+
+    @ViewBuilder
+    private func durationPhraseText(date: Date, scale s: CGFloat, isTook: Bool) -> some View {
+        let dur = session.formattedDuration(at: date)
+        HStack(spacing: 3 * s) {
+            if isTook {
                 Text("took")
                     .foregroundStyle(GlancePalette.slateTimePhrase)
                 Text(dur)
                     .foregroundStyle(GlancePalette.creamInk.opacity(0.9))
-            }
-            .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
-            .monospacedDigit()
-        default:
-            HStack(spacing: 3 * s) {
+            } else {
                 Text(dur)
                     .foregroundStyle(GlancePalette.creamInk.opacity(0.92))
                 Text("so far")
                     .foregroundStyle(GlancePalette.slateTimePhrase)
             }
-            .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
-            .monospacedDigit()
         }
+        .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
+        .monospacedDigit()
+    }
+
+    public static func visiblePagerSlice(
+        sessions: [AgentSession],
+        activeID: String?,
+        maxVisible: Int = 5
+    ) -> [AgentSession] {
+        guard !sessions.isEmpty else { return [] }
+        let limit = max(1, min(maxVisible, sessions.count))
+        if sessions.count <= limit { return sessions }
+        let activeIndex = sessions.firstIndex { $0.id == activeID } ?? 0
+        let start = max(0, min(activeIndex - limit / 2, sessions.count - limit))
+        return Array(sessions[start..<(start + limit)])
     }
 
     @ViewBuilder
     private func pagerDots(scale s: CGFloat) -> some View {
-        let visibleSessions = Array(allSessions.prefix(5))
+        let visibleSessions = Self.visiblePagerSlice(sessions: allSessions, activeID: session.id)
+        let isGlass = preferences.bezelStyle == .nativeGlass
         HStack(spacing: 4 * s) {
             ForEach(visibleSessions) { item in
                 let isCurrent = item.id == session.id
@@ -284,6 +363,25 @@ public struct GlanceCardView: View {
                     .shadow(
                         color: isOtherUrgent ? GlancePalette.yourTurnCoral.opacity(0.85) : .clear,
                         radius: isOtherUrgent ? 3 * s : 0
+                    )
+            }
+        }
+        .padding(.horizontal, isGlass ? 4.5 * s : 0)
+        .padding(.vertical, isGlass ? 3 * s : 0)
+        .background {
+            if isGlass {
+                Capsule()
+                    .fill(Color.black.opacity(0.22))
+                    .overlay(
+                        Capsule()
+                            .stroke(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.32), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.5
+                            )
                     )
             }
         }
@@ -342,9 +440,10 @@ public struct GlanceCardView: View {
                 palette: preferences.octopusPalette,
                 size: (compact ? 44.0 : 52.0) * scale,
                 gaze: count > 0 ? CGPoint(x: 0, y: 1) : gaze,
+                gazeSource: gazeSource,
                 actionTrigger: octopusActionTrigger,
                 phaseOverride: phaseOverride,
-                isLiveAnimated: isLiveAnimated && (count == 0 || !reduceMotion),
+                isLiveAnimated: isLiveAnimated && !reduceMotion,
                 onPoke: onPokeOctopus
             )
 
@@ -410,6 +509,7 @@ public struct GlanceCardView: View {
 
     @ViewBuilder
     private func allowBackContent(scale s: CGFloat, contentWidth: CGFloat) -> some View {
+        let isGlass = preferences.bezelStyle == .nativeGlass
         VStack(alignment: .leading, spacing: 8 * s) {
             HStack(alignment: .center, spacing: 6 * s) {
                 Text("allow.")
@@ -428,9 +528,10 @@ public struct GlanceCardView: View {
                         size: 26 * s,
                         isAllowSide: true,
                         gaze: gaze,
+                        gazeSource: gazeSource,
                         actionTrigger: octopusActionTrigger,
                         phaseOverride: phaseOverride,
-                        isLiveAnimated: isLiveAnimated,
+                        isLiveAnimated: isLiveAnimated && !reduceMotion,
                         onPoke: onPokeOctopus
                     )
                     .padding(.trailing, 2 * s)
@@ -448,7 +549,7 @@ public struct GlanceCardView: View {
                         size: 36 * s,
                         palette: preferences.cloudPalette,
                         phaseOverride: phaseOverride,
-                        isLiveAnimated: isLiveAnimated,
+                        isLiveAnimated: isLiveAnimated && !reduceMotion,
                         actionTrigger: octopusActionTrigger,
                         onPoke: onPokeOctopus
                     )
@@ -459,21 +560,64 @@ public struct GlanceCardView: View {
 
             if let summary = session.promptSummary?.trimmingCharacters(in: .whitespacesAndNewlines),
                !summary.isEmpty {
-                Text(summary)
+                let summaryText = Text(summary)
                     .font(GlancePalette.uiFont(size: 13 * s, weight: .semibold))
                     .foregroundStyle(GlancePalette.creamInk)
                     .lineSpacing(2.5 * s)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
-                    .frame(width: contentWidth, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if isGlass {
+                    summaryText
+                        .frame(width: max(20, contentWidth - 14 * s), alignment: .leading)
+                        .padding(.horizontal, 7 * s)
+                        .padding(.vertical, 6 * s)
+                        .background {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(hex: 0x070A12).opacity(0.28))
+                                .overlay(
+                                    LinearGradient(
+                                        colors: [Color.white.opacity(0.12), .clear],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                    .frame(height: 12)
+                                    .frame(maxHeight: .infinity, alignment: .top)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color.white.opacity(0.26),
+                                                    Color(hex: 0xBAE6FD).opacity(0.10),
+                                                    Color.white.opacity(0.04)
+                                                ],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            ),
+                                            lineWidth: 0.75
+                                        )
+                                )
+                        }
+                        .frame(width: contentWidth, alignment: .leading)
+                } else {
+                    summaryText
+                        .frame(width: contentWidth, alignment: .leading)
+                }
             }
 
             Spacer(minLength: 4 * s)
 
             Text(session.title)
                 .font(GlancePalette.uiFont(size: 11 * s, weight: .medium))
-                .foregroundStyle(GlancePalette.mutedCreamInk.opacity(0.74))
+                .foregroundStyle(
+                    isGlass
+                        ? GlancePalette.creamInk.opacity(0.78)
+                        : GlancePalette.mutedCreamInk.opacity(0.74)
+                )
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(width: contentWidth, alignment: .leading)
@@ -489,7 +633,11 @@ public struct GlanceCardView: View {
                !projectName.isEmpty {
                 Text(projectName)
                     .font(GlancePalette.monoFont(size: 9.5 * s, weight: .medium))
-                    .foregroundStyle(GlancePalette.slateTimePhrase.opacity(0.9))
+                    .foregroundStyle(
+                        preferences.bezelStyle == .nativeGlass
+                            ? GlancePalette.creamInk.opacity(0.72)
+                            : GlancePalette.slateTimePhrase.opacity(0.9)
+                    )
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(width: contentWidth, alignment: .leading)

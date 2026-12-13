@@ -1,6 +1,5 @@
 import Foundation
 
-/// Self-contained single-file HTML/CSS/JS dark OLED 1:1 Glance display for iPhone/iPad via LAN mirror.
 public enum MobileMirrorHTML {
     private static let mascotOutline = {
         let motion = OctopusMotionLibrary.shared
@@ -96,8 +95,40 @@ public enum MobileMirrorHTML {
     .cube-shell[data-bezel="nativeGlass"] {
       padding: 4px;
       border-radius: 16.5%;
-      background: linear-gradient(150deg, #242730, #131419 75%);
-      box-shadow: inset 0 0 0 1px #ffffff26, 0 10px 24px #0008;
+      background:
+        linear-gradient(150deg, #2a2d38 0%, #171921 48%, #0d0e13 100%);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      box-shadow:
+        inset 0 1px 0 #ffffff59,
+        inset 0 -1px 0 #ffffff14,
+        inset 1px 0 0 #c9d8ff1f,
+        inset -1px 0 0 #ffd9f31a,
+        0 0 0 1px #ffffff1f,
+        0 18px 44px #000a,
+        0 2px 8px #0009;
+    }
+
+    .cube-shell[data-bezel="nativeGlass"]::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: conic-gradient(from 210deg, #ffffff08, #cfe0ff8c, #ffffff1f, #ffd6f066, #ffffff08);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .cube-shell[data-bezel="nativeGlass"]::after {
+      content: "";
+      position: absolute;
+      inset: 2%;
+      border-radius: inherit;
+      background: linear-gradient(115deg, #ffffff2b 0%, #ffffff08 18%, transparent 42%);
+      pointer-events: none;
     }
 
     .cube-screen {
@@ -524,8 +555,10 @@ public enum MobileMirrorHTML {
       margin-top: 12px;
       padding: 1px 5px;
       border-radius: 999px;
-      background: #121318;
-      box-shadow: inset 0 0 0 1px #ffffff14;
+      background: #ffffff12;
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      box-shadow: inset 0 1px 0 #ffffff30, inset 0 0 0 1px #ffffff17, 0 8px 22px #0007;
     }
 
     .btn {
@@ -694,9 +727,17 @@ public enum MobileMirrorHTML {
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
     let ws = null;
     let reconnectTimer = null;
+    let reconnectDelay = 1000;
+    let clockTimer = null;
+    let flipTimer = null;
+    let weatherLastFrame = 0;
+    let weatherWells = null;
+    let weatherWellsKey = '';
     let editingPairing = false;
     let pairingRejected = false;
-    let pairingCode = new URLSearchParams(location.search).get('code') || localStorage.getItem('fizzbox_code') || '';
+    const initialQuery = new URLSearchParams(location.search);
+    let pairingCode = initialQuery.get('code') || localStorage.getItem('fizzbox_code') || '';
+    if (initialQuery.has('code')) history.replaceState(null, '', location.pathname + location.hash);
 
     const shellEl = document.getElementById('cubeTap');
     const screenEl = document.getElementById('screen');
@@ -824,8 +865,10 @@ public enum MobileMirrorHTML {
     function formatDuration(session) {
       let secs = session.durationSeconds;
       if (secs == null || !['all_set', 'check_in'].includes(session.status)) {
-        const start = session.startedAt ? new Date(session.startedAt).getTime() : Date.now();
-        const end = session.completedAt ? new Date(session.completedAt).getTime() : Date.now();
+        const startMs = session.startedAt ? new Date(session.startedAt).getTime() : Date.now();
+        const endMs = session.completedAt ? new Date(session.completedAt).getTime() : Date.now();
+        const start = Number.isFinite(startMs) ? startMs : Date.now();
+        const end = Number.isFinite(endMs) ? endMs : Date.now();
         secs = Math.max(0, Math.floor((end - start) / 1000));
       }
       if (secs < 60) return '<1m';
@@ -901,7 +944,7 @@ public enum MobileMirrorHTML {
 
       if (isWeather) {
         const urgent = list.filter(s => URGENT.includes(s.status)).length;
-        const working = list.filter(s => s.status === 'on_it').length;
+        const working = list.filter(s => s.status === 'on_it' || s.status === 'team_work').length;
         const label = urgent ? `${urgent} ask you` : working ? `${working} working` : 'all quiet';
         updateMarkup(topBarEl, `<div class="top-left"><div class="asterisk-wrap" style="--lamp:12" aria-hidden="true">${asteriskSVG(urgent ? ACCENTS.your_turn : ACCENTS.on_it, '')}</div><span style="color:${urgent ? 'var(--your-turn)' : 'var(--on-it)'}">${label}</span></div>`);
         updateMarkup(mainEl, '');
@@ -963,8 +1006,44 @@ public enum MobileMirrorHTML {
       }
     }
 
+    function canFlipActive() {
+      const sess = activeSession();
+      if (!sess) return false;
+      const theme = displayTheme();
+      if (theme === 'clock' || theme === 'weather') return false;
+      if (sess.status !== 'your_turn') return false;
+      if (state.preferences.alertCardStyle === 'fullOrange') return false;
+      return Boolean(sess.promptSummary && sess.promptSummary.trim().length);
+    }
+
+    function scheduleFlip() {
+      clearTimeout(flipTimer);
+      flipTimer = null;
+      if (!canFlipActive() || document.hidden) return;
+      const delay = 3500 - (Date.now() % 3500) + 20;
+      flipTimer = setTimeout(() => {
+        render();
+        scheduleFlip();
+      }, delay);
+    }
+
+    function scheduleClockTick() {
+      clearTimeout(clockTimer);
+      const now = new Date();
+      const delay = 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 30;
+      clockTimer = setTimeout(() => {
+        render();
+        scheduleClockTick();
+      }, delay);
+    }
+
     function drawWeatherLoop(ts) {
       if (!document.hidden) {
+        if (ts - weatherLastFrame < 33) {
+          weatherFrame = requestAnimationFrame(drawWeatherLoop);
+          return;
+        }
+        weatherLastFrame = ts;
         const rect = weatherCanvas.getBoundingClientRect();
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         if (weatherCanvas.width !== Math.floor(rect.width * dpr)) {
@@ -981,19 +1060,36 @@ public enum MobileMirrorHTML {
         const r = Math.min(cw, ch) * 0.31;
         const phase = reduceMotion.matches ? 0 : ts / 1000;
 
+        const wellsKey = `${w}x${h}x${cols}x${rows}`;
+        if (weatherWellsKey !== wellsKey || weatherWells === null) {
+          const wells = new Path2D();
+          for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < cols; col++) {
+              const cx = (col + 0.5) * cw;
+              const cy = (row + 0.5) * ch;
+              wells.moveTo(cx + r, cy);
+              wells.arc(cx, cy, r, 0, Math.PI * 2);
+            }
+          }
+          weatherWells = wells;
+          weatherWellsKey = wellsKey;
+        }
+
+        const heads = new Array(cols);
+        for (let col = 0; col < cols; col++) {
+          const speed = 5.0 + ((col * 7) % 5) * 1.3;
+          const offset = ((col * 13 + 5) % 19) * 1.1;
+          heads[col] = ((phase * speed + offset) % 22) - 2;
+        }
+
+        ctx.fillStyle = 'rgba(255,255,255,0.045)';
+        ctx.fill(weatherWells);
+
         for (let row = 0; row < rows; row++) {
           for (let col = 0; col < cols; col++) {
             const cx = (col + 0.5) * cw;
             const cy = (row + 0.5) * ch;
-            ctx.fillStyle = 'rgba(255,255,255,0.045)';
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI * 2);
-            ctx.fill();
-
-            const speed = 5.0 + ((col * 7) % 5) * 1.3;
-            const offset = ((col * 13 + 5) % 19) * 1.1;
-            const headY = ((phase * speed + offset) % 22) - 2;
-            const dist = headY - row;
+            const dist = heads[col] - row;
             if (dist >= 0 && dist <= 4.2) {
               const alpha = Math.pow(1 - dist / 4.2, 1.3);
               ctx.fillStyle = dist < 0.9 ? `rgba(107, 228, 255, ${alpha})` : `rgba(98, 123, 255, ${alpha})`;
@@ -1044,10 +1140,12 @@ public enum MobileMirrorHTML {
       }
       state = { ...snapshot, preferences: payload.preferences ?? snapshot.preferences ?? {} };
       render();
+      scheduleFlip();
     }
 
     async function pollState() {
       if (!pairingCode || editingPairing || pairingRejected) return;
+      if (ws?.readyState === WebSocket.OPEN) return;
       const code = pairingCode;
       try {
         const res = await fetch(`/api/state?code=${encodeURIComponent(code)}`);
@@ -1088,6 +1186,7 @@ public enum MobileMirrorHTML {
       ws = socket;
       socket.onopen = () => {
         if (socket !== ws || editingPairing) return;
+        reconnectDelay = 1000;
         showPairing(false);
         connStatusEl.textContent = '';
       };
@@ -1102,7 +1201,8 @@ public enum MobileMirrorHTML {
       socket.onclose = () => {
         if (socket !== ws) return;
         ws = null;
-        reconnectTimer = setTimeout(connectWS, 3000);
+        reconnectTimer = setTimeout(connectWS, reconnectDelay);
+        reconnectDelay = Math.min(15000, reconnectDelay * 2);
         pollState();
       };
     }
@@ -1115,6 +1215,7 @@ public enum MobileMirrorHTML {
       themeOverride = THEMES[(THEMES.indexOf(themeOverride) + 1) % THEMES.length];
       if (themeOverride === 'mirror') manualSessionID = null;
       render();
+      scheduleFlip();
     });
 
     if (!('wakeLock' in navigator)) {
@@ -1165,11 +1266,18 @@ public enum MobileMirrorHTML {
       if (!document.hidden) {
         pollState();
         requestWakeLock();
+        if (displayTheme() === 'weather' && weatherFrame === null) {
+          weatherLastFrame = 0;
+          weatherFrame = requestAnimationFrame(drawWeatherLoop);
+        }
+      } else if (weatherFrame !== null) {
+        cancelAnimationFrame(weatherFrame);
+        weatherFrame = null;
       }
     });
 
-    setInterval(render, 500);
-    setInterval(pollState, 4000);
+    scheduleClockTick();
+    scheduleFlip();
     render();
     if (pairingCode) {
       localStorage.setItem('fizzbox_code', pairingCode);

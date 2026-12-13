@@ -1,8 +1,6 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Night meadow pixel grass, tiny crescent moon, pixel agent characters along the grass line,
-/// and luminescent fireflies colored by each session's `AgentStatus`.
 public struct FirefliesView: View {
     public let session: AgentSession
     public let allSessions: [AgentSession]
@@ -46,19 +44,24 @@ public struct FirefliesView: View {
 
                 if isLiveAnimated {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                        meadowBody(scale: s, phase: context.date.timeIntervalSinceReferenceDate)
+                        meadowBody(
+                            scale: s,
+                            phase: context.date.timeIntervalSinceReferenceDate,
+                            date: context.date
+                        )
                     }
                 } else {
-                    meadowBody(scale: s, phase: now.timeIntervalSinceReferenceDate)
+                    meadowBody(scale: s, phase: now.timeIntervalSinceReferenceDate, date: now)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func meadowBody(scale s: CGFloat, phase: Double) -> some View {
+    private func meadowBody(scale s: CGFloat, phase: Double, date: Date) -> some View {
         let pad = 14 * s
         let sessionsToShow = allSessions.isEmpty ? [session] : Array(allSessions.prefix(6))
+        let isGlass = preferences.bezelStyle == .nativeGlass
 
         ZStack {
             Canvas { context, size in
@@ -70,10 +73,35 @@ public struct FirefliesView: View {
 
             VStack {
                 HStack {
-                    Text(GlancePalette.formattedClock(now))
+                    Text(GlancePalette.formattedClock(date))
                         .font(GlancePalette.monoFont(size: 11.5 * s, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(GlancePalette.creamInk.opacity(0.9))
+                        .padding(.horizontal, isGlass ? 6 * s : 0)
+                        .padding(.vertical, isGlass ? 2 * s : 0)
+                        .background {
+                            if isGlass {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.10))
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.30), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.5
+                                            )
+                                    )
+                            }
+                        }
+                        .shadow(
+                            color: .black.opacity(isGlass ? 0.55 : 0),
+                            radius: 2 * s,
+                            x: 0,
+                            y: 0.5 * s
+                        )
 
                     Spacer()
 
@@ -85,6 +113,31 @@ public struct FirefliesView: View {
                         Text("\(sessionsToShow.count) aglow")
                             .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
                             .foregroundStyle(GlancePalette.creamInk.opacity(0.88))
+                            .padding(.horizontal, isGlass ? 6 * s : 0)
+                            .padding(.vertical, isGlass ? 2 * s : 0)
+                            .background {
+                                if isGlass {
+                                    Capsule()
+                                        .fill(Color.white.opacity(0.10))
+                                        .overlay(
+                                            Capsule()
+                                                .stroke(
+                                                    LinearGradient(
+                                                        colors: [Color.white.opacity(0.30), .clear],
+                                                        startPoint: .top,
+                                                        endPoint: .bottom
+                                                    ),
+                                                    lineWidth: 0.5
+                                                )
+                                        )
+                                }
+                            }
+                            .shadow(
+                                color: .black.opacity(isGlass ? 0.55 : 0),
+                                radius: 2 * s,
+                                x: 0,
+                                y: 0.5 * s
+                            )
                     }
                 }
                 Spacer()
@@ -105,7 +158,6 @@ public struct FirefliesView: View {
             context.fill(Path(rect), with: .color(GlancePalette.creamInk.opacity(twinkle)))
         }
 
-        // Tiny pixel crescent moon top-right below status label
         let moonOrigin = CGPoint(x: size.width * 0.81, y: size.height * 0.27)
         let moonPixels: [(Int, Int)] = [
             (1, 0), (2, 0),
@@ -132,7 +184,6 @@ public struct FirefliesView: View {
         phase: Double,
         sessions: [AgentSession]
     ) {
-        // Ensure lush fireflies even with 1 session (primary + ambient companion orbs)
         let count = max(sessions.count * 2, 5)
         for i in 0..<count {
             let owner = sessions[i % sessions.count]
@@ -180,10 +231,14 @@ public struct FirefliesView: View {
         let px = max(2.2, 3.0 * s)
         let cols = Int(ceil(size.width / px))
         let baseY = size.height - px
+        var darkPath = Path()
+        var midPath = Path()
+        var tipPath = Path()
 
         for c in 0..<cols {
             let hUnits = 3 + ((c * 7 + 3) % 4)
-            let sway = sin(phase * 1.8 + Double(c) * 0.45) > 0.35 ? 1 : (sin(phase * 1.8 + Double(c) * 0.45) < -0.35 ? -1 : 0)
+            let swaySin = sin(phase * 1.8 + Double(c) * 0.45)
+            let sway = swaySin > 0.35 ? 1 : (swaySin < -0.35 ? -1 : 0)
             for h in 0..<hUnits {
                 let xShift = (h == hUnits - 1) ? CGFloat(sway) * px * 0.55 : 0
                 let rect = CGRect(
@@ -192,17 +247,18 @@ public struct FirefliesView: View {
                     width: px * 0.94,
                     height: px * 0.94
                 )
-                let bladeColor: Color
                 if h == hUnits - 1 {
-                    bladeColor = Color(hex: 0x398B56)
+                    tipPath.addRect(rect)
                 } else if h >= 1 {
-                    bladeColor = Color(hex: 0x1E5436)
+                    midPath.addRect(rect)
                 } else {
-                    bladeColor = Color(hex: 0x123322)
+                    darkPath.addRect(rect)
                 }
-                context.fill(Path(rect), with: .color(bladeColor))
             }
         }
+        context.fill(darkPath, with: .color(Color(hex: 0x123322)))
+        context.fill(midPath, with: .color(Color(hex: 0x1E5436)))
+        context.fill(tipPath, with: .color(Color(hex: 0x398B56)))
     }
 
     private func drawPixelAgents(
@@ -223,7 +279,6 @@ public struct FirefliesView: View {
             let oy = groundY - px * 4.0 + bob
             let bodyColor = sess.status.accentColor
 
-            // Cute 4x4 pixel buddy sitting on the grass
             let sprite: [(Int, Int)] = [
                 (1, 0), (2, 0),
                 (0, 1), (1, 1), (2, 1), (3, 1),
@@ -239,7 +294,6 @@ public struct FirefliesView: View {
                 )
                 context.fill(Path(r), with: .color(bodyColor))
             }
-            // Eyes
             for ex in [1, 2] {
                 let eye = CGRect(
                     x: ox + CGFloat(ex) * px + px * 0.2,

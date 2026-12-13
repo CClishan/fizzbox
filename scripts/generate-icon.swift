@@ -39,7 +39,10 @@ func renderIconImage(pixelSize: Int) -> CGImage {
     defer { NSGraphicsContext.restoreGraphicsState() }
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
     icon.draw(in: CGRect(x: 0, y: 0, width: pixelSize, height: pixelSize))
-    return context.makeImage()!
+    guard let image = context.makeImage() else {
+        fatalError("Unable to render icon at size \(pixelSize)")
+    }
+    return image
 }
 
 for size in [16, 32, 128, 256, 512] {

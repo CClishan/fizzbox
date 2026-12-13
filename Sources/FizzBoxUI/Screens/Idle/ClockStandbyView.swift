@@ -1,8 +1,6 @@
 import FizzBoxCore
 import SwiftUI
 
-/// Signature idle clock: top `✳️ no sessions`, giant stacked `HH`/`mm` left + large muted sculptural asterisk right,
-/// and bottom `Fri Nov 6` (lime weekday + cream date).
 public struct ClockStandbyView: View {
     public let stats: DailyStats
     public let now: Date
@@ -39,6 +37,19 @@ public struct ClockStandbyView: View {
                     endRadius: 95 * s
                 )
 
+                if isLiveAnimated {
+                    TimelineView(.everyMinute) { context in
+                        clockContent(date: context.date, scale: s, pad: pad)
+                    }
+                } else {
+                    clockContent(date: now, scale: s, pad: pad)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func clockContent(date: Date, scale s: CGFloat, pad: CGFloat) -> some View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6 * s) {
                         AsteriskSpinner(
@@ -51,6 +62,31 @@ public struct ClockStandbyView: View {
                         Text("no sessions")
                             .font(GlancePalette.uiFont(size: 11 * s, weight: .semibold))
                             .foregroundStyle(GlancePalette.slateTimePhrase)
+                            .padding(.horizontal, isGlassBackdrop ? 6.5 * s : 0)
+                            .padding(.vertical, isGlassBackdrop ? 2.5 * s : 0)
+                            .background {
+                                if isGlassBackdrop {
+                                    Capsule()
+                                        .fill(Color.white.opacity(0.10))
+                                        .overlay(
+                                            Capsule()
+                                                .stroke(
+                                                    LinearGradient(
+                                                        colors: [Color.white.opacity(0.34), .clear],
+                                                        startPoint: .top,
+                                                        endPoint: .bottom
+                                                    ),
+                                                    lineWidth: 0.5
+                                                )
+                                        )
+                                }
+                            }
+                            .shadow(
+                                color: .black.opacity(isGlassBackdrop ? 0.45 : 0),
+                                radius: 2 * s,
+                                x: 0,
+                                y: 0.5 * s
+                            )
                         Spacer()
                     }
 
@@ -58,44 +94,112 @@ public struct ClockStandbyView: View {
 
                     HStack(alignment: .center, spacing: 4 * s) {
                         VStack(alignment: .leading, spacing: -15 * s) {
-                            Text(GlancePalette.formattedClockHours(now))
+                            Text(GlancePalette.formattedClockHours(date))
                                 .font(GlancePalette.heroFont(size: 58 * s))
                                 .monospacedDigit()
                                 .tracking(-2.4 * s)
-                                .foregroundStyle(GlancePalette.creamInk)
-                            Text(GlancePalette.formattedClockMinutes(now))
+                                .foregroundStyle(
+                                    isGlassBackdrop
+                                        ? AnyShapeStyle(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color.white.opacity(0.98),
+                                                    Color(hex: 0xFFF7E8).opacity(0.86)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                        : AnyShapeStyle(GlancePalette.creamInk)
+                                )
+                                .shadow(
+                                    color: .black.opacity(isGlassBackdrop ? 0.52 : 0),
+                                    radius: 4 * s,
+                                    x: 0,
+                                    y: 1
+                                )
+                            Text(GlancePalette.formattedClockMinutes(date))
                                 .font(GlancePalette.heroFont(size: 58 * s))
                                 .monospacedDigit()
                                 .tracking(-2.4 * s)
-                                .foregroundStyle(GlancePalette.creamInk.opacity(0.76))
+                                .foregroundStyle(
+                                    isGlassBackdrop
+                                        ? AnyShapeStyle(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color(hex: 0xFFF7E8).opacity(0.94),
+                                                    Color(hex: 0xF3EEE2).opacity(0.62)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                        : AnyShapeStyle(GlancePalette.creamInk.opacity(0.76))
+                                )
+                                .shadow(
+                                    color: .black.opacity(isGlassBackdrop ? 0.48 : 0),
+                                    radius: 4 * s,
+                                    x: 0,
+                                    y: 1
+                                )
                         }
 
                         Spacer(minLength: 4 * s)
 
-                        AsteriskSpinner(
-                            status: .idle,
-                            size: 50 * s,
-                            phaseOverride: 0.2,
-                            isLiveAnimated: false,
-                            colorOverride: isGlassBackdrop ? GlancePalette.creamInk.opacity(0.32) : Color(hex: 0x353D4B)
-                        )
-                        .opacity(0.88)
+                        ZStack {
+                            if isGlassBackdrop {
+                                Circle()
+                                    .fill(
+                                        RadialGradient(
+                                            colors: [
+                                                Color.white.opacity(0.20),
+                                                Color(hex: 0xBAE6FD).opacity(0.08),
+                                                .clear
+                                            ],
+                                            center: .center,
+                                            startRadius: 1 * s,
+                                            endRadius: 46 * s
+                                        )
+                                    )
+                                    .frame(width: 96 * s, height: 96 * s)
+                                    .allowsHitTesting(false)
+                            }
+
+                            AsteriskSpinner(
+                                status: .idle,
+                                size: 50 * s,
+                                phaseOverride: 0.2,
+                                isLiveAnimated: false,
+                                colorOverride: isGlassBackdrop ? GlancePalette.creamInk.opacity(0.44) : Color(hex: 0x353D4B)
+                            )
+                            .opacity(0.88)
+                        }
                     }
 
                     Spacer(minLength: 4 * s)
 
                     HStack(spacing: 5 * s) {
-                        Text(GlancePalette.formattedWeekday(now))
+                        Text(GlancePalette.formattedWeekday(date))
                             .font(GlancePalette.uiFont(size: 12.5 * s, weight: .bold))
                             .foregroundStyle(GlancePalette.allSetLime)
-                        Text(GlancePalette.formattedMonthDay(now))
+                            .shadow(
+                                color: .black.opacity(isGlassBackdrop ? 0.45 : 0),
+                                radius: 2 * s,
+                                x: 0,
+                                y: 0.5 * s
+                            )
+                        Text(GlancePalette.formattedMonthDay(date))
                             .font(GlancePalette.uiFont(size: 12.5 * s, weight: .medium))
                             .foregroundStyle(GlancePalette.creamInk.opacity(0.9))
+                            .shadow(
+                                color: .black.opacity(isGlassBackdrop ? 0.45 : 0),
+                                radius: 2 * s,
+                                x: 0,
+                                y: 0.5 * s
+                            )
                         Spacer()
                     }
                 }
                 .padding(pad)
-            }
-        }
     }
 }

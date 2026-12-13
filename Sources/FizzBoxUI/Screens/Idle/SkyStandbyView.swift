@@ -1,8 +1,6 @@
 import FizzBoxCore
 import SwiftUI
 
-/// 20x20 DotMatrixCanvas time-of-day gradient sky with glowing sun/moon arc computed from current hour
-/// and bold bottom-left `HH:mm`.
 public struct SkyStandbyView: View {
     public let stats: DailyStats
     public let now: Date
@@ -30,25 +28,48 @@ public struct SkyStandbyView: View {
 
                 if isLiveAnimated {
                     TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
-                        skyBody(scale: s, phase: context.date.timeIntervalSinceReferenceDate)
+                        skyBody(
+                            scale: s,
+                            phase: context.date.timeIntervalSinceReferenceDate,
+                            date: context.date
+                        )
                     }
                 } else {
-                    skyBody(scale: s, phase: now.timeIntervalSinceReferenceDate)
+                    skyBody(scale: s, phase: now.timeIntervalSinceReferenceDate, date: now)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func skyBody(scale s: CGFloat, phase: Double) -> some View {
+    private func skyBody(scale s: CGFloat, phase: Double, date: Date) -> some View {
         let cal = Calendar.current
-        let comps = cal.dateComponents([.hour, .minute], from: now)
+        let comps = cal.dateComponents([.hour, .minute], from: date)
         let hourFloat = Double(comps.hour ?? 14) + Double(comps.minute ?? 0) / 60.0
         let isDaytime = hourFloat >= 6.0 && hourFloat < 19.0
+        let isGoldenHour = (hourFloat >= 5.5 && hourFloat < 8.0) || (hourFloat >= 16.5 && hourFloat < 19.5)
+        let nightHour = hourFloat >= 19.0 ? (hourFloat - 19.0) : (hourFloat + 5.0)
+        let arcProgress = isDaytime ? (hourFloat - 6.0) / 13.0 : nightHour / 11.0
+        let bodyX = 2.0 + 15.0 * min(1.0, max(0.0, arcProgress))
+        let bodyY = 11.5 - 7.5 * sin(.pi * min(1.0, max(0.0, arcProgress)))
 
         ZStack {
-            DotMatrixCanvas(columns: 20, rows: 20, dotShape: .circle, dotFillRatio: 0.64) { col, row in
-                sampleSkyDot(col: col, row: row, hourFloat: hourFloat, phase: phase)
+            DotMatrixCanvas(
+                columns: 20,
+                rows: 20,
+                dotShape: .circle,
+                dotFillRatio: 0.64,
+                isGlassBackdrop: isGlassBackdrop
+            ) { col, row in
+                sampleSkyDot(
+                    col: col,
+                    row: row,
+                    phase: phase,
+                    isDaytime: isDaytime,
+                    isGoldenHour: isGoldenHour,
+                    bodyX: bodyX,
+                    bodyY: bodyY
+                )
             }
             .padding(7 * s)
 
@@ -57,16 +78,43 @@ public struct SkyStandbyView: View {
                     Text(skyLabel(for: hourFloat))
                         .font(GlancePalette.uiFont(size: 10.5 * s, weight: .semibold))
                         .foregroundStyle(GlancePalette.creamInk.opacity(0.85))
-                        .shadow(color: GlancePalette.oledBlack.opacity(0.9), radius: 3 * s)
+                        .padding(.horizontal, isGlassBackdrop ? 6 * s : 0)
+                        .padding(.vertical, isGlassBackdrop ? 2 * s : 0)
+                        .background {
+                            if isGlassBackdrop {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.10))
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(
+                                                LinearGradient(
+                                                    colors: [Color.white.opacity(0.30), .clear],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                ),
+                                                lineWidth: 0.5
+                                            )
+                                    )
+                            }
+                        }
+                        .shadow(
+                            color: GlancePalette.oledBlack.opacity(isGlassBackdrop ? 0.55 : 0.9),
+                            radius: 3 * s
+                        )
                     Spacer()
                 }
                 Spacer()
                 HStack {
-                    Text(GlancePalette.formattedClock(now))
+                    Text(GlancePalette.formattedClock(date))
                         .font(GlancePalette.monoFont(size: 22 * s, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(GlancePalette.creamInk)
-                        .shadow(color: GlancePalette.oledBlack.opacity(0.95), radius: 5 * s, x: 0, y: 1)
+                        .shadow(
+                            color: GlancePalette.oledBlack.opacity(isGlassBackdrop ? 0.62 : 0.95),
+                            radius: 5 * s,
+                            x: 0,
+                            y: 1
+                        )
                     Spacer()
                     Circle()
                         .fill(isDaytime ? Color(hex: 0xFCD34D) : Color(hex: 0xBAE6FD))
@@ -88,21 +136,15 @@ public struct SkyStandbyView: View {
         }
     }
 
-    private func sampleSkyDot(col: Int, row: Int, hourFloat: Double, phase: Double) -> DotMatrixSample? {
-        let isDaytime = hourFloat >= 6.0 && hourFloat < 19.0
-        let isGoldenHour = (hourFloat >= 5.5 && hourFloat < 8.0) || (hourFloat >= 16.5 && hourFloat < 19.5)
-
-        // Celestial arc across 0..19 columns
-        let arcProgress: Double
-        if isDaytime {
-            arcProgress = (hourFloat - 6.0) / 13.0
-        } else {
-            let nightHour = hourFloat >= 19.0 ? (hourFloat - 19.0) : (hourFloat + 5.0)
-            arcProgress = nightHour / 11.0
-        }
-        let bodyX = 2.0 + 15.0 * min(1.0, max(0.0, arcProgress))
-        let bodyY = 11.5 - 7.5 * sin(.pi * min(1.0, max(0.0, arcProgress)))
-
+    private func sampleSkyDot(
+        col: Int,
+        row: Int,
+        phase: Double,
+        isDaytime: Bool,
+        isGoldenHour: Bool,
+        bodyX: Double,
+        bodyY: Double
+    ) -> DotMatrixSample? {
         let dx = Double(col) - bodyX
         let dy = Double(row) - bodyY
         let dist = sqrt(dx * dx + dy * dy)
@@ -116,12 +158,10 @@ public struct SkyStandbyView: View {
             return DotMatrixSample(color: haloColor, intensity: fade * 0.72, glow: 0.85)
         }
 
-        // Horizon & sky gradient
         let rowNorm = Double(row) / 19.0
         let clockFade: Double = (row >= 15 && col <= 9) ? 0.32 : 1.0
 
         if !isDaytime {
-            // Twinkling starfield at night
             let hash = (col * 31 + row * 17) % 29
             if hash == 3 && row < 14 {
                 let twinkle = 0.45 + 0.55 * (0.5 + 0.5 * sin(phase * 2.2 + Double(col + row)))

@@ -11,6 +11,12 @@ import Testing
 @MainActor
 struct ScreenRenderTests {
 
+    private enum BackdropPreset {
+        case dark
+        case colorfulWallpaper
+        case lightWallpaper
+    }
+
     private struct RenderCase {
         let filename: String
         let label: String
@@ -19,7 +25,7 @@ struct ScreenRenderTests {
         let forceFlipSide: Bool?
         let phaseOverride: Double?
         let forceShowHoverDock: Bool
-        let colorfulWallpaperBackdrop: Bool
+        let backdrop: BackdropPreset
 
         init(
             filename: String,
@@ -29,7 +35,7 @@ struct ScreenRenderTests {
             forceFlipSide: Bool?,
             phaseOverride: Double?,
             forceShowHoverDock: Bool = false,
-            colorfulWallpaperBackdrop: Bool = false
+            backdrop: BackdropPreset = .dark
         ) {
             self.filename = filename
             self.label = label
@@ -38,7 +44,7 @@ struct ScreenRenderTests {
             self.forceFlipSide = forceFlipSide
             self.phaseOverride = phaseOverride
             self.forceShowHoverDock = forceShowHoverDock
-            self.colorfulWallpaperBackdrop = colorfulWallpaperBackdrop
+            self.backdrop = backdrop
         }
     }
 
@@ -369,7 +375,7 @@ struct ScreenRenderTests {
                 forceFlipSide: nil,
                 phaseOverride: 0.25,
                 forceShowHoverDock: true,
-                colorfulWallpaperBackdrop: true
+                backdrop: .colorfulWallpaper
             ),
             RenderCase(
                 filename: "25_native_glass_weather.png",
@@ -379,7 +385,7 @@ struct ScreenRenderTests {
                 forceFlipSide: nil,
                 phaseOverride: nil,
                 forceShowHoverDock: false,
-                colorfulWallpaperBackdrop: true
+                backdrop: .colorfulWallpaper
             ),
             RenderCase(
                 filename: "26_octopus_team_work.png",
@@ -461,6 +467,43 @@ struct ScreenRenderTests {
                 preferences: prefs(indicator: .cloud, cloudPalette: .coral),
                 forceFlipSide: nil,
                 phaseOverride: 0.25
+            ),
+            RenderCase(
+                filename: "33_native_glass_light_wallpaper.png",
+                label: "33 glass light wallpaper",
+                snapshot: snap([onItSession, yourTurnSession, allSetSession]),
+                preferences: prefs(bezel: .nativeGlass, indicator: .octopus, octopusPalette: .cream),
+                forceFlipSide: nil,
+                phaseOverride: 0.25,
+                forceShowHoverDock: true,
+                backdrop: .lightWallpaper
+            ),
+            RenderCase(
+                filename: "34_native_glass_your_turn_orange.png",
+                label: "34 glass your turn orange",
+                snapshot: snap(multiSessions, selected: yourTurnSession.id),
+                preferences: prefs(bezel: .nativeGlass, alert: .fullOrange, indicator: .octopus),
+                forceFlipSide: nil,
+                phaseOverride: 0.5,
+                backdrop: .colorfulWallpaper
+            ),
+            RenderCase(
+                filename: "35_native_glass_your_turn_allow.png",
+                label: "35 glass your turn allow",
+                snapshot: snap(multiSessions, selected: yourTurnSession.id),
+                preferences: prefs(bezel: .nativeGlass, alert: .darkFlip, indicator: .octopus),
+                forceFlipSide: true,
+                phaseOverride: 0.5,
+                backdrop: .colorfulWallpaper
+            ),
+            RenderCase(
+                filename: "36_native_glass_idle_clock.png",
+                label: "36 glass idle clock",
+                snapshot: snap([]),
+                preferences: prefs(idle: .clock, bezel: .nativeGlass),
+                forceFlipSide: nil,
+                phaseOverride: nil,
+                backdrop: .colorfulWallpaper
             )
         ]
 
@@ -482,7 +525,10 @@ struct ScreenRenderTests {
                 forceShowHoverDock: item.forceShowHoverDock
             )
             .background {
-                if item.colorfulWallpaperBackdrop {
+                switch item.backdrop {
+                case .dark:
+                    Color(hex: 0x0B0C10)
+                case .colorfulWallpaper:
                     LinearGradient(
                         colors: [
                             Color(red: 0.22, green: 0.36, blue: 0.72),
@@ -492,8 +538,17 @@ struct ScreenRenderTests {
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
-                } else {
-                    Color(hex: 0x0B0C10)
+                case .lightWallpaper:
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.99, green: 0.99, blue: 1.0),
+                            Color(red: 0.95, green: 0.90, blue: 0.98),
+                            Color(red: 1.0, green: 0.94, blue: 0.86),
+                            Color(red: 0.86, green: 0.93, blue: 1.0)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
                 }
             }
 
@@ -511,6 +566,42 @@ struct ScreenRenderTests {
 
             renderedTiles.append((label: item.label, image: cgImage))
         }
+
+        let popoverNow = Date()
+        let popoverSessions = multiSessions.enumerated().map { index, session in
+            var adjusted = session
+            adjusted.startedAt = popoverNow.addingTimeInterval(-Double(135 + index * 265))
+            adjusted.updatedAt = popoverNow
+            return adjusted
+        }
+        let popoverStore = FizzBoxStore(
+            snapshot: snap(popoverSessions, selected: yourTurnSession.id),
+            preferences: prefs(bezel: .nativeGlass, indicator: .octopus)
+        )
+        let popoverView = MenuBarPopoverView(store: popoverStore, isLiveInteractive: false)
+            .background(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.22, green: 0.36, blue: 0.72),
+                        Color(red: 0.56, green: 0.28, blue: 0.62),
+                        Color(red: 0.84, green: 0.44, blue: 0.32)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+        let popoverRenderer = ImageRenderer(content: popoverView)
+        popoverRenderer.scale = 2.0
+        let popoverImage = try #require(
+            popoverRenderer.cgImage,
+            "Failed to render CGImage for 37_native_glass_menubar_popover.png"
+        )
+        let popoverURL = outputDir.appendingPathComponent("37_native_glass_menubar_popover.png")
+        try writePNG(cgImage: popoverImage, to: popoverURL)
+        let popoverAttrs = try FileManager.default.attributesOfItem(atPath: popoverURL.path)
+        let popoverSize = (popoverAttrs[.size] as? NSNumber)?.intValue ?? 0
+        #expect(FileManager.default.fileExists(atPath: popoverURL.path))
+        #expect(popoverSize > 1024, "Expected 37_native_glass_menubar_popover.png size > 1024 bytes, got \(popoverSize)")
 
         let contactSheetURL = outputDir.appendingPathComponent("contact-sheet.png")
         try buildContactSheet(tiles: renderedTiles, to: contactSheetURL)
@@ -609,7 +700,6 @@ struct ScreenRenderTests {
             )
         )
 
-        // Deep studio backdrop
         ctx.setFillColor(CGColor(red: 0.043, green: 0.047, blue: 0.063, alpha: 1.0))
         ctx.fill(CGRect(x: 0, y: 0, width: sheetWidth, height: sheetHeight))
 
@@ -621,7 +711,6 @@ struct ScreenRenderTests {
             let row = index / columns
 
             let x = outerMargin + col * (tileWidth + cellPadding)
-            // CoreGraphics origin is bottom-left
             let topY = sheetHeight - outerMargin - row * (tileHeight + labelHeight + cellPadding)
             let imgW = CGFloat(tile.image.width)
             let imgH = CGFloat(tile.image.height)
@@ -633,7 +722,6 @@ struct ScreenRenderTests {
             let imageRect = CGRect(x: drawX, y: drawY, width: drawW, height: drawH)
             ctx.draw(tile.image, in: imageRect)
 
-            // Crisp label centered beneath the cube
             let attrStr = CFAttributedStringCreate(
                 kCFAllocatorDefault,
                 tile.label as CFString,

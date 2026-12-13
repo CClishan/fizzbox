@@ -109,6 +109,31 @@ public struct HookInstaller: Sendable {
         )
     }
 
+    public func writeRuntimePort(_ port: Int) {
+        guard (1...65_535).contains(port) else { return }
+        let url = URL(fileURLWithPath: hookScriptPath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("port")
+            .resolvingSymlinksInPath()
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data("\(port)\n".utf8).write(to: url, options: .atomic)
+        } catch {
+            return
+        }
+    }
+
+    public func removeRuntimePort() {
+        let path = URL(fileURLWithPath: hookScriptPath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("port")
+            .path
+        try? FileManager.default.removeItem(atPath: path)
+    }
+
     public static let claudeEvents = [
         "UserPromptSubmit",
         "PreToolUse",
@@ -130,10 +155,11 @@ public struct HookInstaller: Sendable {
 
     private func writeHookScript() throws {
         let fileManager = FileManager.default
-        let directory = URL(fileURLWithPath: hookScriptPath).deletingLastPathComponent()
+        let writeURL = resolvedURL(for: hookScriptPath)
+        let directory = writeURL.deletingLastPathComponent()
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        if fileManager.fileExists(atPath: hookScriptPath) {
+        if fileManager.fileExists(atPath: writeURL.path) {
             try backup(path: hookScriptPath)
         }
 
@@ -141,6 +167,21 @@ public struct HookInstaller: Sendable {
         #!/bin/sh
         agent="${1:-unknown}"
         event="${2:-unknown}"
+        agent="$(printf '%s' "$agent" | tr -c 'A-Za-z0-9._-' '_')"
+        event="$(printf '%s' "$event" | tr -c 'A-Za-z0-9._-' '_')"
+        port_file="$(dirname "$0")/port"
+        url="http://127.0.0.1:41731/api/event"
+        if [ -r "$port_file" ]; then
+          port="$(tr -d '[:space:]' < "$port_file" 2>/dev/null || true)"
+          case "$port" in
+            ''|*[!0-9]*) ;;
+            *)
+              if [ "$port" -ge 1 ] 2>/dev/null && [ "$port" -le 65535 ] 2>/dev/null; then
+                url="http://127.0.0.1:$port/api/event"
+              fi
+              ;;
+          esac
+        fi
         body='{}'
         if [ ! -t 0 ]; then
           body="$(cat 2>/dev/null || true)"
@@ -148,14 +189,14 @@ public struct HookInstaller: Sendable {
         if [ -z "$body" ]; then
           body='{}'
         fi
-        printf '%s' "$body" | curl -sS -m 1 -X POST -H "Content-Type: application/json" --data-binary @- "http://127.0.0.1:41731/api/event?agent=$agent&event=$event" >/dev/null 2>&1 || true
+        printf '%s' "$body" | curl -sS -m 1 -X POST -H "Content-Type: application/json" --data-binary @- "$url?agent=$agent&event=$event" >/dev/null 2>&1 || true
         exit 0
         """
         do {
-            try Data(script.utf8).write(to: URL(fileURLWithPath: hookScriptPath), options: .atomic)
+            try Data(script.utf8).write(to: writeURL, options: .atomic)
             try fileManager.setAttributes(
                 [.posixPermissions: 0o755],
-                ofItemAtPath: hookScriptPath
+                ofItemAtPath: writeURL.path
             )
         } catch {
             throw HookInstallerError.writeFailed(error.localizedDescription)
@@ -184,17 +225,18 @@ public struct HookInstaller: Sendable {
 
         try mutate(&root)
 
+        let writeURL = resolvedURL(for: path)
         if exists {
             try backup(path: path)
         }
-        try createParentDirectory(for: path)
+        try createParentDirectory(for: writeURL.path)
 
         do {
             let data = try JSONSerialization.data(
                 withJSONObject: root,
                 options: [.prettyPrinted, .sortedKeys]
             )
-            try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+            try data.write(to: writeURL, options: .atomic)
         } catch let error as HookInstallerError {
             throw error
         } catch {
@@ -209,7 +251,10 @@ public struct HookInstaller: Sendable {
               var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw HookInstallerError.invalidJSON(path)
         }
-        guard var hooks = root[hooksKey] as? [String: Any] else {
+        guard let existingHooks = root[hooksKey] else {
+            return
+        }
+        guard var hooks = existingHooks as? [String: Any] else {
             throw HookInstallerError.invalidSchema(path)
         }
 
@@ -235,7 +280,7 @@ public struct HookInstaller: Sendable {
                 withJSONObject: root,
                 options: [.prettyPrinted, .sortedKeys]
             )
-            try output.write(to: URL(fileURLWithPath: path), options: .atomic)
+            try output.write(to: resolvedURL(for: path), options: .atomic)
         } catch {
             throw HookInstallerError.writeFailed(error.localizedDescription)
         }
@@ -295,11 +340,27 @@ public struct HookInstaller: Sendable {
               let text = String(data: data, encoding: .utf8) else {
             return false
         }
-        return text.contains("fizzbox-hook")
+        guard text.contains("fizzbox-hook") else { return false }
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return true
+        }
+        guard let hooks = root["hooks"] as? [String: Any] else {
+            return false
+        }
+        return hooks.values.contains { value in
+            if let entries = value as? [Any] {
+                return entries.contains(where: entryContainsFizzBoxHook)
+            }
+            return entryContainsFizzBoxHook(value)
+        }
     }
 
     private func shellQuoted(_ value: String) -> String {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    private func resolvedURL(for path: String) -> URL {
+        URL(fileURLWithPath: path).resolvingSymlinksInPath()
     }
 }
 

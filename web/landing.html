@@ -31,9 +31,7 @@
           if (param === "light" || param === "dark") {
             window.localStorage.setItem("fizzbox-theme", theme);
           }
-        } catch {
-          /* Keep the default theme when storage is unavailable. */
-        }
+        } catch {}
       })();
     </script>
 

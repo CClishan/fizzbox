@@ -45,10 +45,12 @@ struct CollectionBatch: Sendable {
 public final class FizzBoxStore {
     public var snapshot: FizzBoxSnapshot {
         didSet {
-            if persistChanges {
+            if persistChanges, snapshot.pairingCode != oldValue.pairingCode {
                 savePairingCode(snapshot.pairingCode)
             }
-            publishMirrorSnapshot()
+            if !snapshot.hasSameDisplayState(as: oldValue) {
+                publishMirrorSnapshot()
+            }
         }
     }
 
@@ -75,6 +77,7 @@ public final class FizzBoxStore {
     public var isCubeVisible: Bool = true
     public var activeDemoPreset: DemoPreset = .multiSession
     public var octopusActionTrigger: OctopusActionTrigger? = nil
+    public var isDisplayAwake: Bool = true
 
     private let t3Collector: T3CodeCollector
     private let codexCollector: CodexCollector
@@ -90,7 +93,11 @@ public final class FizzBoxStore {
 
     private var server: LocalServer?
     private var pollingTask: Task<Void, Never>?
+    private var directoryWatchers: [DirectoryWatcher] = []
     private var isStarted = false
+    private var refreshInFlight = false
+    private var pendingRefresh = false
+    private var lastCPUSampleAt: Date?
     private var hookSessions: [String: AgentSession] = [:]
     private var lastCollection = CollectionBatch()
     private var manualUrgentSelectionID: String?
@@ -126,8 +133,6 @@ public final class FizzBoxStore {
            let data = defaults.data(forKey: Self.preferencesKey),
            let stored = try? JSONDecoder().decode(FizzBoxPreferences.self, from: data) {
             resolvedPreferences = stored
-            // Cold launch should always resume live agent monitoring rather than
-            // starting with an empty demo snapshot.
             resolvedPreferences.demoMode = false
         }
 
@@ -196,6 +201,7 @@ public final class FizzBoxStore {
         do {
             let port = try server.start()
             self.server = server
+            hookInstaller.writeRuntimePort(port)
             var updated = snapshot
             updated.serverPort = port
             updated.lanURL = server.computeLANURL(port: port)
@@ -205,12 +211,8 @@ public final class FizzBoxStore {
             hookStatus.lastMessage = "Local server: \(error.localizedDescription)"
         }
 
-        let pipeline = CollectionPipeline(
-            t3: t3Collector,
-            codex: codexCollector,
-            antigravity: antigravityCollector,
-            metrics: systemMetrics
-        )
+        startDirectoryWatchers()
+        let pipeline = makePipeline()
         let interval = UInt64(max(0, pollInterval) * 1_000_000_000)
         pollingTask = Task { [weak self] in
             guard let self else { return }
@@ -230,8 +232,11 @@ public final class FizzBoxStore {
     public func stop() {
         pollingTask?.cancel()
         pollingTask = nil
+        directoryWatchers.forEach { $0.stop() }
+        directoryWatchers.removeAll()
         server?.stop()
         server = nil
+        hookInstaller.removeRuntimePort()
         isStarted = false
     }
 
@@ -297,7 +302,6 @@ public final class FizzBoxStore {
         }
     }
 
-    /// Cycles cleanly across all 10 available cube screens (`4 work + 6 idle`).
     public func cycleDisplayScreen() {
         if snapshot.isIdle {
             preferences.pinnedIdleTheme = nil
@@ -377,13 +381,7 @@ public final class FizzBoxStore {
             manualUrgentSelectionID = nil
             Task { @MainActor [weak self] in
                 guard let self, self.isStarted else { return }
-                let pipeline = CollectionPipeline(
-                    t3: self.t3Collector,
-                    codex: self.codexCollector,
-                    antigravity: self.antigravityCollector,
-                    metrics: self.systemMetrics
-                )
-                await self.refresh(pipeline: pipeline)
+                await self.refresh(pipeline: self.makePipeline())
             }
         }
     }
@@ -478,8 +476,9 @@ public final class FizzBoxStore {
         sessions.sort(by: Self.sortSessions)
 
         var stats = batch.stats
+        let window = DayWindow(containing: now)
         let todaysHooks = hookSessions.values.filter {
-            CollectorParsing.isToday($0.updatedAt, now: now)
+            window.contains($0.updatedAt)
         }
         stats.activeSessionsToday += todaysHooks.count
         stats.completedCount += todaysHooks.filter { $0.status == .allSet }.count
@@ -491,7 +490,7 @@ public final class FizzBoxStore {
             previousSelection: previousSelection
         )
 
-        snapshot = FizzBoxSnapshot(
+        let updated = FizzBoxSnapshot(
             generatedAt: now,
             sessions: sessions,
             selectedSessionID: selected,
@@ -500,19 +499,88 @@ public final class FizzBoxStore {
             lanURL: snapshot.lanURL,
             pairingCode: snapshot.pairingCode
         )
+        if !updated.hasSameDisplayState(as: snapshot) {
+            snapshot = updated
+        }
     }
 
     private func refresh(pipeline: CollectionPipeline) async {
-        guard isStarted, !preferences.demoMode else { return }
+        guard isStarted, isDisplayAwake, !preferences.demoMode else { return }
+        guard !refreshInFlight else {
+            pendingRefresh = true
+            return
+        }
+        refreshInFlight = true
         let now = Date()
+        let sampleCPU = shouldSampleCPU(at: now)
+        let previousCPU = snapshot.stats.cpuUsagePercent
         let batch = await Task.detached(priority: .utility) {
-            pipeline.collect(now: now)
+            await pipeline.collect(now: now, sampleCPU: sampleCPU, previousCPU: previousCPU)
         }.value
+        refreshInFlight = false
+        if sampleCPU {
+            lastCPUSampleAt = now
+        }
         guard isStarted, !Task.isCancelled, !preferences.demoMode else { return }
         applyCollection(batch, now: now)
+        if pendingRefresh {
+            pendingRefresh = false
+            await refresh(pipeline: makePipeline())
+        }
     }
 
-    private func handleIngest(_ event: IngestEvent) {
+    private func makePipeline() -> CollectionPipeline {
+        CollectionPipeline(
+            t3: t3Collector,
+            codex: codexCollector,
+            antigravity: antigravityCollector,
+            metrics: systemMetrics
+        )
+    }
+
+    private func shouldSampleCPU(at now: Date) -> Bool {
+        let lavaActive = preferences.idleTheme == .lavaLamp
+            && (snapshot.isIdle || preferences.pinnedIdleTheme == .lavaLamp)
+        if lavaActive {
+            return true
+        }
+        guard let lastCPUSampleAt else { return true }
+        return now.timeIntervalSince(lastCPUSampleAt) >= 10
+    }
+
+    private func startDirectoryWatchers() {
+        let databasePaths = [
+            t3Collector.dbPath,
+            codexCollector.dbPath,
+            antigravityCollector.dbPath
+        ]
+        var paths = Set(databasePaths.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path })
+        for path in databasePaths {
+            if FileManager.default.fileExists(atPath: path) {
+                paths.insert(path)
+            }
+            let wal = path + "-wal"
+            if FileManager.default.fileExists(atPath: wal) {
+                paths.insert(wal)
+            }
+        }
+
+        directoryWatchers = paths.compactMap { path in
+            DirectoryWatcher(path: path) { [weak self] in
+                Task { @MainActor [weak self] in
+                    await self?.watcherTriggered()
+                }
+            }
+        }
+        directoryWatchers.forEach { $0.start() }
+    }
+
+    private func watcherTriggered() async {
+        guard isStarted, isDisplayAwake, !preferences.demoMode else { return }
+        await refresh(pipeline: makePipeline())
+    }
+
+    func handleIngest(_ event: IngestEvent) {
         guard !preferences.demoMode else { return }
         let now = Date()
         pruneHookSessions(now: now)
@@ -523,9 +591,10 @@ public final class FizzBoxStore {
             event.sessionId,
             event.title
         ])
-        let sessionID = event.sessionId?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .nonEmpty ?? "default"
+        let trimmedSessionID = event.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sessionID = trimmedSessionID
+            .map { String($0.prefix(128)) }
+            .flatMap { $0.isEmpty ? nil : $0 } ?? "default"
         let id = "hook-\(agent.rawValue)-\(sessionID)"
         if let existing = hookSessions[id], timestamp < existing.updatedAt {
             return
@@ -541,7 +610,13 @@ public final class FizzBoxStore {
             ?? summary
             ?? existing?.title
             ?? "\(agent.displayName) session"
-        let startedAt = existing?.startedAt ?? timestamp
+        let activeStatuses: [AgentStatus] = [.onIt, .yourTurn, .overToYou]
+        let reactivating = (existing?.status == .allSet || existing?.status == .checkIn)
+            && activeStatuses.contains(status)
+        var startedAt = reactivating ? timestamp : existing?.startedAt ?? timestamp
+        if startedAt > timestamp {
+            startedAt = timestamp
+        }
         let completedAt = status == .allSet || status == .checkIn ? timestamp : nil
         let source: SessionSource
         switch agent {
@@ -628,20 +703,35 @@ public final class FizzBoxStore {
     }
 
     private func deduplicated(_ sessions: [AgentSession]) -> [AgentSession] {
-        let t3Sessions = sessions.filter { $0.source == .t3Code }
-        return sessions.filter { session in
+        var byID: [String: AgentSession] = [:]
+        var order: [String] = []
+        for session in sessions {
+            if let existing = byID[session.id] {
+                if session.updatedAt >= existing.updatedAt {
+                    byID[session.id] = session
+                }
+            } else {
+                order.append(session.id)
+                byID[session.id] = session
+            }
+        }
+
+        var t3ByWorkspace: [WorkspaceKey: [Date]] = [:]
+        for session in byID.values where session.source == .t3Code {
+            guard let path = CollectorParsing.normalizedWorkspacePath(session.workspacePath) else { continue }
+            let key = WorkspaceKey(agent: session.agent, path: path)
+            t3ByWorkspace[key, default: []].append(session.updatedAt)
+        }
+
+        return order.compactMap { byID[$0] }.filter { session in
             guard session.source == .codexLocal || session.source == .antigravityLocal,
                   let path = CollectorParsing.normalizedWorkspacePath(session.workspacePath) else {
                 return true
             }
-            let richerMatch = t3Sessions.contains { t3 in
-                guard t3.agent == session.agent,
-                      CollectorParsing.normalizedWorkspacePath(t3.workspacePath) == path else {
-                    return false
-                }
-                return abs(t3.updatedAt.timeIntervalSince(session.updatedAt)) <= 10 * 60
+            guard let t3Dates = t3ByWorkspace[WorkspaceKey(agent: session.agent, path: path)] else {
+                return true
             }
-            return !richerMatch
+            return !t3Dates.contains { abs($0.timeIntervalSince(session.updatedAt)) <= 10 * 60 }
         }
     }
 
@@ -895,10 +985,19 @@ private struct CollectionPipeline: Sendable {
     let antigravity: AntigravityCollector
     let metrics: SystemMetrics
 
-    func collect(now: Date) -> CollectionBatch {
-        let t3Result = t3.collect(now: now)
-        let codexResult = codex.collect(now: now)
-        let antigravityResult = antigravity.collect(now: now)
+    func collect(now: Date, sampleCPU: Bool, previousCPU: Int) async -> CollectionBatch {
+        var results = [CollectorResult?](repeating: nil, count: 3)
+        await withTaskGroup(of: (Int, CollectorResult).self) { group in
+            group.addTask { (0, t3.collect(now: now)) }
+            group.addTask { (1, codex.collect(now: now)) }
+            group.addTask { (2, antigravity.collect(now: now)) }
+            for await (index, result) in group {
+                results[index] = result
+            }
+        }
+        let t3Result = results[0] ?? CollectorResult()
+        let codexResult = results[1] ?? CollectorResult()
+        let antigravityResult = results[2] ?? CollectorResult()
         let stats = DailyStats(
             completedCount: t3Result.completedCount
                 + codexResult.completedCount
@@ -909,7 +1008,7 @@ private struct CollectionPipeline: Sendable {
             activeSessionsToday: t3Result.activeSessionsToday
                 + codexResult.activeSessionsToday
                 + antigravityResult.activeSessionsToday,
-            cpuUsagePercent: metrics.sampleCPUUsage()
+            cpuUsagePercent: sampleCPU ? metrics.sampleCPUUsage() : previousCPU
         )
         return CollectionBatch(
             sessions: t3Result.sessions + codexResult.sessions + antigravityResult.sessions,
@@ -958,6 +1057,70 @@ private final class HTMLProviderBox: @unchecked Sendable {
         lock.lock()
         self.provider = provider
         lock.unlock()
+    }
+}
+
+private struct WorkspaceKey: Hashable {
+    let agent: AgentKind
+    let path: String
+}
+
+private final class DirectoryWatcher: @unchecked Sendable {
+    private let descriptor: Int32
+    private let queue = DispatchQueue(label: "com.fizzbox.directory-watcher")
+    private let onChange: @Sendable () -> Void
+    private let lock = NSLock()
+    private var source: DispatchSourceFileSystemObject?
+    private var pending: DispatchWorkItem?
+
+    init?(path: String, onChange: @escaping @Sendable () -> Void) {
+        let descriptor = open(path, O_EVTONLY)
+        guard descriptor >= 0 else { return nil }
+        self.descriptor = descriptor
+        self.onChange = onChange
+    }
+
+    func start() {
+        guard source == nil else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor,
+            eventMask: [.write, .delete, .rename, .extend, .attrib],
+            queue: queue
+        )
+        source.setEventHandler { [weak self] in
+            self?.schedule()
+        }
+        let descriptor = self.descriptor
+        source.setCancelHandler {
+            close(descriptor)
+        }
+        self.source = source
+        source.resume()
+    }
+
+    func stop() {
+        lock.lock()
+        pending?.cancel()
+        pending = nil
+        let source = self.source
+        self.source = nil
+        lock.unlock()
+        source?.cancel()
+    }
+
+    deinit {
+        stop()
+    }
+
+    private func schedule() {
+        lock.lock()
+        pending?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            self?.onChange()
+        }
+        pending = item
+        lock.unlock()
+        queue.asyncAfter(deadline: .now() + 0.08, execute: item)
     }
 }
 

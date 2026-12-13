@@ -1,15 +1,24 @@
 import CoreGraphics
 
 public enum OctopusMark {
-    private static let outline = OctopusMotionData.pointData.split(separator: " ").map { pair in
-        let coordinates = pair.split(separator: ",")
-        return CGPoint(x: Double(coordinates[0])!, y: Double(coordinates[1])!)
-    }
+    private static let outline: [CGPoint] = OctopusMotionData.pointData
+        .split(separator: " ")
+        .compactMap { pair in
+            let coordinates = pair.split(separator: ",")
+            guard coordinates.count == 2,
+                  let x = Double(coordinates[0]),
+                  let y = Double(coordinates[1]) else {
+                return nil
+            }
+            return CGPoint(x: x, y: y)
+        }
 
     public static func draw(in context: CGContext, bounds: CGRect, color: CGColor) {
+        guard bounds.width > 0, bounds.height > 0, outline.count >= 3 else { return }
         let width = OctopusMotionData.viewWidth
         let height = OctopusMotionData.viewHeight
         let scale = min(bounds.width / width, bounds.height / height)
+        guard scale.isFinite, scale > 0 else { return }
         context.saveGState()
         context.translateBy(x: bounds.midX - width * scale / 2, y: bounds.midY + height * scale / 2)
         context.scaleBy(x: scale, y: -scale)
