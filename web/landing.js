@@ -2,14 +2,14 @@ const COPY = {
   zh: {
     title: "FizzBox — 轮到你了，还告诉你在等什么",
     description:
-      "Mac 桌面上的 1:1 OLED 小方屏，实时查看 T3 Code、Codex、Antigravity、Claude Code 与 Cursor 的 Agent 状态。本地运行，只读采集，支持 iPhone 局域网副屏。",
+      "Mac 桌面上的 1:1 OLED 小方屏：实时 Agent 状态、本地 Quota / Token 看板、原生 Liquid Glass、EN / 中切换与 iPhone 局域网副屏。",
     toggle: "EN",
     toggleLabel: "Switch to English",
   },
   en: {
     title: "FizzBox — It’s your turn. And you know what for.",
     description:
-      "A 1:1 OLED display for your Mac that shows live T3 Code, Codex, Antigravity, Claude Code, and Cursor agent status. Local-first, read-only, with a LAN iPhone mirror.",
+      "A 1:1 OLED display for your Mac with live agent status, local Quota / Token dashboards, native Liquid Glass, an EN / 中 switch, and a LAN iPhone mirror.",
     toggle: "中文",
     toggleLabel: "切换为中文",
   },
@@ -1092,11 +1092,211 @@ const DRAWERS = {
   matrix: drawMatrix,
 };
 
+const USAGE_SHARE = {
+  "1d": { codex: 42, deepseek: 11, claude: 8, antigravity: 16, cursor: 23 },
+  "1w": { codex: 38, deepseek: 18, claude: 9, antigravity: 14, cursor: 21 },
+  "1m": { codex: 35, deepseek: 24, claude: 10, antigravity: 13, cursor: 18 },
+  "1y": { codex: 31, deepseek: 29, claude: 12, antigravity: 11, cursor: 17 },
+};
+
+const usageHeatEntries = [];
+
+function usageIntensity(col, row, mode, seed, time) {
+  const noise = hash(col * 37 + row * 11 + seed);
+  const shimmer = 0.035 * (0.5 + 0.5 * Math.sin(time * 1.4 + col * 0.7 + row));
+
+  if (mode === "weekly") {
+    const groupNoise = hash(Math.floor(col / 3) * 19 + row * 7 + seed);
+    return Math.min(1, 0.13 + Math.pow(groupNoise, 1.25) * 0.78 + shimmer);
+  }
+
+  if (mode === "cumulative") {
+    const growth = 0.08 + ((col + 1) / 36) * 0.74;
+    return Math.min(1, growth * (0.62 + noise * 0.38) + shimmer * 0.6);
+  }
+
+  return Math.min(1, 0.1 + Math.pow(noise, 1.55) * 0.86 + shimmer);
+}
+
+function drawUsageHeat(entry, time) {
+  if (!entry.width || !entry.height) return;
+
+  const { ctx, width, height } = entry;
+  const cols = 36;
+  const rows = 7;
+  const padX = 4;
+  const padY = 4;
+  const cellWidth = (width - padX * 2) / cols;
+  const cellHeight = (height - padY * 2) / rows;
+  const radius = Math.max(0.7, Math.min(cellWidth, cellHeight) * 0.28);
+
+  ctx.clearRect(0, 0, width, height);
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const intensity = usageIntensity(col, row, entry.mode, entry.seed, time);
+      const x = padX + (col + 0.5) * cellWidth;
+      const y = padY + (row + 0.5) * cellHeight;
+      ctx.fillStyle = `rgba(248, 250, 255, ${0.08 + intensity * 0.9})`;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * (0.72 + intensity * 0.42), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (entry.key === "pulse") {
+    const glow = ctx.createLinearGradient(0, 0, width, 0);
+    glow.addColorStop(0, "rgba(43, 144, 255, 0)");
+    glow.addColorStop(0.42, "rgba(0, 210, 211, 0.08)");
+    glow.addColorStop(0.78, "rgba(168, 85, 247, 0.09)");
+    glow.addColorStop(1, "rgba(16, 229, 122, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+  }
+}
+
+function resizeUsageCanvas(entry) {
+  const rect = entry.canvas.getBoundingClientRect();
+  if (rect.width < 2 || rect.height < 2) return false;
+
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const pixelWidth = Math.max(1, Math.round(rect.width * dpr));
+  const pixelHeight = Math.max(1, Math.round(rect.height * dpr));
+
+  if (entry.canvas.width !== pixelWidth || entry.canvas.height !== pixelHeight) {
+    entry.canvas.width = pixelWidth;
+    entry.canvas.height = pixelHeight;
+  }
+
+  entry.width = rect.width;
+  entry.height = rect.height;
+  entry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return true;
+}
+
+function drawUsageCanvas(entry) {
+  if (!resizeUsageCanvas(entry)) return;
+  drawUsageHeat(entry, reducedMotion ? 2.4 : performance.now() / 1000);
+}
+
+function drawVisibleUsageCanvases() {
+  usageHeatEntries.forEach((entry) => {
+    if (entry.canvas.getClientRects().length) drawUsageCanvas(entry);
+  });
+}
+
+function activateUsageTab(root, name) {
+  const tabs = [...root.querySelectorAll("[data-usage-tab]")];
+  tabs.forEach((tab) => {
+    const active = tab.dataset.usageTab === name;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+    tab.tabIndex = active ? 0 : -1;
+  });
+
+  root.querySelectorAll("[data-usage-panel]").forEach((panel) => {
+    const active = panel.dataset.usagePanel === name;
+    panel.hidden = !active;
+    panel.classList.toggle("is-active", active);
+  });
+
+  window.requestAnimationFrame(drawVisibleUsageCanvases);
+}
+
+function setUsageShareRange(root, range) {
+  const data = USAGE_SHARE[range];
+  const chart = root.querySelector("[data-share-chart]");
+  if (!data || !chart) return;
+
+  chart.dataset.range = range;
+  root.querySelectorAll("[data-usage-range]").forEach((button) => {
+    const active = button.dataset.usageRange === range;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+
+  chart.querySelectorAll("[data-share-source]").forEach((segment) => {
+    const value = data[segment.dataset.shareSource];
+    segment.style.setProperty("--w", value);
+    const label = segment.querySelector("b");
+    if (label) label.textContent = value >= 16 ? `${value}%` : "";
+  });
+
+  root.querySelectorAll("[data-share-legend]").forEach((item) => {
+    const value = data[item.dataset.shareLegend];
+    const label = item.querySelector("b");
+    if (label) label.textContent = `${value}%`;
+  });
+}
+
+function setUsageHeatMode(root, target, mode) {
+  const entry = usageHeatEntries.find((item) => item.key === target);
+  if (!entry) return;
+  entry.mode = mode;
+
+  root.querySelectorAll(`[data-heat-target="${target}"]`).forEach((button) => {
+    const active = button.dataset.heatMode === mode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+
+  if (entry.canvas.getClientRects().length) drawUsageCanvas(entry);
+}
+
+function initUsageShowcase() {
+  const root = document.querySelector("#usage");
+  if (!root) return;
+
+  const tabs = [...root.querySelectorAll("[data-usage-tab]")];
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => activateUsageTab(root, tab.dataset.usageTab));
+    tab.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const offset = event.key === "ArrowRight" ? 1 : -1;
+      const current = tabs.indexOf(tab);
+      const next = tabs[(current + offset + tabs.length) % tabs.length];
+      activateUsageTab(root, next.dataset.usageTab);
+      next.focus();
+    });
+  });
+
+  root.querySelectorAll("[data-usage-range]").forEach((button) => {
+    button.addEventListener("click", () => setUsageShareRange(root, button.dataset.usageRange));
+  });
+
+  root.querySelectorAll("[data-heat-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setUsageHeatMode(root, button.dataset.heatTarget, button.dataset.heatMode);
+    });
+  });
+
+  root.querySelectorAll("canvas[data-usage-heat]").forEach((canvas) => {
+    usageHeatEntries.push({
+      canvas,
+      ctx: canvas.getContext("2d"),
+      key: canvas.dataset.usageHeat,
+      mode: canvas.dataset.defaultMode || "daily",
+      seed: canvas.dataset.usageHeat === "codex" ? 41 : canvas.dataset.usageHeat === "pulse" ? 17 : 7,
+      width: 0,
+      height: 0,
+    });
+  });
+
+  setUsageShareRange(root, "1d");
+  window.requestAnimationFrame(() => window.requestAnimationFrame(drawVisibleUsageCanvases));
+}
+
 applyTheme(currentTheme(), false);
 initLiveScreens();
+initUsageShowcase();
 cacheClockNodes();
 updateClocks();
 scheduleClockTick();
+
+window.addEventListener("resize", () => {
+  window.requestAnimationFrame(drawVisibleUsageCanvases);
+});
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {

@@ -285,8 +285,21 @@ public struct NativeGlassSectionCard<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
         content
-            .background(shape.fill(Color.white.opacity(0.038)))
-            .overlay(shape.stroke(Color.white.opacity(0.075), lineWidth: 0.75))
+            .background(shape.fill(Color.black.opacity(0.26)))
+            .overlay(shape.stroke(Color.white.opacity(0.11), lineWidth: 0.75))
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.06),
+                        .clear
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 10)
+                .clipShape(shape)
+                .allowsHitTesting(false)
+            }
     }
 }
 
@@ -308,9 +321,11 @@ public struct NativeGlassPopoverBackdrop: View {
     public var body: some View {
         ZStack {
             if isLiveInteractive {
-                PopoverGlassHost(
-                    tintColor: OpticalTint.obsidianNSColor(alpha: 0.16)
-                )
+                WindowGlassAccessor()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+
+                PopoverGlassHost()
 
                 smokeGradient
 
@@ -340,14 +355,14 @@ public struct NativeGlassPopoverBackdrop: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(0.06),
+                                Color.white.opacity(0.10),
                                 .clear
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
-                    .frame(height: 1)
+                    .frame(height: 20)
                     .frame(maxHeight: .infinity, alignment: .top)
 
                 Rectangle()
@@ -368,9 +383,9 @@ public struct NativeGlassPopoverBackdrop: View {
                     .strokeBorder(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(0.22),
-                                Color.white.opacity(0.07),
-                                Color.white.opacity(0.16)
+                                Color.white.opacity(0.34),
+                                Color.white.opacity(0.10),
+                                Color.white.opacity(0.24)
                             ],
                             startPoint: .top,
                             endPoint: .bottom
@@ -408,24 +423,30 @@ public struct NativeGlassPopoverBackdrop: View {
         if translucentGradient {
             if isLiveInteractive {
                 return [
-                    .init(color: Color(hex: 0x05060A).opacity(0.88), location: 0.00),
-                    .init(color: Color(hex: 0x06070C).opacity(0.82), location: 0.42),
-                    .init(color: Color(hex: 0x080A11).opacity(0.54), location: 0.66),
-                    .init(color: Color(hex: 0x0A0D16).opacity(0.34), location: 0.86),
-                    .init(color: Color(hex: 0x0C0F19).opacity(0.44), location: 1.00)
+                    .init(color: Color.black.opacity(0.62), location: 0.00),
+                    .init(color: Color.black.opacity(0.48), location: 0.38),
+                    .init(color: Color.black.opacity(0.24), location: 0.64),
+                    .init(color: Color.black.opacity(0.12), location: 0.84),
+                    .init(color: Color.black.opacity(0.20), location: 1.00)
                 ]
             }
             return [
-                .init(color: Color(hex: 0x05060A).opacity(0.90), location: 0.00),
-                .init(color: Color(hex: 0x06070C).opacity(0.84), location: 0.42),
-                .init(color: Color(hex: 0x080A11).opacity(0.56), location: 0.66),
-                .init(color: Color(hex: 0x0A0D16).opacity(0.36), location: 0.86),
-                .init(color: Color(hex: 0x0C0F19).opacity(0.48), location: 1.00)
+                .init(color: Color.black.opacity(0.74), location: 0.00),
+                .init(color: Color.black.opacity(0.62), location: 0.38),
+                .init(color: Color.black.opacity(0.34), location: 0.64),
+                .init(color: Color.black.opacity(0.18), location: 0.84),
+                .init(color: Color.black.opacity(0.26), location: 1.00)
+            ]
+        }
+        if isLiveInteractive {
+            return [
+                .init(color: Color.black.opacity(0.66), location: 0.00),
+                .init(color: Color.black.opacity(0.48), location: 1.00)
             ]
         }
         return [
-            .init(color: Color(hex: 0x0A0C12).opacity(0.84), location: 0.00),
-            .init(color: Color(hex: 0x07090E).opacity(0.72), location: 1.00)
+            .init(color: Color.black.opacity(0.78), location: 0.00),
+            .init(color: Color.black.opacity(0.62), location: 1.00)
         ]
     }
 }
@@ -525,21 +546,17 @@ private struct HUDGlassHost: NSViewRepresentable {
 }
 
 private struct PopoverGlassHost: View {
-    let tintColor: NSColor
-
     var body: some View {
         if #available(macOS 26.0, *) {
-            PopoverGlassNSView(tintColor: tintColor)
+            PopoverGlassNSView()
         } else {
-            PopoverVisualEffectNSView(tintColor: tintColor)
+            PopoverVisualEffectNSView()
         }
     }
 }
 
 @available(macOS 26.0, *)
 private struct PopoverGlassNSView: NSViewRepresentable {
-    let tintColor: NSColor
-
     func makeNSView(context: Context) -> NSGlassEffectView {
         let view = NSGlassEffectView()
         configure(view)
@@ -553,7 +570,7 @@ private struct PopoverGlassNSView: NSViewRepresentable {
     private func configure(_ view: NSGlassEffectView) {
         view.style = .clear
         view.appearance = NSAppearance(named: .darkAqua)
-        view.tintColor = tintColor
+        view.tintColor = nil
         if #available(macOS 27.0, *) {
             view.effectIsInteractive = false
         }
@@ -561,8 +578,6 @@ private struct PopoverGlassNSView: NSViewRepresentable {
 }
 
 private struct PopoverVisualEffectNSView: NSViewRepresentable {
-    let tintColor: NSColor
-
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.appearance = NSAppearance(named: .darkAqua)
@@ -570,11 +585,37 @@ private struct PopoverVisualEffectNSView: NSViewRepresentable {
         view.blendingMode = .behindWindow
         view.state = .active
         view.wantsLayer = true
-        view.layer?.backgroundColor = tintColor.cgColor
         return view
     }
 
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        nsView.layer?.backgroundColor = tintColor.cgColor
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+private final class WindowGlassHostingView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyWindowGlass()
+    }
+
+    func applyWindowGlass() {
+        guard let window else { return }
+        window.isOpaque = false
+        window.backgroundColor = .clear
+    }
+}
+
+private struct WindowGlassAccessor: NSViewRepresentable {
+    func makeNSView(context: Context) -> WindowGlassHostingView {
+        let view = WindowGlassHostingView()
+        view.applyWindowGlass()
+        return view
+    }
+
+    func updateNSView(_ nsView: WindowGlassHostingView, context: Context) {
+        nsView.applyWindowGlass()
     }
 }

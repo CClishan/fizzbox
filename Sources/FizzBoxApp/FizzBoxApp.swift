@@ -126,6 +126,7 @@ struct FizzBoxApp: App {
                     translucentGradient: menuTab == .usage
                 )
             }
+            .containerBackground(Color.clear, for: .window)
             .preferredColorScheme(.dark)
         } label: {
             MenuBarStatusLabel(store: runtime.store)

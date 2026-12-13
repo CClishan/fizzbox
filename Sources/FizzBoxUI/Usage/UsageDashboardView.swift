@@ -13,6 +13,7 @@ public struct UsageDashboardView: View {
     public var onClose: (() -> Void)?
     public var showsLanguageToggle: Bool
     public var onOpenControls: (() -> Void)?
+    public var usesScrollView: Bool?
 
     @State private var selectedProvider: UsageProviderID?
     @State private var compactListMode: Bool
@@ -31,7 +32,8 @@ public struct UsageDashboardView: View {
         initialProvider: UsageProviderID? = nil,
         initialCompactListMode: Bool = false,
         showsLanguageToggle: Bool = true,
-        onOpenControls: (() -> Void)? = nil
+        onOpenControls: (() -> Void)? = nil,
+        usesScrollView: Bool? = nil
     ) {
         self.store = store
         self.now = now
@@ -43,6 +45,7 @@ public struct UsageDashboardView: View {
         self.onClose = onClose
         self.showsLanguageToggle = showsLanguageToggle
         self.onOpenControls = onOpenControls
+        self.usesScrollView = usesScrollView
         _selectedProvider = State(initialValue: initialProvider)
         _compactListMode = State(initialValue: initialCompactListMode)
     }
@@ -57,7 +60,7 @@ public struct UsageDashboardView: View {
 
     public var body: some View {
         Group {
-            if isLiveInteractive {
+            if usesScrollView ?? isLiveInteractive {
                 ScrollView(.vertical, showsIndicators: false) {
                     content
                 }
@@ -300,7 +303,8 @@ public struct UsageDashboardView: View {
     }
 
     private func overview(_ s: AppStrings, snapshot: UsageDashboardSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let maxMonthTokens = snapshot.providers.map(\.monthTokens).max() ?? 0
+        return VStack(alignment: .leading, spacing: 12) {
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(), spacing: 8),
@@ -310,7 +314,7 @@ public struct UsageDashboardView: View {
                 spacing: 8
             ) {
                 ForEach(snapshot.providers.prefix(6)) { provider in
-                    providerCard(s, provider: provider)
+                    providerCard(s, provider: provider, maxMonthTokens: maxMonthTokens)
                 }
             }
 
@@ -320,7 +324,11 @@ public struct UsageDashboardView: View {
         }
     }
 
-    private func providerCard(_ s: AppStrings, provider: ProviderUsageSummary) -> some View {
+    private func providerCard(
+        _ s: AppStrings,
+        provider: ProviderUsageSummary,
+        maxMonthTokens: Int64
+    ) -> some View {
         Button {
             selectedProvider = provider.provider
         } label: {
@@ -340,7 +348,7 @@ public struct UsageDashboardView: View {
                 }
 
                 Spacer(minLength: 2)
-                cardChart(s, provider: provider)
+                cardChart(s, provider: provider, maxMonthTokens: maxMonthTokens)
                 Spacer(minLength: 2)
             }
             .padding(9)
@@ -367,7 +375,11 @@ public struct UsageDashboardView: View {
     }
 
     @ViewBuilder
-    private func cardChart(_ s: AppStrings, provider: ProviderUsageSummary) -> some View {
+    private func cardChart(
+        _ s: AppStrings,
+        provider: ProviderUsageSummary,
+        maxMonthTokens: Int64
+    ) -> some View {
         let percentWindows = provider.windows.filter { $0.remainingPercent != nil }
         let namedWindows = percentWindows.filter { $0.label.contains("·") }
 
@@ -403,7 +415,8 @@ public struct UsageDashboardView: View {
             singleRing(
                 s,
                 provider: provider,
-                window: percentWindows.first(where: \.isPrimaryWindow) ?? percentWindows.first
+                window: percentWindows.first(where: \.isPrimaryWindow) ?? percentWindows.first,
+                maxMonthTokens: maxMonthTokens
             )
             .frame(maxWidth: .infinity)
         }
@@ -512,11 +525,15 @@ public struct UsageDashboardView: View {
     private func singleRing(
         _ s: AppStrings,
         provider: ProviderUsageSummary,
-        window: QuotaWindowMetric?
+        window: QuotaWindowMetric?,
+        maxMonthTokens: Int64
     ) -> some View {
         let remaining = window?.remainingPercent
-        let progress = remaining.map { max(0.02, $0 / 100) } ?? 0.35
-        let tint = provider.hasLiveQuota ? quotaColor(percent: remaining ?? 0) : UsagePalette.violet
+        let progress = remaining.map { max(0.02, $0 / 100) }
+            ?? (provider.hasLiveQuota ? 0.35 : localArc(provider: provider, maxMonthTokens: maxMonthTokens))
+        let tint = provider.hasLiveQuota
+            ? quotaColor(percent: remaining ?? 0)
+            : UsageProviderPalette.color(for: provider.provider)
         let text: String
         if let remaining {
             text = "\(Int(remaining.rounded()))%"
@@ -672,8 +689,8 @@ public struct UsageDashboardView: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            color.opacity(0.62),
-                            color.opacity(0.44)
+                            color.opacity(0.78),
+                            color.opacity(0.56)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -681,17 +698,25 @@ public struct UsageDashboardView: View {
                 )
 
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .stroke(
+                .fill(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.38),
-                            color.opacity(0.88),
-                            color.opacity(0.55)
+                            Color.white.opacity(0.18),
+                            .clear
                         ],
                         startPoint: .top,
                         endPoint: .bottom
-                    ),
-                    lineWidth: 0.9
+                    )
+                )
+                .frame(height: 14)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .allowsHitTesting(false)
+
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(
+                    color.opacity(0.95),
+                    lineWidth: 1.0
                 )
 
             if slice.sharePercent >= 22 {
@@ -861,7 +886,12 @@ public struct UsageDashboardView: View {
         let countdownText = countdown == "soon" ? s.soonLabel : countdown
         let percentText = remaining.map { "\(Int($0.rounded()))%" } ?? UsageFormatter.compactTokens(provider.monthTokens)
         let title = quotaTitle(s, provider: provider, window: primary)
-        let tint = provider.hasLiveQuota ? quotaColor(percent: remaining ?? 0) : UsagePalette.violet
+        let maxMonthTokens = snapshot.providers.map(\.monthTokens).max() ?? 0
+        let tint = provider.hasLiveQuota
+            ? quotaColor(percent: remaining ?? 0)
+            : UsageProviderPalette.color(for: provider.provider)
+        let barProgress = remaining.map { max(0.02, $0 / 100) }
+            ?? (provider.hasLiveQuota ? 0.35 : localArc(provider: provider, maxMonthTokens: maxMonthTokens))
         let usedLabel = usedText(s, provider: provider, window: primary)
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -919,7 +949,7 @@ public struct UsageDashboardView: View {
                                 .fill(Color.white.opacity(0.09))
                             Capsule()
                                 .fill(tint)
-                                .frame(width: geo.size.width * max(0.02, (remaining ?? 35) / 100))
+                                .frame(width: geo.size.width * barProgress)
                                 .shadow(color: tint.opacity(0.55), radius: 3)
                         }
                     }
@@ -1161,11 +1191,24 @@ public struct UsageDashboardView: View {
 
     private var recessedQuotaCard: some View {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color(hex: 0x06070B).opacity(0.68))
+            .fill(Color.black.opacity(0.36))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.08), lineWidth: 0.75)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 0.75)
             )
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.06),
+                        .clear
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 12)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .allowsHitTesting(false)
+            }
     }
 
     private func quotaTitle(
@@ -1188,14 +1231,30 @@ public struct UsageDashboardView: View {
     }
 
     private func sourceColor(_ provider: UsageProviderID) -> Color {
+        UsageProviderPalette.color(for: provider)
+    }
+
+    private func localArc(provider: ProviderUsageSummary, maxMonthTokens: Int64) -> Double {
+        UsageProviderPalette.localArc(tokens: provider.monthTokens, maxTokens: maxMonthTokens)
+    }
+}
+
+enum UsageProviderPalette {
+    static func color(for provider: UsageProviderID) -> Color {
         switch provider {
-        case .codex: return Color(hex: 0x2E6BB8)
-        case .claudeCode: return Color(hex: 0xB67E3A)
-        case .antigravity: return Color(hex: 0x7C42C2)
-        case .cursor: return Color(hex: 0x2F8A57)
-        case .kimiCode: return Color(hex: 0x388996)
-        case .deepseek: return Color(hex: 0x4B6CB7)
+        case .codex: return Color(hex: 0x2B90FF)
+        case .deepseek: return Color(hex: 0x00D2D3)
+        case .claudeCode: return Color(hex: 0xFF9F1C)
+        case .antigravity: return Color(hex: 0xA855F7)
+        case .cursor: return Color(hex: 0x10E57A)
+        case .kimiCode: return Color(hex: 0xFB4B7C)
         }
+    }
+
+    static func localArc(tokens: Int64, maxTokens: Int64) -> Double {
+        guard tokens > 0, maxTokens > 1 else { return 0.20 }
+        let ratio = log10(Double(tokens)) / log10(Double(maxTokens))
+        return min(0.92, max(0.20, 0.20 + 0.72 * ratio))
     }
 }
 
@@ -1205,7 +1264,6 @@ private enum UsagePalette {
     static let emerald = Color(hex: 0x00EE4E)
     static let amber = Color(hex: 0xD4D91E)
     static let coral = Color(hex: 0xF04438)
-    static let violet = Color(hex: 0x8B7BFF)
     static let mint = Color(hex: 0xB8FFD2)
     static let greenStroke = Color(hex: 0x22D867)
     static let track = Color.white.opacity(0.11)

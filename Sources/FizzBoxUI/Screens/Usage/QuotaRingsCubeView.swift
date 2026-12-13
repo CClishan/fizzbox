@@ -68,6 +68,7 @@ public struct QuotaRingsCubeView: View {
         width: CGFloat
     ) -> some View {
         let providers = Array(snapshot.providers.prefix(4))
+        let maxMonthTokens = snapshot.providers.map(\.monthTokens).max() ?? 0
         let spacing = 6 * s
         let cellWidth = max(28, (width - 20 * s - spacing) / 2)
         let diameter = max(30, min(50 * s, cellWidth * 0.72))
@@ -80,7 +81,12 @@ public struct QuotaRingsCubeView: View {
             spacing: 5 * s
         ) {
             ForEach(providers) { provider in
-                providerCell(provider: provider, diameter: diameter, scale: s)
+                providerCell(
+                    provider: provider,
+                    diameter: diameter,
+                    scale: s,
+                    maxMonthTokens: maxMonthTokens
+                )
             }
         }
     }
@@ -88,7 +94,8 @@ public struct QuotaRingsCubeView: View {
     private func providerCell(
         provider: ProviderUsageSummary,
         diameter: CGFloat,
-        scale s: CGFloat
+        scale s: CGFloat,
+        maxMonthTokens: Int64
     ) -> some View {
         let primary = provider.windows.first(where: \.isPrimaryWindow) ?? provider.windows.first
         let remaining = primary?.remainingPercent
@@ -96,8 +103,11 @@ public struct QuotaRingsCubeView: View {
         let usesLocalActivity = !provider.hasLiveQuota
         let progress = max(0, min(1, (remaining ?? 0) / 100))
         let tint: Color = usesLocalActivity
-            ? Color(hex: 0x8B7BFF)
+            ? UsageProviderPalette.color(for: provider.provider)
             : ringColor(percent: remaining ?? 0)
+        let arc = usesLocalActivity
+            ? UsageProviderPalette.localArc(tokens: provider.monthTokens, maxTokens: maxMonthTokens)
+            : max(0.02, progress)
 
         return VStack(spacing: 2 * s) {
             ZStack {
@@ -105,7 +115,7 @@ public struct QuotaRingsCubeView: View {
                     .stroke(Color.white.opacity(0.10), lineWidth: max(2, 4.2 * s))
 
                 Circle()
-                    .trim(from: 0, to: usesLocalActivity ? 1 : max(0.02, progress))
+                    .trim(from: 0, to: arc)
                     .stroke(
                         tint,
                         style: StrokeStyle(lineWidth: max(2, 4.2 * s), lineCap: .round)

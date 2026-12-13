@@ -9,45 +9,57 @@ private final class UsagePanelPinState {
     var isPinned = false
 }
 
+@MainActor
+@Observable
+private final class UsagePanelLayout {
+    var contentHeight: CGFloat = 0
+    var maxAllowedHeight: CGFloat = 740
+
+    var panelHeight: CGFloat {
+        min(max(360, contentHeight), maxAllowedHeight)
+    }
+}
+
 private struct UsageDashboardPanelRootView: View {
     let store: FizzBoxStore
     let pinState: UsagePanelPinState
-    let panelSize: NSSize
+    let layout: UsagePanelLayout
     let onTogglePin: () -> Void
     let onClose: () -> Void
+    let onHeightChange: (CGFloat) -> Void
 
     private static let cornerRadius: CGFloat = 20
+    private static let panelWidth: CGFloat = 436
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
     }
 
     var body: some View {
-        ZStack {
+        let height = layout.panelHeight
+        return ZStack(alignment: .top) {
             NativeGlassPopoverBackdrop(
                 isLiveInteractive: true,
                 translucentGradient: true
             )
 
-            UsageDashboardView(
-                store: store,
-                now: Date(),
-                isLiveInteractive: true,
-                showBackToControls: false,
-                isPinned: pinState.isPinned,
-                onTogglePin: onTogglePin,
-                onClose: onClose
-            )
+            if layout.contentHeight > layout.maxAllowedHeight {
+                ScrollView(.vertical, showsIndicators: false) {
+                    dashboard
+                }
+            } else {
+                dashboard
+            }
         }
-        .frame(width: panelSize.width, height: panelSize.height)
+        .frame(width: Self.panelWidth, height: height, alignment: .top)
         .clipShape(shape)
         .overlay(
             shape.stroke(
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(0.24),
-                        Color.white.opacity(0.08),
-                        Color.white.opacity(0.18)
+                        Color.white.opacity(0.34),
+                        Color.white.opacity(0.10),
+                        Color.white.opacity(0.24)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -55,6 +67,30 @@ private struct UsageDashboardPanelRootView: View {
                 lineWidth: 1.0
             )
         )
+        .onChange(of: height, initial: true) { _, newHeight in
+            onHeightChange(newHeight)
+        }
+    }
+
+    private var dashboard: some View {
+        UsageDashboardView(
+            store: store,
+            now: Date(),
+            isLiveInteractive: true,
+            showBackToControls: false,
+            isPinned: pinState.isPinned,
+            onTogglePin: onTogglePin,
+            onClose: onClose,
+            usesScrollView: false
+        )
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { measuredHeight in
+            if abs(layout.contentHeight - measuredHeight) > 0.5 {
+                layout.contentHeight = measuredHeight
+            }
+        }
     }
 }
 
@@ -64,9 +100,14 @@ public final class UsageDashboardPanelController {
     private var panel: UsagePanel?
     private var hostingView: NSHostingView<AnyView>?
     private let pinState = UsagePanelPinState()
+    private let layout = UsagePanelLayout()
     nonisolated private let cleanupToken = UsagePanelCleanupToken()
 
-    private static let panelSize = NSSize(width: 436, height: 676)
+    private var lastAnchorFrame: NSRect?
+
+    private static let panelWidth: CGFloat = 436
+    private static let minPanelHeight: CGFloat = 360
+    private static let maxPanelHeight: CGFloat = 740
 
     public init(store: FizzBoxStore) {
         self.store = store
@@ -91,12 +132,15 @@ public final class UsageDashboardPanelController {
     public func show(relativeTo anchorFrame: NSRect?) {
         setupPanelIfNeeded()
         guard let panel else { return }
-        panel.setFrameOrigin(
-            clampedOrigin(
-                for: origin(relativeTo: anchorFrame),
-                anchorFrame: anchorFrame
-            )
+        lastAnchorFrame = anchorFrame
+        layout.maxAllowedHeight = maxAllowedHeight(for: anchorFrame)
+        let size = panelSize()
+        let nextOrigin = clampedOrigin(
+            for: origin(relativeTo: anchorFrame, size: size),
+            anchorFrame: anchorFrame,
+            size: size
         )
+        panel.setFrame(NSRect(origin: nextOrigin, size: size), display: false)
         panel.orderFrontRegardless()
         installMonitors()
     }
@@ -117,7 +161,11 @@ public final class UsageDashboardPanelController {
     private func setupPanelIfNeeded() {
         guard panel == nil else { return }
 
-        let frame = NSRect(origin: .zero, size: Self.panelSize)
+        let contentSize = NSSize(
+            width: Self.panelWidth,
+            height: Self.minPanelHeight
+        )
+        let frame = NSRect(origin: .zero, size: contentSize)
         let created = UsagePanel(
             contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -141,13 +189,16 @@ public final class UsageDashboardPanelController {
                 UsageDashboardPanelRootView(
                     store: store,
                     pinState: pinState,
-                    panelSize: Self.panelSize,
+                    layout: layout,
                     onTogglePin: { [weak self] in self?.togglePin() },
-                    onClose: { [weak self] in self?.hide() }
+                    onClose: { [weak self] in self?.hide() },
+                    onHeightChange: { [weak self] height in
+                        self?.resizePanel(to: height)
+                    }
                 )
             )
         )
-        host.frame = NSRect(origin: .zero, size: Self.panelSize)
+        host.frame = NSRect(origin: .zero, size: contentSize)
         host.autoresizingMask = [.width, .height]
         created.contentView = host
 
@@ -164,27 +215,57 @@ public final class UsageDashboardPanelController {
         }
     }
 
-    private func origin(relativeTo anchorFrame: NSRect?) -> NSPoint {
+    private func panelSize() -> NSSize {
+        NSSize(width: Self.panelWidth, height: layout.panelHeight)
+    }
+
+    private func resizePanel(to height: CGFloat) {
+        guard let panel else { return }
+        let visible = visibleFrame(for: lastAnchorFrame)
+        let maxAllowed = min(Self.maxPanelHeight, visible.height - 40)
+        if abs(layout.maxAllowedHeight - maxAllowed) > 0.5 {
+            layout.maxAllowedHeight = maxAllowed
+        }
+        let clampedHeight = min(max(Self.minPanelHeight, height), maxAllowed)
+        let size = NSSize(width: Self.panelWidth, height: clampedHeight)
+        guard abs(panel.frame.height - clampedHeight) > 0.5 else { return }
+        let nextOrigin = clampedOrigin(
+            for: origin(relativeTo: lastAnchorFrame, size: size),
+            anchorFrame: lastAnchorFrame,
+            size: size
+        )
+        panel.setFrame(
+            NSRect(origin: nextOrigin, size: size),
+            display: true,
+            animate: true
+        )
+    }
+
+    private func maxAllowedHeight(for anchorFrame: NSRect?) -> CGFloat {
+        min(Self.maxPanelHeight, visibleFrame(for: anchorFrame).height - 40)
+    }
+
+    private func origin(relativeTo anchorFrame: NSRect?, size: NSSize) -> NSPoint {
         let visible = visibleFrame(for: anchorFrame)
         guard let anchor = anchorFrame else {
             return NSPoint(
-                x: visible.midX - Self.panelSize.width * 0.5,
-                y: visible.midY - Self.panelSize.height * 0.5
+                x: visible.midX - size.width * 0.5,
+                y: visible.midY - size.height * 0.5
             )
         }
 
         let gap: CGFloat = 12
         let above = NSPoint(
-            x: anchor.midX - Self.panelSize.width * 0.5,
+            x: anchor.midX - size.width * 0.5,
             y: anchor.maxY + gap
         )
-        if above.y + Self.panelSize.height <= visible.maxY {
+        if above.y + size.height <= visible.maxY {
             return above
         }
 
         let below = NSPoint(
-            x: anchor.midX - Self.panelSize.width * 0.5,
-            y: anchor.minY - Self.panelSize.height - gap
+            x: anchor.midX - size.width * 0.5,
+            y: anchor.minY - size.height - gap
         )
         if below.y >= visible.minY {
             return below
@@ -192,15 +273,15 @@ public final class UsageDashboardPanelController {
 
         let right = NSPoint(
             x: anchor.maxX + gap,
-            y: anchor.midY - Self.panelSize.height * 0.5
+            y: anchor.midY - size.height * 0.5
         )
-        if right.x + Self.panelSize.width <= visible.maxX {
+        if right.x + size.width <= visible.maxX {
             return right
         }
 
         return NSPoint(
-            x: anchor.minX - Self.panelSize.width - gap,
-            y: anchor.midY - Self.panelSize.height * 0.5
+            x: anchor.minX - size.width - gap,
+            y: anchor.midY - size.height * 0.5
         )
     }
 
@@ -213,13 +294,13 @@ public final class UsageDashboardPanelController {
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
-    private func clampedOrigin(for origin: NSPoint, anchorFrame: NSRect?) -> NSPoint {
+    private func clampedOrigin(for origin: NSPoint, anchorFrame: NSRect?, size: NSSize) -> NSPoint {
         let visible = visibleFrame(for: anchorFrame)
         let margin: CGFloat = 10
         let minX = visible.minX + margin
-        let maxX = max(minX, visible.maxX - Self.panelSize.width - margin)
+        let maxX = max(minX, visible.maxX - size.width - margin)
         let minY = visible.minY + margin
-        let maxY = max(minY, visible.maxY - Self.panelSize.height - margin)
+        let maxY = max(minY, visible.maxY - size.height - margin)
         return NSPoint(
             x: min(max(origin.x, minX), maxX),
             y: min(max(origin.y, minY), maxY)

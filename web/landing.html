@@ -8,7 +8,7 @@
     <title>FizzBox — 轮到你了，还告诉你在等什么</title>
     <meta
       name="description"
-      content="Mac 桌面上的 1:1 OLED 小方屏，实时查看 T3 Code、Codex、Antigravity、Claude Code 与 Cursor 的 Agent 状态。本地运行，只读采集，支持 iPhone 局域网副屏。"
+      content="Mac 桌面上的 1:1 OLED 小方屏：实时 Agent 状态、本地 Quota / Token 看板、原生 Liquid Glass、EN / 中切换与 iPhone 局域网副屏。"
     />
     <link rel="canonical" href="https://koroo.top/fizzbox" />
     <link rel="icon" type="image/svg+xml" href="/fizzbox/favicon.svg" />
@@ -42,7 +42,7 @@
     <meta property="og:title" content="FizzBox — 轮到你了，还告诉你在等什么" />
     <meta
       property="og:description"
-      content="一块放在 Mac 桌面上的 OLED 小方屏：哪个 Agent 在跑、在等谁批准、哪一轮已经做完，抬眼就知道。"
+      content="一块放在 Mac 桌面上的 OLED 小方屏：Agent 状态、本地 Quota / Token 用量、原生 Liquid Glass 与 EN / 中切换，抬眼就知道。"
     />
     <meta property="og:image" content="https://koroo.top/previews/lab/fizzbox.webp" />
     <meta property="og:image:width" content="1280" />
@@ -53,7 +53,7 @@
     <meta name="twitter:title" content="FizzBox — 轮到你了，还告诉你在等什么" />
     <meta
       name="twitter:description"
-      content="一块放在 Mac 桌面上的 OLED 小方屏：哪个 Agent 在跑、在等谁批准、哪一轮已经做完，抬眼就知道。"
+      content="一块放在 Mac 桌面上的 OLED 小方屏：Agent 状态、本地 Quota / Token 用量、原生 Liquid Glass 与 EN / 中切换，抬眼就知道。"
     />
     <meta name="twitter:image" content="https://koroo.top/previews/lab/fizzbox.webp" />
 
@@ -72,6 +72,7 @@
 
         <nav class="site-nav" aria-label="主要导航">
           <a href="#states"><span class="lang-zh">状态</span><span class="lang-en">States</span></a>
+          <a href="#usage"><span class="lang-zh">用量</span><span class="lang-en">Usage</span></a>
           <a href="#screens"><span class="lang-zh">画面</span><span class="lang-en">Screens</span></a>
           <a href="#agents"><span class="lang-zh">接入</span><span class="lang-en">Agents</span></a>
           <a href="#faq"><span class="lang-zh">问题</span><span class="lang-en">FAQ</span></a>
@@ -110,8 +111,8 @@
           </h1>
 
           <p class="hero-lede">
-            <span class="lang-zh">它坐在 Mac 桌面上，实时看着你常用的编码 Agent。哪个在跑、哪个在等你批、哪一轮已经做完，抬眼就知道。</span>
-            <span class="lang-en">A tiny OLED display on your Mac that watches your coding agents. Know who’s running, who’s waiting for approval, and what’s done—at a glance.</span>
+            <span class="lang-zh">它坐在 Mac 桌面上，实时看着你常用的编码 Agent，也在本地读着 Quota 与 Token 用量。原生 macOS Liquid Glass，中英双语随手切换；哪个在跑、哪个等你批，抬眼就知道。</span>
+            <span class="lang-en">A native macOS Liquid Glass cube that watches your coding agents and reads Quota &amp; Token usage locally. Switch EN / 中 anytime. Know who’s running and who’s waiting, at a glance.</span>
           </p>
 
           <div class="hero-actions">
@@ -128,8 +129,8 @@
           </div>
 
           <p class="hero-meta">
-            <span class="lang-zh">Apple Silicon · macOS 15+ · 本地运行，零遥测</span>
-            <span class="lang-en">Apple Silicon · macOS 15+ · Local-first, zero telemetry</span>
+            <span class="lang-zh">Apple Silicon · macOS 15+ · 本地用量采集 · 原生 Liquid Glass · EN / 中</span>
+            <span class="lang-en">Apple Silicon · macOS 15+ · Local usage telemetry · Native Liquid Glass · EN / 中</span>
           </p>
 
           <div class="hero-stage">
@@ -277,6 +278,249 @@
         </div>
       </section>
 
+      <section class="section usage-section" id="usage">
+        <div class="container">
+          <div class="section-head usage-head">
+            <p class="eyebrow">
+              <span class="eyebrow-star" aria-hidden="true">✳</span>
+              <span class="lang-zh">额度与用量</span>
+              <span class="lang-en">Quota &amp; Usage</span>
+            </p>
+            <h2>
+              <span class="lang-zh">配额、Token、成本，<span class="h2-muted">全在本地一块玻璃里</span></span>
+              <span class="lang-en">Quotas, tokens, and cost.<span class="h2-muted"> All in one local glass view.</span></span>
+            </h2>
+            <p class="section-lede">
+              <span class="lang-zh">自动读取 Codex、Antigravity、Claude Code、Cursor 与 DeepSeek 的本地记录，无需上传云端。既能切进方屏直接看，也能一键展开全景仪表盘。</span>
+              <span class="lang-en">Reads local Codex, Antigravity, Claude Code, Cursor, and DeepSeek logs with zero cloud upload. Glance inside the cube or pop open the full translucent dashboard.</span>
+            </p>
+          </div>
+
+          <div class="usage-shell">
+            <div class="usage-dashboard-wrap">
+              <div class="usage-tabs" role="tablist" aria-label="Usage dashboard views">
+                <button class="usage-tab is-active" type="button" role="tab" id="usage-tab-overview" aria-controls="usage-panel-overview" aria-selected="true" data-usage-tab="overview">
+                  <span class="lang-zh">总览</span><span class="lang-en">Overview</span>
+                </button>
+                <button class="usage-tab" type="button" role="tab" id="usage-tab-codex" aria-controls="usage-panel-codex" aria-selected="false" tabindex="-1" data-usage-tab="codex">
+                  Codex
+                </button>
+                <button class="usage-tab" type="button" role="tab" id="usage-tab-clam" aria-controls="usage-panel-clam" aria-selected="false" tabindex="-1" data-usage-tab="clam">
+                  <span class="lang-zh">紧凑列表</span><span class="lang-en">Compact quota list</span>
+                </button>
+              </div>
+
+              <div class="usage-glass-panel">
+                <div class="usage-dash-top">
+                  <div class="usage-dash-brand">
+                    <span class="usage-live-dot" aria-hidden="true"></span>
+                    <span>FizzBox Usage</span>
+                    <span class="usage-local-pill">LOCAL</span>
+                  </div>
+                  <span class="usage-sync">SQLite + JSONL · 0 upload</span>
+                </div>
+
+                <div class="usage-panel is-active" id="usage-panel-overview" role="tabpanel" aria-labelledby="usage-tab-overview" data-usage-panel="overview">
+                  <div class="usage-quota-grid">
+                    <article class="usage-quota-card">
+                      <div class="usage-quota-head"><span>Codex</span><span class="usage-quota-tag">PRIMARY</span></div>
+                      <div class="usage-ring" style="--value:76;--color:#10E57A"><b>76<small>%</small></b></div>
+                      <p>Weekly quota left</p>
+                    </article>
+                    <article class="usage-quota-card">
+                      <div class="usage-quota-head"><span>Antigravity</span><span class="usage-quota-tag">DUAL</span></div>
+                      <div class="usage-ring usage-ring--dual" style="--value:58;--value2:64;--color:#A855F7;--color2:#7C8CFF"><b>58<small>%</small></b></div>
+                      <p>5h 58% · weekly 64%</p>
+                    </article>
+                    <article class="usage-quota-card">
+                      <div class="usage-quota-head"><span>Claude Code</span><span class="usage-quota-tag">5H / W</span></div>
+                      <div class="usage-ring usage-ring--dual" style="--value:18;--value2:61;--color:#FF9F1C;--color2:#FF6A2B"><b>18<small>%</small></b></div>
+                      <p>5h window · weekly ring</p>
+                    </article>
+                    <article class="usage-quota-card">
+                      <div class="usage-quota-head"><span>Kimi Code</span><span class="usage-quota-tag">MONTH</span></div>
+                      <div class="usage-ring" style="--value:42;--color:#9D9BFF"><b>42<small>%</small></b></div>
+                      <p>Monthly allowance</p>
+                    </article>
+                    <article class="usage-quota-card">
+                      <div class="usage-quota-head"><span>Cursor</span><span class="usage-quota-tag">FAST</span></div>
+                      <div class="usage-ring" style="--value:74;--color:#10E57A"><b>74<small>%</small></b></div>
+                      <p>Fast requests left</p>
+                    </article>
+                    <article class="usage-quota-card">
+                      <div class="usage-quota-head"><span>DeepSeek</span><span class="usage-quota-tag">CNY</span></div>
+                      <div class="usage-ring usage-ring--balance" style="--value:41;--color:#00D2D3"><b>¥68.40</b></div>
+                      <p>Local balance</p>
+                    </article>
+                  </div>
+
+                  <div class="usage-token-block">
+                    <div class="usage-block-head">
+                      <span class="usage-block-title"><span class="lang-zh">Token 总览</span><span class="lang-en">Token overview</span></span>
+                      <span class="usage-block-meta"><span class="lang-zh">本地聚合</span><span class="lang-en">local aggregate</span></span>
+                    </div>
+                    <div class="usage-token-grid">
+                      <span><b>26.2M</b><small><span class="lang-zh">今日</span><span class="lang-en">Today</span></small></span>
+                      <span><b>194.7M</b><small><span class="lang-zh">7 天</span><span class="lang-en">7 days</span></small></span>
+                      <span><b>807.7M</b><small><span class="lang-zh">30 天</span><span class="lang-en">30 days</span></small></span>
+                      <span><b>5.4B</b><small><span class="lang-zh">全部</span><span class="lang-en">All time</span></small></span>
+                    </div>
+                  </div>
+
+                  <div class="usage-share">
+                    <div class="usage-block-head">
+                      <span class="usage-block-title"><span class="lang-zh">来源占比</span><span class="lang-en">Share by source</span></span>
+                      <div class="usage-segmented" role="group" aria-label="Share range">
+                        <button class="is-active" type="button" aria-pressed="true" data-usage-range="1d">1D</button>
+                        <button type="button" aria-pressed="false" data-usage-range="1w">1W</button>
+                        <button type="button" aria-pressed="false" data-usage-range="1m">1M</button>
+                        <button type="button" aria-pressed="false" data-usage-range="1y">1Y</button>
+                      </div>
+                    </div>
+                    <div class="usage-share-track" data-share-chart data-range="1d">
+                      <span class="usage-share-seg" data-share-source="codex" style="--w:42;--color:#2B90FF"><b>42%</b></span>
+                      <span class="usage-share-seg" data-share-source="deepseek" style="--w:11;--color:#00D2D3"><b></b></span>
+                      <span class="usage-share-seg" data-share-source="claude" style="--w:8;--color:#FF9F1C"><b></b></span>
+                      <span class="usage-share-seg" data-share-source="antigravity" style="--w:16;--color:#A855F7"><b>16%</b></span>
+                      <span class="usage-share-seg" data-share-source="cursor" style="--w:23;--color:#10E57A"><b>23%</b></span>
+                    </div>
+                    <div class="usage-share-legend">
+                      <span class="usage-share-legend-item" data-share-legend="codex" style="--color:#2B90FF"><i></i>Codex<b>42%</b></span>
+                      <span class="usage-share-legend-item" data-share-legend="deepseek" style="--color:#00D2D3"><i></i>DeepSeek<b>11%</b></span>
+                      <span class="usage-share-legend-item" data-share-legend="claude" style="--color:#FF9F1C"><i></i>Claude<b>8%</b></span>
+                      <span class="usage-share-legend-item" data-share-legend="antigravity" style="--color:#A855F7"><i></i>Antigravity<b>16%</b></span>
+                      <span class="usage-share-legend-item" data-share-legend="cursor" style="--color:#10E57A"><i></i>Cursor<b>23%</b></span>
+                    </div>
+                  </div>
+
+                  <div class="usage-heat-block">
+                    <div class="usage-block-head">
+                      <span class="usage-block-title"><span class="lang-zh">Token 活跃度</span><span class="lang-en">Token activity</span></span>
+                      <div class="usage-segmented" role="group" aria-label="Heatmap mode">
+                        <button class="is-active" type="button" aria-pressed="true" data-heat-mode="daily" data-heat-target="overview"><span class="lang-zh">每日</span><span class="lang-en">Daily</span></button>
+                        <button type="button" aria-pressed="false" data-heat-mode="weekly" data-heat-target="overview"><span class="lang-zh">每周</span><span class="lang-en">Weekly</span></button>
+                        <button type="button" aria-pressed="false" data-heat-mode="cumulative" data-heat-target="overview"><span class="lang-zh">累计</span><span class="lang-en">Cumulative</span></button>
+                      </div>
+                    </div>
+                    <canvas class="usage-heat-canvas" data-usage-heat="overview" data-default-mode="daily" aria-label="Token activity dot-matrix heatmap"></canvas>
+                    <div class="usage-heat-foot"><span><span class="lang-zh">36 周</span><span class="lang-en">36 weeks</span></span><span class="usage-heat-legend"><i></i><i></i><i></i><i></i><i></i></span><span><span class="lang-zh">高活跃</span><span class="lang-en">more tokens</span></span></div>
+                  </div>
+                </div>
+
+                <div class="usage-panel" id="usage-panel-codex" role="tabpanel" aria-labelledby="usage-tab-codex" data-usage-panel="codex" hidden>
+                  <div class="usage-codex-header">
+                    <div>
+                      <span class="usage-codex-kicker">CODEX · PRO 200</span>
+                      <strong><span class="lang-zh">本周额度</span><span class="lang-en">Weekly quota</span></strong>
+                    </div>
+                    <span class="usage-codex-reset">Resets 4d 4h</span>
+                  </div>
+                  <div class="usage-codex-meter">
+                    <span class="usage-codex-meter-fill"></span>
+                  </div>
+                  <div class="usage-codex-meter-labels"><b>76% left</b><span>24% used</span></div>
+
+                  <div class="usage-codex-cards">
+                    <div class="usage-recessed-card">
+                      <span><span class="lang-zh">账户</span><span class="lang-en">Account</span></span>
+                      <b>Pro 200</b>
+                      <small>Credits $18.40</small>
+                    </div>
+                    <div class="usage-recessed-card usage-cost-card">
+                      <span><span class="lang-zh">成本估算</span><span class="lang-en">Cost estimate</span></span>
+                      <b>$1,951</b>
+                      <div class="usage-sparkline" aria-hidden="true">
+                        <i style="--h:26"></i><i style="--h:38"></i><i style="--h:32"></i><i style="--h:52"></i><i style="--h:44"></i><i style="--h:61"></i><i style="--h:48"></i><i style="--h:72"></i><i style="--h:56"></i><i style="--h:68"></i><i style="--h:78"></i><i style="--h:64"></i><i style="--h:82"></i><i style="--h:73"></i><i style="--h:91"></i><i style="--h:79"></i><i style="--h:96"></i><i class="is-latest" style="--h:88"></i>
+                      </div>
+                      <small>Latest $76.80</small>
+                    </div>
+                  </div>
+
+                  <div class="usage-heat-block usage-heat-block--codex">
+                    <div class="usage-block-head">
+                      <span class="usage-block-title">Provider heatmap</span>
+                      <span class="usage-block-meta">Codex · 36 weeks</span>
+                    </div>
+                    <canvas class="usage-heat-canvas usage-heat-canvas--compact" data-usage-heat="codex" data-default-mode="daily" aria-label="Codex provider token heatmap"></canvas>
+                  </div>
+                </div>
+
+                <div class="usage-panel" id="usage-panel-clam" role="tabpanel" aria-labelledby="usage-tab-clam" data-usage-panel="clam" hidden>
+                  <div class="usage-clam-head">
+                    <strong><span class="lang-zh">紧凑列表</span><span class="lang-en">Compact quota list</span></strong>
+                    <span>5 providers · local</span>
+                  </div>
+                  <div class="usage-clam-list">
+                    <article class="usage-clam-group">
+                      <header><span class="usage-agent-dot" style="--dot:#2B90FF"></span><b>Codex</b><span>Pro 200</span></header>
+                      <div class="usage-clam-row"><span>5h</span><div class="usage-clam-track"><i style="--v:76;--c:#10E57A"></i></div><b>76%</b><em>reset 2h 14m</em></div>
+                      <div class="usage-clam-row"><span>7d</span><div class="usage-clam-track"><i style="--v:42;--c:#2B90FF"></i></div><b>42%</b><em>reset 4d 4h</em></div>
+                    </article>
+                    <article class="usage-clam-group">
+                      <header><span class="usage-agent-dot" style="--dot:#A855F7"></span><b>Antigravity</b><span>Dual window</span></header>
+                      <div class="usage-clam-row"><span>5h</span><div class="usage-clam-track"><i style="--v:58;--c:#A855F7"></i></div><b>58%</b><em>reset 1h 48m</em></div>
+                      <div class="usage-clam-row"><span>7d</span><div class="usage-clam-track"><i style="--v:64;--c:#7C8CFF"></i></div><b>64%</b><em>reset 3d 9h</em></div>
+                    </article>
+                    <article class="usage-clam-group usage-clam-group--alert">
+                      <header><span class="usage-agent-dot" style="--dot:#FF9F1C"></span><b>Claude Code</b><span>Low quota</span></header>
+                      <div class="usage-clam-row"><span>5h</span><div class="usage-clam-track"><i style="--v:18;--c:#FF4D4D"></i></div><b class="is-alert">18%</b><em>reset 38m</em></div>
+                      <div class="usage-clam-row"><span>7d</span><div class="usage-clam-track"><i style="--v:61;--c:#FF9F1C"></i></div><b>61%</b><em>reset 3d 2h</em></div>
+                    </article>
+                    <article class="usage-clam-group">
+                      <header><span class="usage-agent-dot" style="--dot:#10E57A"></span><b>Cursor</b><span>Fast requests</span></header>
+                      <div class="usage-clam-row"><span>Monthly</span><div class="usage-clam-track"><i style="--v:74;--c:#10E57A"></i></div><b>74%</b><em>reset 12d</em></div>
+                    </article>
+                    <article class="usage-clam-group">
+                      <header><span class="usage-agent-dot" style="--dot:#00D2D3"></span><b>DeepSeek</b><span>Balance</span></header>
+                      <div class="usage-clam-row"><span>CNY</span><div class="usage-clam-track"><i style="--v:41;--c:#00D2D3"></i></div><b>¥68.40</b><em>local record</em></div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="usage-cubes">
+              <div class="usage-cube-block">
+                <div class="usage-cube-caption">
+                  <span class="usage-cube-index">01</span>
+                  <span><b><span class="lang-zh">额度环</span><span class="lang-en">Quota Rings</span></b><small><span class="lang-zh">方屏内直接看</span><span class="lang-en">Glance inside the cube</span></small></span>
+                </div>
+                <div class="live-cube live-cube--glass usage-live-cube" role="img" aria-label="FizzBox quota rings overlay">
+                  <div class="live-screen usage-cube-screen">
+                    <div class="usage-cube-top"><span>✳ quota</span><span class="usage-cube-local">LOCAL</span></div>
+                    <div class="usage-cube-rings">
+                      <div class="usage-cube-ring"><span class="usage-ring" style="--value:76;--color:#10E57A"><b>76<small>%</small></b></span><em>Codex</em></div>
+                      <div class="usage-cube-ring"><span class="usage-ring" style="--value:58;--color:#A855F7"><b>58<small>%</small></b></span><em>Anti</em></div>
+                      <div class="usage-cube-ring"><span class="usage-ring" style="--value:18;--color:#FF9F1C"><b>18<small>%</small></b></span><em>Claude</em></div>
+                      <div class="usage-cube-ring"><span class="usage-ring" style="--value:74;--color:#10E57A"><b>74<small>%</small></b></span><em>Cursor</em></div>
+                    </div>
+                    <div class="usage-cube-foot"><b>26.2M</b><span>today</span><i></i><b>$1,951</b></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="usage-cube-block">
+                <div class="usage-cube-caption">
+                  <span class="usage-cube-index">02</span>
+                  <span><b><span class="lang-zh">Token 热力</span><span class="lang-en">Token Pulse</span></b><small><span class="lang-zh">一眼看今日节奏</span><span class="lang-en">Today at a glance</span></small></span>
+                </div>
+                <div class="live-cube live-cube--glass usage-live-cube" role="img" aria-label="FizzBox token pulse overlay">
+                  <div class="live-screen usage-cube-screen">
+                    <div class="usage-cube-top"><span>✳ tokens</span><span class="usage-cube-local">LIVE</span></div>
+                    <div class="usage-pulse-value"><b>5.4B</b><span>all-time</span></div>
+                    <div class="usage-pulse-share" aria-hidden="true">
+                      <i style="--w:42;--c:#2B90FF"></i><i style="--w:11;--c:#00D2D3"></i><i style="--w:8;--c:#FF9F1C"></i><i style="--w:16;--c:#A855F7"></i><i style="--w:23;--c:#10E57A"></i>
+                    </div>
+                    <canvas class="usage-pulse-heat" data-usage-heat="pulse" data-default-mode="daily" aria-label="Token pulse dot-matrix heatmap"></canvas>
+                    <div class="usage-cube-foot usage-cube-foot--pulse"><span>36w activity</span><i></i><span>5 sources</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="section" id="screens">
         <div class="container">
           <div class="section-head">
@@ -290,8 +534,8 @@
               <span class="lang-en">A clock.<span class="h2-muted"> A fish tank.</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">4 种工作画面，6 种待机画面。你只管写代码，方屏自己换心情。</span>
-              <span class="lang-en">Four work screens, six standby screens. It changes the mood so you don’t have to.</span>
+              <span class="lang-zh">4 种工作画面 + 6 种待机画面 + 2 种即时用量视图（额度环 / Token 热力）。你只管写代码，方屏自己换心情。</span>
+              <span class="lang-en">4 work screens, 6 standby screens, plus 2 instant usage overlays (Quota Rings &amp; Token Pulse). It changes the mood so you don’t have to.</span>
             </p>
           </div>
 
@@ -335,8 +579,8 @@
           </div>
 
           <p class="section-note">
-            <span class="lang-zh">共 4 种工作画面、6 种待机画面，在桌面 App 里换。工作画面也会随 Agent 状态变化；上面是其中 9 种。</span>
-            <span class="lang-en">Four work screens and six standby screens, switchable in the app. Work screens also follow agent state. Nine of them are shown here.</span>
+            <span class="lang-zh">共 4 种工作画面、6 种待机画面，外加额度环与 Token 热力两种即时用量视图。工作画面也会随 Agent 状态变化；上面是其中 9 种。</span>
+            <span class="lang-en">Four work screens, six standby screens, plus Quota Rings and Token Pulse overlays. Work screens also follow agent state. Nine screens are shown here.</span>
           </p>
         </div>
       </section>
@@ -354,8 +598,8 @@
               <span class="lang-en">Claude, Codex,<span class="h2-muted"> and the tools you already use</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">T3 Code、Codex、Antigravity 开箱即读。Claude Code、Cursor 一键接入；任何 CLI 也能把状态推过来。</span>
-              <span class="lang-en">T3 Code, Codex, and Antigravity work out of the box. Claude Code and Cursor take one click. Any CLI can post status over local HTTP.</span>
+              <span class="lang-zh">T3 Code、Codex、Antigravity 开箱即读。Claude Code、Cursor 一键接入，DeepSeek 本地记录直接统计；任何 CLI 也能把状态推过来。</span>
+              <span class="lang-en">T3 Code, Codex, and Antigravity work out of the box. Claude Code and Cursor take one click, DeepSeek logs count locally, and any CLI can post over local HTTP.</span>
             </p>
           </div>
 
@@ -381,16 +625,26 @@
               <div><p class="tool-name">Cursor</p><p class="tool-state"><span class="lang-zh">一键接入</span><span class="lang-en">One-click hook</span></p></div>
             </div>
             <div class="tool-tile">
+              <span class="tool-icon tool-icon-deepseek" aria-hidden="true">DS</span>
+              <div><p class="tool-name">DeepSeek</p><p class="tool-state"><span class="lang-zh">本地用量统计</span><span class="lang-en">Local usage</span></p></div>
+            </div>
+            <div class="tool-tile">
               <span class="tool-icon tool-icon-cli" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none"><path d="m5 7 4 5-4 5M12 17h7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
               </span>
               <div><p class="tool-name"><span class="lang-zh">自定义 CLI</span><span class="lang-en">Custom CLI</span></p><p class="tool-state"><span class="lang-zh">HTTP 上报</span><span class="lang-en">Local HTTP</span></p></div>
             </div>
+            <div class="tool-tile">
+              <span class="tool-icon tool-icon-usage" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.3" stroke="currentColor" stroke-width="1.9" stroke-dasharray="31 15" stroke-linecap="round" /><circle cx="12" cy="12" r="2.2" fill="currentColor" /></svg>
+              </span>
+              <div><p class="tool-name"><span class="lang-zh">本地用量</span><span class="lang-en">Local usage</span></p><p class="tool-state">Token &amp; Quota · EN / 中</p></div>
+            </div>
           </div>
 
           <p class="section-note">
-            <span class="lang-zh">T3 Code 编排下的子代理会一起显示，数量也会同步标出来。不同工具、版本的事件覆盖会有差异；没有安装 Hook 不会影响其他工具。</span>
-            <span class="lang-en">Subagents orchestrated by T3 Code show up together, with a live count. Event coverage varies by tool and version; skipping hooks won’t affect the others.</span>
+            <span class="lang-zh">内置本地 Token 与 Quota 追踪，界面可随时切换 EN / 中。T3 Code 编排下的子代理会一起显示，数量也会同步标出来；不同工具、版本的事件覆盖会有差异。</span>
+            <span class="lang-en">Built-in local Token &amp; Quota tracking, with an EN / 中 interface toggle. Subagents orchestrated by T3 Code show up together with a live count; event coverage varies by tool and version.</span>
           </p>
         </div>
       </section>
@@ -450,8 +704,8 @@
               <span class="lang-en">What happens on your Mac<span class="h2-muted"> stays on your Mac</span></span>
             </h2>
             <p class="section-lede">
-              <span class="lang-zh">FizzBox 只读取它需要的本机状态，不接管你的 Agent，也不把你的会话送去云端。</span>
-              <span class="lang-en">FizzBox reads only the local state it needs. It doesn’t take over your agents or send your sessions to the cloud.</span>
+              <span class="lang-zh">FizzBox 只读取它需要的本机状态。Token 与 Quota 也只用磁盘上的 SQLite / JSONL 记录，不接管 Agent，不把会话送去云端。</span>
+              <span class="lang-en">FizzBox reads only the local state it needs. Token &amp; Quota stay on disk as SQLite / JSONL. It doesn’t take over agents or send sessions to the cloud.</span>
             </p>
           </div>
 
@@ -462,7 +716,7 @@
             </article>
             <article class="privacy-item">
               <span class="privacy-index">02</span>
-              <div><h3><span class="lang-zh">只读采集</span><span class="lang-en">Read-only</span></h3><p><span class="lang-zh">T3 Code、Codex、Antigravity 的数据库都以只读方式打开。</span><span class="lang-en">T3 Code, Codex, and Antigravity databases are opened read-only.</span></p></div>
+              <div><h3><span class="lang-zh">只读本地用量</span><span class="lang-en">Read-only local usage</span></h3><p><span class="lang-zh">Token 与 Quota 只读取磁盘上的 SQLite / JSONL 记录，不上传日志，也不碰 API Key 或 Keychain。</span><span class="lang-en">Token &amp; Quota telemetry reads only local SQLite / JSONL files. It never uploads logs or touches API keys or Keychain.</span></p></div>
             </article>
             <article class="privacy-item">
               <span class="privacy-index">03</span>
@@ -510,6 +764,10 @@
             <details>
               <summary><span class="lang-zh">支持 Intel Mac 吗？收费吗？</span><span class="lang-en">Does it support Intel Macs? Is it free?</span></summary>
               <p><span class="lang-zh">当前 Release 面向 Apple Silicon、macOS 15 及以上。FizzBox 免费开源；当前没有 Intel 预编译包，可以从源码自行构建。</span><span class="lang-en">The current release targets Apple Silicon and macOS 15+. FizzBox is free and open source. There is no prebuilt Intel binary yet; you can build from source.</span></p>
+            </details>
+            <details>
+              <summary><span class="lang-zh">本地 Quota / Token 怎么统计？</span><span class="lang-en">How does local Quota / Token tracking work?</span></summary>
+              <p><span class="lang-zh">它只读 Codex、Antigravity、Claude Code、Cursor 与 DeepSeek 在本机的 SQLite / JSONL 记录，在设备内聚合成额度与 Token 看板；不上传日志，也不读取 API Key。macOS 26/27 上使用原生 Liquid Glass，界面支持 EN / 中切换。</span><span class="lang-en">It reads local SQLite / JSONL records from Codex, Antigravity, Claude Code, Cursor, and DeepSeek, then aggregates quota and token views on-device. Logs are never uploaded and API keys are never read. On macOS 26/27 it uses native Liquid Glass, with an EN / 中 switch.</span></p>
             </details>
           </div>
         </div>

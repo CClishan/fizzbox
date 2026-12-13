@@ -36,6 +36,8 @@ public struct MenuBarPopoverView: View {
     @State private var copiedURL: Bool = false
     @State private var copyResetTask: Task<Void, Never>?
     @State private var selectedTab: PopoverTab
+    @State private var isSessionsExpanded: Bool = true
+    @State private var isPresetsExpanded: Bool = false
 
     public init(
         store: FizzBoxStore,
@@ -97,32 +99,17 @@ public struct MenuBarPopoverView: View {
     private var tabContent: some View {
         switch selectedTab {
         case .usage:
-            if isLiveInteractive {
-                UsageDashboardView(
-                    store: store,
-                    now: Date(),
-                    isLiveInteractive: true,
-                    showBackToControls: false,
-                    showsLanguageToggle: false,
-                    onOpenControls: { selectTab(.controls) }
-                )
-                .frame(height: 560)
-            } else {
-                UsageDashboardView(
-                    store: store,
-                    now: Date(),
-                    isLiveInteractive: false,
-                    showBackToControls: false,
-                    showsLanguageToggle: false,
-                    onOpenControls: { selectTab(.controls) }
-                )
-            }
+            PopoverUsageDashboard(
+                store: store,
+                isLiveInteractive: isLiveInteractive,
+                onOpenControls: { selectTab(.controls) }
+            )
         case .controls:
             if isLiveInteractive {
                 ScrollView(.vertical, showsIndicators: false) {
                     controlsBody
                 }
-                .frame(height: 560)
+                .frame(height: 540)
             } else {
                 controlsBody
             }
@@ -176,19 +163,12 @@ public struct MenuBarPopoverView: View {
                 .frame(width: 26, height: 26)
             }
 
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text("FizzBox")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(GlancePalette.creamInk)
+            HStack(spacing: 6) {
+                Text("FizzBox")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(GlancePalette.creamInk)
 
-                    statusPill
-                }
-
-                Text(s.popoverSubtitle)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(GlancePalette.slateTimePhrase)
-                    .lineLimit(1)
+                statusPill
             }
 
             Spacer(minLength: 4)
@@ -391,8 +371,30 @@ public struct MenuBarPopoverView: View {
                     }
                 }
 
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        isPresetsExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        chipRowLabel(s.statusPresetsLabel)
+
+                        Spacer(minLength: 0)
+
+                        Text(isPresetsExpanded ? s.collapse : s.expandAll)
+                            .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(GlancePalette.slateTimePhrase)
+
+                        Image(systemName: isPresetsExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(GlancePalette.slateTimePhrase)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
                 LazyVGrid(columns: columns, spacing: 6) {
-                    ForEach(DemoPreset.allCases) { preset in
+                    ForEach(visiblePresets) { preset in
                         let isSelected = store.isDemoMode && store.activeDemoPreset == preset
                         Button {
                             store.setDemoPreset(preset)
@@ -420,6 +422,13 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    private var visiblePresets: [DemoPreset] {
+        if isPresetsExpanded {
+            return DemoPreset.allCases
+        }
+        return Array(DemoPreset.allCases.prefix(4))
+    }
+
     private func shortTitle(for preset: DemoPreset, s: AppStrings) -> String {
         switch preset {
         case .multiSession: return s.multiSessionShort
@@ -430,10 +439,66 @@ public struct MenuBarPopoverView: View {
 
     private var sessionsSection: some View {
         let s = strings
-        return sectionCard(
-            title: s.activeSessionsTitle(store.snapshot.sessions.count),
-            icon: "square.stack.3d.up.fill"
-        ) {
+        return NativeGlassSectionCard(cornerRadius: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        isSessionsExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "square.stack.3d.up.fill")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(GlancePalette.slateTimePhrase)
+
+                        Text(s.activeSessionsTitle(store.snapshot.sessions.count))
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(GlancePalette.mutedCreamInk)
+
+                        if !isSessionsExpanded {
+                            collapsedSessionSummary
+                        }
+
+                        Spacer(minLength: 0)
+
+                        Image(systemName: isSessionsExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(GlancePalette.slateTimePhrase)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if isSessionsExpanded {
+                    sessionsContent(s)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+            .padding(10)
+        }
+    }
+
+    private var collapsedSessionSummary: some View {
+        HStack(spacing: 4) {
+            ForEach(AgentStatus.allCases, id: \.self) { status in
+                let count = store.snapshot.sessions.filter { $0.status == status }.count
+                if count > 0 {
+                    HStack(spacing: 2) {
+                        Circle()
+                            .fill(status.accentColor)
+                            .frame(width: 4, height: 4)
+                        Text("\(count)")
+                            .font(.system(size: 8, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(GlancePalette.slateTimePhrase)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sessionsContent(_ s: AppStrings) -> some View {
             if store.snapshot.sessions.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "moon.stars")
@@ -550,7 +615,6 @@ public struct MenuBarPopoverView: View {
                     }
                 }
             }
-        }
     }
 
 
@@ -1045,5 +1109,46 @@ public struct MenuBarPopoverView: View {
     private func copyToPasteboard(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+private struct PopoverUsageDashboard: View {
+    let store: FizzBoxStore
+    let isLiveInteractive: Bool
+    let onOpenControls: () -> Void
+
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        Group {
+            if isLiveInteractive, contentHeight > 680 {
+                ScrollView(.vertical, showsIndicators: false) {
+                    dashboard
+                }
+                .frame(height: 680)
+            } else {
+                dashboard
+            }
+        }
+    }
+
+    private var dashboard: some View {
+        UsageDashboardView(
+            store: store,
+            now: Date(),
+            isLiveInteractive: isLiveInteractive,
+            showBackToControls: false,
+            showsLanguageToggle: false,
+            onOpenControls: onOpenControls,
+            usesScrollView: false
+        )
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+        } action: { height in
+            if abs(contentHeight - height) > 0.5 {
+                contentHeight = height
+            }
+        }
     }
 }

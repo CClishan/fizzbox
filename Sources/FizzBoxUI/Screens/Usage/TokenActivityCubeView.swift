@@ -92,8 +92,32 @@ public struct TokenActivityCubeView: View {
             GeometryReader { geo in
                 HStack(spacing: spacing) {
                     ForEach(shares) { slice in
+                        let color = sourceColor(slice.provider)
                         RoundedRectangle(cornerRadius: 2 * s, style: .continuous)
-                            .fill(sourceColor(slice.provider))
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        color.opacity(0.96),
+                                        color.opacity(0.62)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 2 * s, style: .continuous)
+                                    .stroke(
+                                        LinearGradient(
+                                            colors: [
+                                                Color.white.opacity(0.45),
+                                                color.opacity(0.90)
+                                            ],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        ),
+                                        lineWidth: 0.75
+                                    )
+                            )
                             .frame(width: max(1, (geo.size.width - spacing * CGFloat(max(0, shares.count - 1))) * slice.sharePercent / 100))
                     }
                 }
@@ -157,13 +181,6 @@ public struct TokenActivityCubeView: View {
     }
 
     private func sourceColor(_ provider: UsageProviderID) -> Color {
-        switch provider {
-        case .codex: return Color(hex: 0x2E6BB8)
-        case .claudeCode: return Color(hex: 0xB67E3A)
-        case .antigravity: return Color(hex: 0x7C42C2)
-        case .cursor: return Color(hex: 0x2F8A57)
-        case .kimiCode: return Color(hex: 0x388996)
-        case .deepseek: return Color(hex: 0x4B6CB7)
-        }
+        UsageProviderPalette.color(for: provider)
     }
 }

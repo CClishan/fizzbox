@@ -136,10 +136,6 @@ public struct AppStrings: Sendable {
         "\(text) 30d"
     }
 
-    public var popoverSubtitle: String {
-        zh ? "Glance Box 1 · 桌面 Agent 方屏" : "Glance Box 1 · Agent Cube"
-    }
-
     public func waiting(_ count: Int) -> String {
         zh ? "等你 \(count)" : "\(count) waiting"
     }
@@ -160,6 +156,9 @@ public struct AppStrings: Sendable {
     public var snapToBottom: String { zh ? "吸回显示器底部" : "Snap to bottom" }
     public var demoMode: String { zh ? "Demo 模式" : "Demo mode" }
     public var bezelLabel: String { zh ? "表壳" : "Bezel" }
+    public var statusPresetsLabel: String { zh ? "状态预览" : "Status presets" }
+    public var expandAll: String { zh ? "展开全部" : "Expand all" }
+    public var collapse: String { zh ? "收起" : "Collapse" }
     public var multiSessionShort: String { zh ? "多会话" : "Multi" }
     public var idleShort: String { zh ? "待机" : "Idle" }
 
