@@ -133,6 +133,8 @@ private struct MenuBarPanelRootView: View {
 
             Spacer()
 
+            updatePill
+
             Button {
                 NSApp.terminate(nil)
             } label: {
@@ -148,6 +150,74 @@ private struct MenuBarPanelRootView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+    }
+
+    @ViewBuilder
+    private var updatePill: some View {
+        let s = strings
+        switch store.updateState {
+        case .available(_, let latest):
+            Button {
+                NSWorkspace.shared.open(latest.releaseURL)
+            } label: {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(Color(hex: 0x22D867))
+                        .frame(width: 5, height: 5)
+                    Text(s.updateAvailableLabel(version: latest.version))
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 8, weight: .bold))
+                }
+                .font(AppFontRegistry.font(size: 10.5, weight: .semibold, style: store.preferences.fontStyle))
+                .foregroundStyle(Color(hex: 0x22D867))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color(hex: 0x22D867).opacity(0.16)))
+                .overlay(Capsule().stroke(Color(hex: 0x22D867).opacity(0.50), lineWidth: 0.75))
+            }
+            .buttonStyle(.plain)
+            .help(s.updateAvailableHelp(version: latest.version))
+        case .checking:
+            updateCapsule(action: {}, help: s.checkUpdateHelp) {
+                Text(s.checkingUpdateLabel)
+            }
+            .allowsHitTesting(false)
+        case .upToDate(let version):
+            updateCapsule(action: { store.checkForUpdates(force: true) }, help: s.checkUpdateHelp) {
+                HStack(spacing: 4) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .foregroundStyle(Color(hex: 0x22D867))
+                    Text(s.upToDateLabel(version: version))
+                }
+            }
+        case .idle(let version):
+            updateCapsule(action: { store.checkForUpdates(force: true) }, help: s.checkUpdateHelp) {
+                Text(s.checkUpdateLabel(version: version))
+            }
+        case .failed:
+            updateCapsule(action: { store.checkForUpdates(force: true) }, help: s.checkUpdateHelp) {
+                Text(s.retryUpdateLabel)
+            }
+        }
+    }
+
+    private func updateCapsule<Content: View>(
+        action: @escaping () -> Void,
+        help: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        Button(action: action) {
+            content()
+                .font(AppFontRegistry.font(size: 10.5, weight: .semibold, style: store.preferences.fontStyle))
+                .foregroundStyle(Color.white.opacity(0.78))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.white.opacity(0.055)))
+                .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 0.75))
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }
 

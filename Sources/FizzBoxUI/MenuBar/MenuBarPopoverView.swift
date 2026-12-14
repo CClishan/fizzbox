@@ -134,38 +134,31 @@ public struct MenuBarPopoverView: View {
     private var topHeaderSection: some View {
         let s = strings
         return HStack(spacing: 8) {
-            NativeGlassChip(
-                cornerRadius: 7,
-                isSelected: true,
-                accent: headerStatus.accentColor,
-                isLiveInteractive: isLiveInteractive
-            ) {
-                Group {
-                    switch store.preferences.heroIndicatorStyle {
-                    case .octopus:
-                        OctopusMascotView(
-                            status: headerStatus,
-                            palette: store.preferences.octopusPalette,
-                            size: 17,
-                            isLiveAnimated: false
-                        )
-                    case .asterisk:
-                        AsteriskSpinner(
-                            status: headerStatus,
-                            size: 14,
-                            isLiveAnimated: false
-                        )
-                    case .cloud:
-                        CloudIndicator(
-                            status: headerStatus,
-                            size: 23,
-                            palette: store.preferences.cloudPalette,
-                            isLiveAnimated: false
-                        )
-                    }
+            Group {
+                switch store.preferences.heroIndicatorStyle {
+                case .octopus:
+                    OctopusMascotView(
+                        status: headerStatus,
+                        palette: store.preferences.octopusPalette,
+                        size: 20,
+                        isLiveAnimated: false
+                    )
+                case .asterisk:
+                    AsteriskSpinner(
+                        status: headerStatus,
+                        size: 16,
+                        isLiveAnimated: false
+                    )
+                case .cloud:
+                    CloudIndicator(
+                        status: headerStatus,
+                        size: 24,
+                        palette: store.preferences.cloudPalette,
+                        isLiveAnimated: false
+                    )
                 }
-                .frame(width: 26, height: 26)
             }
+            .frame(width: 24, height: 24)
 
             HStack(spacing: 6) {
                 Text("FizzBox")

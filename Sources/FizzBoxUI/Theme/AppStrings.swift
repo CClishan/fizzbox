@@ -206,6 +206,30 @@ public struct AppStrings: Sendable {
 
     public var quitApp: String { zh ? "退出 FizzBox" : "Quit FizzBox" }
 
+    public func checkUpdateLabel(version: String) -> String {
+        zh ? "v\(version) · 检查更新" : "v\(version) · Check"
+    }
+
+    public var checkingUpdateLabel: String { zh ? "检查更新中…" : "Checking…" }
+
+    public func upToDateLabel(version: String) -> String {
+        zh ? "已是最新 v\(version)" : "Up to date"
+    }
+
+    public func updateAvailableLabel(version: String) -> String {
+        zh ? "新版本 v\(version)" : "Update v\(version)"
+    }
+
+    public var retryUpdateLabel: String { zh ? "重试检查" : "Retry check" }
+
+    public func updateAvailableHelp(version: String) -> String {
+        zh ? "前往下载 FizzBox v\(version)" : "Open FizzBox v\(version) release"
+    }
+
+    public var checkUpdateHelp: String {
+        zh ? "检查 GitHub 最新版本" : "Check GitHub for updates"
+    }
+
     public func menuBarAttention(_ count: Int) -> String {
         zh ? "FizzBox，\(count) 项需要关注" : "FizzBox, \(count) need attention"
     }

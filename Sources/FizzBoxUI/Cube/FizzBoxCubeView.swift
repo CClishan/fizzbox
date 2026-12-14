@@ -73,6 +73,10 @@ public struct FizzBoxCubeView: View {
         preset.sideLength + shadowPadding * 2
     }
 
+    nonisolated public static func showsSessionSwitchControls(sessionCount: Int) -> Bool {
+        sessionCount > 1
+    }
+
     public var body: some View {
         let side = store.preferences.sizePreset.sideLength
         let bezelStyle = store.preferences.bezelStyle
@@ -216,7 +220,7 @@ public struct FizzBoxCubeView: View {
                             hoverHUD(scale: scale)
                             Spacer(minLength: 2)
                         }
-                        .frame(width: min(side, max(142, side * 0.94)), height: bottomPad)
+                        .frame(width: side + shadowPadding, height: bottomPad)
                         .contentShape(Rectangle())
                         .onHover { hovering in
                             guard isInteractive else { return }
@@ -460,15 +464,17 @@ public struct FizzBoxCubeView: View {
     private func hoverHUD(scale s: CGFloat) -> some View {
         let strings = AppStrings(store.preferences.language)
         let hasUsageActions = onToggleUsageDashboard != nil || forceShowHoverDock
-        let showSessionNudge = store.snapshot.sessions.count > 1 && !hasUsageActions
-        let iconSize = max(9.5, 11.0 * s)
-        let btnSide = max(18, 20.5 * s)
+        let showSessionNudge = Self.showsSessionSwitchControls(sessionCount: store.snapshot.sessions.count)
+        let iconSize = showSessionNudge ? max(9.0, 10.2 * s) : max(9.5, 11.0 * s)
+        let btnSide = showSessionNudge ? max(17, 19.0 * s) : max(18, 20.5 * s)
+        let spacing = showSessionNudge ? max(1.5, 2.0 * s) : 3 * s
+        let horizontalPadding = showSessionNudge ? max(5, 5.5 * s) : 6 * s
         let isGlass = store.preferences.bezelStyle == .nativeGlass
         let isOctopusOnCard = store.preferences.heroIndicatorStyle == .octopus
             && store.preferences.workTheme == .glanceCard
             && store.preferences.pinnedIdleTheme == nil
 
-        HStack(spacing: 3 * s) {
+        HStack(spacing: spacing) {
             if showSessionNudge {
                 hudButton(symbol: "chevron.left", side: btnSide, iconSize: iconSize, helpText: strings.previousSessionHelp) {
                     store.selectPreviousSession()
@@ -476,6 +482,9 @@ public struct FizzBoxCubeView: View {
                 hudButton(symbol: "chevron.right", side: btnSide, iconSize: iconSize, helpText: strings.nextSessionHelp) {
                     store.selectNextSession()
                 }
+                Capsule()
+                    .fill(Color.white.opacity(0.22))
+                    .frame(width: 0.6, height: 10)
             }
 
             hudButton(
@@ -535,7 +544,7 @@ public struct FizzBoxCubeView: View {
                 }
             }
         }
-        .padding(.horizontal, 6 * s)
+        .padding(.horizontal, horizontalPadding)
         .padding(.vertical, 3 * s)
         .background {
             if isGlass {

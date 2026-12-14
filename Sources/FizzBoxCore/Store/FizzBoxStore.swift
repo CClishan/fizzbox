@@ -90,6 +90,7 @@ public final class FizzBoxStore {
         set { snapshot.selectedSessionID = newValue }
     }
     public var isCubeVisible: Bool = true
+    public var updateState: AppUpdateState = .idle(currentVersion: AppUpdateChecker.currentAppVersion)
     public var activeDemoPreset: DemoPreset = .multiSession
     public var octopusActionTrigger: OctopusActionTrigger? = nil
     public var isDisplayAwake: Bool = true
@@ -120,6 +121,8 @@ public final class FizzBoxStore {
     private var cachedUsageSnapshot: UsageDashboardSnapshot?
     private var lastUsageRefreshAt: Date?
     private var usageRefreshInFlight = false
+    private var lastUpdateCheckAt: Date?
+    private var updateCheckTask: Task<Void, Never>?
 
     private static let preferencesKey = "com.fizzbox.preferences.v1"
     private static let pairingCodeKey = "com.fizzbox.pairingCode.v1"
@@ -249,17 +252,51 @@ public final class FizzBoxStore {
                 await self.refresh(pipeline: pipeline)
             }
         }
+
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+            && !Bundle.main.bundlePath.hasSuffix("xctest")
+            && ProcessInfo.processInfo.processName != "swiftpm-testing-helper" {
+            updateCheckTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled, let self else { return }
+                self.updateCheckTask = nil
+                self.checkForUpdates()
+            }
+        }
     }
 
     public func stop() {
         pollingTask?.cancel()
         pollingTask = nil
+        updateCheckTask?.cancel()
+        updateCheckTask = nil
         directoryWatchers.forEach { $0.stop() }
         directoryWatchers.removeAll()
         server?.stop()
         server = nil
         hookInstaller.removeRuntimePort()
         isStarted = false
+    }
+
+    public func checkForUpdates(force: Bool = false) {
+        if !force {
+            if updateCheckTask != nil { return }
+            if let lastUpdateCheckAt,
+               Date().timeIntervalSince(lastUpdateCheckAt) < 14_400 {
+                return
+            }
+        }
+
+        updateCheckTask?.cancel()
+        lastUpdateCheckAt = Date()
+        let version = AppUpdateChecker.currentAppVersion
+        updateState = .checking(currentVersion: version)
+        updateCheckTask = Task { [weak self] in
+            let state = await AppUpdateChecker.fetchLatestState(currentVersion: version)
+            guard !Task.isCancelled, let self else { return }
+            self.updateState = state
+            self.updateCheckTask = nil
+        }
     }
 
     public func configureHTMLProvider(_ provider: @escaping @Sendable () -> String) {
