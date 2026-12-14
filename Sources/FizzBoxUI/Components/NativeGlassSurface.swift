@@ -259,14 +259,14 @@ public struct NativeGlassChip<Content: View>: View {
                                 usesNeutralAccent
                                     ? Color.white.opacity(0.28)
                                     : accent.opacity(0.55),
-                                lineWidth: 0.9
+                                lineWidth: 0.5
                             )
                         )
                 } else {
                     shape
-                        .fill(Color.white.opacity(0.05))
+                        .fill(Color.white.opacity(0.06))
                         .overlay(
-                            shape.stroke(Color.white.opacity(0.085), lineWidth: 0.75)
+                            shape.stroke(Color.white.opacity(0.07), lineWidth: 0.5)
                         )
                 }
             }
@@ -286,12 +286,12 @@ public struct NativeGlassSectionCard<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 
         content
-            .background(shape.fill(Color.black.opacity(0.26)))
-            .overlay(shape.stroke(Color.white.opacity(0.11), lineWidth: 0.75))
+            .background(shape.fill(Color.black.opacity(0.22)))
+            .overlay(shape.stroke(Color.white.opacity(0.07), lineWidth: 0.5))
             .overlay(alignment: .top) {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(0.06),
+                        Color.white.opacity(0.04),
                         .clear
                     ],
                     startPoint: .top,
@@ -318,7 +318,7 @@ public struct NativeGlassPopoverBackdrop: View {
         translucentGradient: Bool = true,
         cornerRadius: CGFloat = 20,
         showsBorder: Bool = true,
-        glassStyle: PanelGlassStyle = .frosted
+        glassStyle: PanelGlassStyle = .spec
     ) {
         self.statusAccent = statusAccent
         self.isLiveInteractive = isLiveInteractive
@@ -353,15 +353,11 @@ public struct NativeGlassPopoverBackdrop: View {
                     popoverShape
                         .strokeBorder(
                             LinearGradient(
-                                colors: [
-                                    Color.white.opacity(0.24),
-                                    Color.white.opacity(0.08),
-                                    Color.white.opacity(0.16)
-                                ],
+                                colors: liveBorderColors,
                                 startPoint: .top,
                                 endPoint: .bottom
                             ),
-                            lineWidth: 0.9
+                            lineWidth: liveBorderWidth
                         )
                         .allowsHitTesting(false)
                 }
@@ -476,6 +472,13 @@ public struct NativeGlassPopoverBackdrop: View {
                         .init(color: Color(hex: 0x07090E).opacity(0.92), location: 0.00),
                         .init(color: Color(hex: 0x07090E).opacity(0.88), location: 1.00)
                     ]
+                case .spec:
+                    return [
+                        .init(color: Color(hex: 0x050507).opacity(1.00), location: 0.00),
+                        .init(color: Color(hex: 0x050507).opacity(0.92), location: 0.18),
+                        .init(color: Color(hex: 0x050507).opacity(0.72), location: 0.55),
+                        .init(color: Color(hex: 0x050507).opacity(0.62), location: 1.00)
+                    ]
                 }
             }
             return [
@@ -503,12 +506,38 @@ public struct NativeGlassPopoverBackdrop: View {
                     .init(color: Color(hex: 0x07090E).opacity(0.92), location: 0.00),
                     .init(color: Color(hex: 0x07090E).opacity(0.88), location: 1.00)
                 ]
+            case .spec:
+                return [
+                    .init(color: Color(hex: 0x050507).opacity(1.00), location: 0.00),
+                    .init(color: Color(hex: 0x050507).opacity(0.94), location: 0.18),
+                    .init(color: Color(hex: 0x050507).opacity(0.78), location: 0.55),
+                    .init(color: Color(hex: 0x050507).opacity(0.70), location: 1.00)
+                ]
             }
         }
         return [
             .init(color: Color.black.opacity(0.78), location: 0.00),
             .init(color: Color.black.opacity(0.62), location: 1.00)
         ]
+    }
+
+    private var liveBorderColors: [Color] {
+        if glassStyle == .spec {
+            return [
+                Color.white.opacity(0.44),
+                Color.white.opacity(0.20),
+                Color.white.opacity(0.04)
+            ]
+        }
+        return [
+            Color.white.opacity(0.24),
+            Color.white.opacity(0.08),
+            Color.white.opacity(0.16)
+        ]
+    }
+
+    private var liveBorderWidth: CGFloat {
+        glassStyle == .spec ? 1.0 : 0.9
     }
 }
 
@@ -614,9 +643,12 @@ private struct PopoverGlassHost: View {
         switch glassStyle {
         case .frosted, .solid:
             PopoverVisualEffectNSView(cornerRadius: cornerRadius)
-        case .liquid:
+        case .liquid, .spec:
             if #available(macOS 26.0, *) {
-                PopoverGlassNSView(cornerRadius: cornerRadius)
+                PopoverGlassNSView(
+                    cornerRadius: cornerRadius,
+                    isClear: glassStyle == .spec
+                )
             } else {
                 PopoverVisualEffectNSView(cornerRadius: cornerRadius)
             }
@@ -627,6 +659,7 @@ private struct PopoverGlassHost: View {
 @available(macOS 26.0, *)
 private struct PopoverGlassNSView: NSViewRepresentable {
     let cornerRadius: CGFloat
+    let isClear: Bool
 
     func makeNSView(context: Context) -> NSGlassEffectView {
         let view = NSGlassEffectView()
@@ -639,7 +672,7 @@ private struct PopoverGlassNSView: NSViewRepresentable {
     }
 
     private func configure(_ view: NSGlassEffectView) {
-        view.style = .regular
+        view.style = isClear ? .clear : .regular
         view.appearance = NSAppearance(named: .darkAqua)
         view.cornerRadius = cornerRadius
         view.tintColor = nil

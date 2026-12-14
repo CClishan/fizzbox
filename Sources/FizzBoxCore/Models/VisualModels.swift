@@ -209,6 +209,7 @@ public enum PanelGlassStyle: String, Codable, Sendable, CaseIterable, Identifiab
     case frosted
     case liquid
     case solid
+    case spec
 
     public var id: String { rawValue }
 
@@ -217,6 +218,7 @@ public enum PanelGlassStyle: String, Codable, Sendable, CaseIterable, Identifiab
         case .frosted: return "磨砂玻璃"
         case .liquid: return "液态玻璃"
         case .solid: return "深邃暗黑"
+        case .spec: return "清透玻璃"
         }
     }
 
@@ -226,6 +228,7 @@ public enum PanelGlassStyle: String, Codable, Sendable, CaseIterable, Identifiab
         case .frosted: return "Frosted"
         case .liquid: return "Liquid"
         case .solid: return "Obsidian"
+        case .spec: return "Clear"
         }
     }
 }
@@ -403,7 +406,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         cubeUsageOverlay: CubeUsageOverlayMode = .none,
         language: AppLanguage = .zhHans,
         fontStyle: AppFontStyle = .allo,
-        panelGlassStyle: PanelGlassStyle = .frosted
+        panelGlassStyle: PanelGlassStyle = .spec
     ) {
         self.workTheme = workTheme
         self.idleTheme = idleTheme
@@ -445,7 +448,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.cubeUsageOverlay = try container.decodeIfPresent(CubeUsageOverlayMode.self, forKey: .cubeUsageOverlay) ?? defaults.cubeUsageOverlay
         self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? defaults.language
         self.fontStyle = try container.decodeIfPresent(AppFontStyle.self, forKey: .fontStyle) ?? .allo
-        self.panelGlassStyle = try container.decodeIfPresent(PanelGlassStyle.self, forKey: .panelGlassStyle) ?? .frosted
+        self.panelGlassStyle = try container.decodeIfPresent(PanelGlassStyle.self, forKey: .panelGlassStyle) ?? .spec
     }
 }
 

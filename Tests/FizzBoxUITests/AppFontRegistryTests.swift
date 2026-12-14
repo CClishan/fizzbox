@@ -76,7 +76,7 @@ struct AppFontRegistryTests {
     }
 
     @Test func preferencesDefaultToFrostedAndDecodeLegacyPayload() throws {
-        #expect(FizzBoxPreferences().panelGlassStyle == .frosted)
+        #expect(FizzBoxPreferences().panelGlassStyle == .spec)
         var legacy = FizzBoxPreferences()
         legacy.language = .en
         let encoded = try JSONEncoder().encode(legacy)
@@ -84,7 +84,7 @@ struct AppFontRegistryTests {
         object.removeValue(forKey: "panelGlassStyle")
         let stripped = try JSONSerialization.data(withJSONObject: object)
         let decoded = try JSONDecoder().decode(FizzBoxPreferences.self, from: stripped)
-        #expect(decoded.panelGlassStyle == .frosted)
+        #expect(decoded.panelGlassStyle == .spec)
         #expect(decoded.language == .en)
     }
 

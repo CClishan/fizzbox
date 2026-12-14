@@ -336,8 +336,6 @@ public struct FizzBoxCubeView: View {
                 .overlay(
                     shape.stroke(Color.black.opacity(0.65), lineWidth: 0.75)
                 )
-                .shadow(color: Color.black.opacity(0.42), radius: 12, x: 0, y: 7)
-                .shadow(color: Color.black.opacity(0.24), radius: 3, x: 0, y: 2)
 
         case .ceramicWhite:
             shape
@@ -358,14 +356,10 @@ public struct FizzBoxCubeView: View {
                         lineWidth: 1.1
                     )
                 )
-                .shadow(color: Color.black.opacity(0.28), radius: 12, x: 0, y: 7)
-                .shadow(color: Color.black.opacity(0.14), radius: 3, x: 0, y: 2)
 
         case .framelessGlass:
             shape
                 .fill(GlancePalette.oledBlack)
-                .shadow(color: Color.black.opacity(0.45), radius: 12, x: 0, y: 7)
-                .shadow(color: Color.black.opacity(0.22), radius: 3, x: 0, y: 2)
 
         case .nativeGlass:
             NativeGlassSurface(

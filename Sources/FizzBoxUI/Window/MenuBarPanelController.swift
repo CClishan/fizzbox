@@ -381,7 +381,7 @@ public final class MenuBarPanelController {
         )
         created.isOpaque = false
         created.backgroundColor = .clear
-        created.hasShadow = true
+        created.hasShadow = false
         created.level = .statusBar
         created.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         created.isMovableByWindowBackground = false

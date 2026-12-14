@@ -74,9 +74,7 @@ public enum MobileMirrorHTML {
       border-radius: 13.2%;
       padding: calc(var(--side) * 0.052);
       background: linear-gradient(145deg, #24252A 0%, #141518 100%);
-      box-shadow:
-        inset 0 0 0 1px #ffffff12,
-        0 10px 24px #0008;
+      box-shadow: inset 0 0 0 1px #ffffff12;
       display: flex;
       container-type: inline-size;
       user-select: none;
@@ -84,7 +82,7 @@ public enum MobileMirrorHTML {
 
     .cube-shell[data-bezel="ceramicWhite"] {
       background: linear-gradient(145deg, #EFEFE8, #DCDCD2);
-      box-shadow: inset 0 0 0 1px #ffffff9c, 0 10px 24px #0008;
+      box-shadow: inset 0 0 0 1px #ffffff9c;
     }
 
     .cube-shell[data-bezel="framelessGlass"] {
@@ -103,10 +101,7 @@ public enum MobileMirrorHTML {
         inset 0 1px 0 #ffffff59,
         inset 0 -1px 0 #ffffff14,
         inset 1px 0 0 #c9d8ff1f,
-        inset -1px 0 0 #ffd9f31a,
-        0 0 0 1px #ffffff1f,
-        0 18px 44px #000a,
-        0 2px 8px #0009;
+        inset -1px 0 0 #ffd9f31a;
     }
 
     .cube-shell[data-bezel="nativeGlass"]::before {
@@ -555,10 +550,13 @@ public enum MobileMirrorHTML {
       margin-top: 12px;
       padding: 1px 5px;
       border-radius: 999px;
-      background: #ffffff12;
+      background: #0505079e;
       backdrop-filter: blur(26px) saturate(190%);
       -webkit-backdrop-filter: blur(26px) saturate(190%);
-      box-shadow: inset 0 1px 0 #ffffff30, inset 0 0 0 1px #ffffff17, 0 8px 22px #0007;
+      box-shadow:
+        inset 0 1px 0 #ffffff70,
+        inset 0 -1px 0 #ffffff0a,
+        inset 0 0 0 0.5px #ffffff1f;
     }
 
     .btn {
@@ -607,9 +605,9 @@ public enum MobileMirrorHTML {
     .pairing-card {
       width: 100%;
       max-width: 320px;
-      background: #111218;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 18px;
+      background: rgba(5, 5, 7, 0.88);
+      border: 0.5px solid rgba(255, 255, 255, 0.07);
+      border-radius: 22px;
       padding: 20px;
       text-align: center;
     }
@@ -637,8 +635,8 @@ public enum MobileMirrorHTML {
       text-align: center;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       color: var(--cream);
-      background: #060608;
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.55);
+      border: 0.5px solid rgba(255, 255, 255, 0.07);
       border-radius: 12px;
       margin-bottom: 12px;
     }

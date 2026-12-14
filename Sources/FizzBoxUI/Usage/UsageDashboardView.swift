@@ -1193,15 +1193,15 @@ public struct UsageDashboardView: View {
 
     private var recessedQuotaCard: some View {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color.black.opacity(0.36))
+            .fill(Color.black.opacity(0.22))
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 0.75)
+                    .stroke(Color.white.opacity(0.07), lineWidth: 0.5)
             )
             .overlay(alignment: .top) {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(0.06),
+                        Color.white.opacity(0.04),
                         .clear
                     ],
                     startPoint: .top,

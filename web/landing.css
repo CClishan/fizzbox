@@ -1344,8 +1344,7 @@ html[data-theme="dark"] .tool-tile img[src$="codex.webp"] {
   background: linear-gradient(145deg, #2b2c32 0%, #17181c 34%, #0e0f12 100%);
   box-shadow:
     inset 0.28cqw 0.28cqw 0 rgba(255, 255, 255, 0.15),
-    inset -0.2cqw -0.2cqw 0 rgba(0, 0, 0, 0.65),
-    0 3.4cqw 5.6cqw -2.4cqw var(--cube-shadow);
+    inset -0.2cqw -0.2cqw 0 rgba(0, 0, 0, 0.65);
   transition: transform 0.35s var(--ease);
 }
 
@@ -1763,8 +1762,7 @@ html[data-theme="dark"] .tool-tile img[src$="codex.webp"] {
   box-shadow:
     inset 0.25cqw 0.25cqw 0 rgba(255, 255, 255, 0.2),
     inset -0.2cqw -0.2cqw 0 rgba(0, 0, 0, 0.7),
-    inset 0 0 3.6cqw rgba(178, 196, 255, 0.07),
-    0 3.4cqw 5.6cqw -2.4cqw var(--cube-shadow);
+    inset 0 0 3.6cqw rgba(178, 196, 255, 0.07);
   -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
   backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
 }
@@ -1854,13 +1852,11 @@ html[data-theme="dark"] .tool-tile img[src$="codex.webp"] {
   width: max(38cqw, 60px);
   margin: 5.2cqw auto 0;
   padding: 0.9cqw 1.2cqw;
-  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(22, 20, 26, 0.62) 46%, rgba(14, 13, 17, 0.74));
+  background: linear-gradient(180deg, rgba(5, 5, 7, 0.62), rgba(5, 5, 7, 0.78));
   box-shadow:
-    0 1.8cqw 3cqw -1.4cqw rgba(0, 0, 0, 0.65),
-    inset 0 0.25cqw 0 rgba(255, 255, 255, 0.24),
-    inset 0 -0.8cqw 1.8cqw -1cqw rgba(124, 227, 168, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
   backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
 }
@@ -2251,16 +2247,14 @@ html[data-theme="light"] .usage-tabs {
   isolation: isolate;
   margin-top: 11px;
   padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 25px;
   background:
     radial-gradient(80% 52% at 50% -18%, rgba(208, 220, 255, 0.12), transparent 66%),
-    linear-gradient(158deg, rgba(22, 22, 30, 0.8), rgba(3, 3, 6, 0.91));
+    linear-gradient(180deg, rgba(5, 5, 7, 0.96), rgba(5, 5, 7, 0.72));
   color: #f4f2f8;
   box-shadow:
-    0 32px 70px -42px rgba(0, 0, 0, 0.82),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -18px 44px -32px rgba(168, 190, 255, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
   -webkit-backdrop-filter: blur(30px) saturate(170%) brightness(1.04);
   backdrop-filter: blur(30px) saturate(170%) brightness(1.04);
   overflow: hidden;
@@ -2282,15 +2276,13 @@ html[data-theme="light"] .usage-tabs {
   content: "";
   position: absolute;
   inset: 0;
-  padding: 1px;
+  padding: 0.5px;
   border-radius: inherit;
   background: linear-gradient(
-    118deg,
-    rgba(185, 230, 255, 0.7),
-    rgba(255, 255, 255, 0.1) 24%,
-    rgba(205, 188, 255, 0.42) 62%,
-    rgba(255, 255, 255, 0.08) 82%,
-    rgba(255, 196, 166, 0.32)
+    180deg,
+    rgba(255, 255, 255, 0.44),
+    rgba(255, 255, 255, 0.2) 42%,
+    rgba(255, 255, 255, 0.04)
   );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -2300,18 +2292,17 @@ html[data-theme="light"] .usage-tabs {
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  opacity: 0.6;
+  opacity: 1;
   pointer-events: none;
 }
 
 html[data-theme="light"] .usage-glass-panel {
   background:
     radial-gradient(80% 52% at 50% -18%, rgba(208, 220, 255, 0.1), transparent 66%),
-    linear-gradient(158deg, rgba(16, 19, 28, 0.94), rgba(7, 9, 14, 0.98));
+    linear-gradient(180deg, rgba(5, 5, 7, 0.98), rgba(5, 5, 7, 0.86));
   box-shadow:
-    0 34px 72px -38px rgba(15, 23, 42, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -18px 44px -32px rgba(168, 190, 255, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .usage-dash-top {
@@ -2390,12 +2381,9 @@ html[data-theme="light"] .usage-glass-panel {
 .usage-quota-card {
   min-width: 0;
   padding: 12px 12px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.075);
+  border: 0.5px solid rgba(255, 255, 255, 0.07);
   border-radius: 14px;
-  background:
-    radial-gradient(80% 60% at 50% -20%, rgba(255, 255, 255, 0.075), transparent 64%),
-    rgba(255, 255, 255, 0.026);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  background: rgba(0, 0, 0, 0.22);
 }
 
 .usage-quota-head {
@@ -2814,13 +2802,9 @@ html[data-theme="light"] .usage-glass-panel {
   gap: 2px;
   min-width: 0;
   padding: 13px;
+  border: 0.5px solid rgba(255, 255, 255, 0.07);
   border-radius: 14px;
-  background:
-    radial-gradient(80% 60% at 50% -12%, rgba(255, 255, 255, 0.06), transparent 66%),
-    rgba(0, 0, 0, 0.24);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    inset 0 -10px 20px -16px rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.22);
 }
 
 .usage-recessed-card > span {

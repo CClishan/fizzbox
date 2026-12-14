@@ -165,7 +165,7 @@ public final class UsageDashboardPanelController {
         created.isFloatingPanel = true
         created.isOpaque = false
         created.backgroundColor = .clear
-        created.hasShadow = true
+        created.hasShadow = false
         created.hidesOnDeactivate = false
         created.isReleasedWhenClosed = false
         created.becomesKeyOnlyIfNeeded = true
