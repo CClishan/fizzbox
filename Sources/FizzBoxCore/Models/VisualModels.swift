@@ -205,6 +205,31 @@ public enum AlertCardStyle: String, Codable, Sendable, CaseIterable, Identifiabl
     }
 }
 
+public enum PanelGlassStyle: String, Codable, Sendable, CaseIterable, Identifiable {
+    case frosted
+    case liquid
+    case solid
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .frosted: return "磨砂玻璃"
+        case .liquid: return "液态玻璃"
+        case .solid: return "深邃暗黑"
+        }
+    }
+
+    public func title(in language: AppLanguage) -> String {
+        guard language == .en else { return title }
+        switch self {
+        case .frosted: return "Frosted"
+        case .liquid: return "Liquid"
+        case .solid: return "Obsidian"
+        }
+    }
+}
+
 public enum HeroIndicatorStyle: String, Codable, Sendable, CaseIterable, Identifiable {
     case asterisk
     case octopus
@@ -358,6 +383,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
     public var cubeUsageOverlay: CubeUsageOverlayMode
     public var language: AppLanguage
     public var fontStyle: AppFontStyle
+    public var panelGlassStyle: PanelGlassStyle
 
     public init(
         workTheme: WorkScreenTheme = .glanceCard,
@@ -376,7 +402,8 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         demoMode: Bool = false,
         cubeUsageOverlay: CubeUsageOverlayMode = .none,
         language: AppLanguage = .zhHans,
-        fontStyle: AppFontStyle = .allo
+        fontStyle: AppFontStyle = .allo,
+        panelGlassStyle: PanelGlassStyle = .frosted
     ) {
         self.workTheme = workTheme
         self.idleTheme = idleTheme
@@ -395,6 +422,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.cubeUsageOverlay = cubeUsageOverlay
         self.language = language
         self.fontStyle = fontStyle
+        self.panelGlassStyle = panelGlassStyle
     }
 
     public init(from decoder: Decoder) throws {
@@ -417,6 +445,7 @@ public struct FizzBoxPreferences: Codable, Sendable, Equatable {
         self.cubeUsageOverlay = try container.decodeIfPresent(CubeUsageOverlayMode.self, forKey: .cubeUsageOverlay) ?? defaults.cubeUsageOverlay
         self.language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? defaults.language
         self.fontStyle = try container.decodeIfPresent(AppFontStyle.self, forKey: .fontStyle) ?? .allo
+        self.panelGlassStyle = try container.decodeIfPresent(PanelGlassStyle.self, forKey: .panelGlassStyle) ?? .frosted
     }
 }
 

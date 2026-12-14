@@ -1304,7 +1304,7 @@ private struct UsageHeatmapCanvas: View {
                 )
                 let rect = CGRect(origin: origin, size: CGSize(width: cell, height: cell))
                 let path = Path(roundedRect: rect, cornerRadius: cell * 0.24)
-                context.fill(path, with: .color(Color.black.opacity(0.26)))
+                context.fill(path, with: .color(Color.black.opacity(0.34)))
                 let raw = index < values.count ? values[index] : 0
                 let intensity = maxValue > 0 ? raw / maxValue : 0
                 let columnFade = 0.45 + 0.55 * min(1, Double(column) / 6.0)

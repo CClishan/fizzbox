@@ -1,4 +1,5 @@
 import AppKit
+import FizzBoxCore
 import SwiftUI
 
 public enum NativeGlassStyle: Sendable {
@@ -309,19 +310,22 @@ public struct NativeGlassPopoverBackdrop: View {
     public var translucentGradient: Bool
     public var cornerRadius: CGFloat
     public var showsBorder: Bool
+    public var glassStyle: PanelGlassStyle
 
     public init(
         statusAccent: Color? = nil,
         isLiveInteractive: Bool = true,
         translucentGradient: Bool = true,
         cornerRadius: CGFloat = 20,
-        showsBorder: Bool = true
+        showsBorder: Bool = true,
+        glassStyle: PanelGlassStyle = .frosted
     ) {
         self.statusAccent = statusAccent
         self.isLiveInteractive = isLiveInteractive
         self.translucentGradient = translucentGradient
         self.cornerRadius = cornerRadius
         self.showsBorder = showsBorder
+        self.glassStyle = glassStyle
     }
 
     public var body: some View {
@@ -331,7 +335,7 @@ public struct NativeGlassPopoverBackdrop: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
 
-                PopoverGlassHost(cornerRadius: cornerRadius)
+                PopoverGlassHost(cornerRadius: cornerRadius, glassStyle: glassStyle)
 
                 smokeGradient
 
@@ -452,13 +456,27 @@ public struct NativeGlassPopoverBackdrop: View {
     private var smokeStops: [Gradient.Stop] {
         if translucentGradient {
             if isLiveInteractive {
-                return [
-                    .init(color: Color.black.opacity(0.68), location: 0.00),
-                    .init(color: Color.black.opacity(0.56), location: 0.38),
-                    .init(color: Color.black.opacity(0.46), location: 0.66),
-                    .init(color: Color.black.opacity(0.42), location: 0.86),
-                    .init(color: Color.black.opacity(0.50), location: 1.00)
-                ]
+                switch glassStyle {
+                case .frosted:
+                    return [
+                        .init(color: Color(hex: 0x07090E).opacity(0.60), location: 0.00),
+                        .init(color: Color(hex: 0x07090E).opacity(0.50), location: 0.38),
+                        .init(color: Color(hex: 0x07090E).opacity(0.46), location: 0.68),
+                        .init(color: Color(hex: 0x07090E).opacity(0.54), location: 1.00)
+                    ]
+                case .liquid:
+                    return [
+                        .init(color: Color(hex: 0x07090E).opacity(0.68), location: 0.00),
+                        .init(color: Color(hex: 0x07090E).opacity(0.58), location: 0.40),
+                        .init(color: Color(hex: 0x07090E).opacity(0.52), location: 0.72),
+                        .init(color: Color(hex: 0x07090E).opacity(0.60), location: 1.00)
+                    ]
+                case .solid:
+                    return [
+                        .init(color: Color(hex: 0x07090E).opacity(0.92), location: 0.00),
+                        .init(color: Color(hex: 0x07090E).opacity(0.88), location: 1.00)
+                    ]
+                }
             }
             return [
                 .init(color: Color.black.opacity(0.74), location: 0.00),
@@ -469,10 +487,23 @@ public struct NativeGlassPopoverBackdrop: View {
             ]
         }
         if isLiveInteractive {
-            return [
-                .init(color: Color.black.opacity(0.70), location: 0.00),
-                .init(color: Color.black.opacity(0.58), location: 1.00)
-            ]
+            switch glassStyle {
+            case .frosted:
+                return [
+                    .init(color: Color(hex: 0x07090E).opacity(0.64), location: 0.00),
+                    .init(color: Color(hex: 0x07090E).opacity(0.56), location: 1.00)
+                ]
+            case .liquid:
+                return [
+                    .init(color: Color(hex: 0x07090E).opacity(0.72), location: 0.00),
+                    .init(color: Color(hex: 0x07090E).opacity(0.62), location: 1.00)
+                ]
+            case .solid:
+                return [
+                    .init(color: Color(hex: 0x07090E).opacity(0.92), location: 0.00),
+                    .init(color: Color(hex: 0x07090E).opacity(0.88), location: 1.00)
+                ]
+            }
         }
         return [
             .init(color: Color.black.opacity(0.78), location: 0.00),
@@ -577,12 +608,18 @@ private struct HUDGlassHost: NSViewRepresentable {
 
 private struct PopoverGlassHost: View {
     let cornerRadius: CGFloat
+    let glassStyle: PanelGlassStyle
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            PopoverGlassNSView(cornerRadius: cornerRadius)
-        } else {
+        switch glassStyle {
+        case .frosted, .solid:
             PopoverVisualEffectNSView(cornerRadius: cornerRadius)
+        case .liquid:
+            if #available(macOS 26.0, *) {
+                PopoverGlassNSView(cornerRadius: cornerRadius)
+            } else {
+                PopoverVisualEffectNSView(cornerRadius: cornerRadius)
+            }
         }
     }
 }
@@ -602,7 +639,7 @@ private struct PopoverGlassNSView: NSViewRepresentable {
     }
 
     private func configure(_ view: NSGlassEffectView) {
-        view.style = .clear
+        view.style = .regular
         view.appearance = NSAppearance(named: .darkAqua)
         view.cornerRadius = cornerRadius
         view.tintColor = nil

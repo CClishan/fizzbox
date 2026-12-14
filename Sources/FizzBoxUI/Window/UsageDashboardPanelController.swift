@@ -42,7 +42,8 @@ private struct UsageDashboardPanelRootView: View {
                 isLiveInteractive: true,
                 translucentGradient: true,
                 cornerRadius: Self.cornerRadius,
-                showsBorder: true
+                showsBorder: true,
+                glassStyle: store.preferences.panelGlassStyle
             )
 
             if layout.contentHeight > layout.maxAllowedHeight {

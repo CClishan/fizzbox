@@ -114,7 +114,8 @@ private struct MenuBarPanelRootView: View {
                 isLiveInteractive: true,
                 translucentGradient: tab == .usage,
                 cornerRadius: 20,
-                showsBorder: true
+                showsBorder: true,
+                glassStyle: store.preferences.panelGlassStyle
             )
         }
         .clipShape(shape)

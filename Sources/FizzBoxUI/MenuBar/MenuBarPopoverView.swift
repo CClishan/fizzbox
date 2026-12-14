@@ -85,7 +85,8 @@ public struct MenuBarPopoverView: View {
                 NativeGlassPopoverBackdrop(
                     statusAccent: headerStatus.accentColor,
                     isLiveInteractive: isLiveInteractive,
-                    translucentGradient: selectedTab == .usage
+                    translucentGradient: selectedTab == .usage,
+                    glassStyle: store.preferences.panelGlassStyle
                 )
             }
         }
@@ -742,6 +743,18 @@ public struct MenuBarPopoverView: View {
                             isSelected: store.preferences.fontStyle == style
                         ) {
                             store.preferences.fontStyle = style
+                        }
+                    }
+                }
+
+                chipRowLabel(s.panelGlassLabel)
+                HStack(spacing: 6) {
+                    ForEach(PanelGlassStyle.allCases) { glassStyle in
+                        chipButton(
+                            title: glassStyle.title(in: language),
+                            isSelected: store.preferences.panelGlassStyle == glassStyle
+                        ) {
+                            store.preferences.panelGlassStyle = glassStyle
                         }
                     }
                 }
