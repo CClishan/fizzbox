@@ -424,7 +424,9 @@ public final class OctopusMotionLibrary: Sendable {
         builtRings.reserveCapacity(OctopusMotionData.ringSteps + 1)
         for index in 0...OctopusMotionData.ringSteps {
             let angle = -Double.pi / 2.0 + (Double.pi * Double(index)) / Double(OctopusMotionData.ringSteps)
-            let scale = pow(max(0.0, cos(angle)), OctopusMotionData.loftPower)
+            let scale = (index == 0 || index == OctopusMotionData.ringSteps)
+                ? 0.0
+                : pow(max(0.0, cos(angle)), OctopusMotionData.loftPower)
             let z = sin(angle)
             let ringPoints = parsedPoints.map { pt in
                 OctopusPoint3D(
@@ -572,6 +574,26 @@ public final class OctopusMotionLibrary: Sendable {
         let ringScale = Self.clamp(distance / max(boundary, 0.001), 0.0, 1.0)
         let cosine = pow(ringScale, 1.0 / loftPower)
         return sqrt(max(0.0, 1.0 - cosine * cosine))
+    }
+
+    func frontSurfaceNormal(
+        x: Double,
+        y: Double,
+        squashX: Double = 1.0,
+        squashY: Double = 1.0
+    ) -> OctopusPoint3D {
+        let eps = 0.5
+        let dzdx = (frontSurfaceZ(x: x + eps, y: y) - frontSurfaceZ(x: x - eps, y: y))
+            * depthUnit / (2.0 * eps)
+        let dzdy = (frontSurfaceZ(x: x, y: y + eps) - frontSurfaceZ(x: x, y: y - eps))
+            * depthUnit / (2.0 * eps)
+        let sx = max(0.25, squashX)
+        let sy = max(0.25, squashY)
+        let nx = -dzdx / sx
+        let ny = -dzdy / sy
+        let nz = 1.0
+        let length = max(1e-9, sqrt(nx * nx + ny * ny + nz * nz))
+        return OctopusPoint3D(x: nx / length, y: ny / length, z: nz / length)
     }
 
     func rotatePoint(_ point: OctopusPoint3D, pose: OctopusPose) -> OctopusPoint3D {
@@ -799,7 +821,7 @@ public final class OctopusMotionLibrary: Sendable {
             let y2 = points[next].y - loftCenter.y
             let denominator = dx * (y2 - y1) - dy * (x2 - x1)
             if abs(denominator) < 1e-9 { continue }
-            let t = (dx * y1 - dy * x1) / denominator
+            let t = (dy * x1 - dx * y1) / denominator
             let s = (x1 * (y2 - y1) - y1 * (x2 - x1)) / denominator
             if t >= 0, t <= 1, s > 0 {
                 radius = max(radius, s)
@@ -1245,13 +1267,37 @@ final class OctopusProjectionBuffer {
         let pointsPerRing = mesh.pointsPerRing
         let equatorBase = mesh.equatorRingIndex * pointsPerRing
         if mesh.ringCount > 0, pointsPerRing > 0 {
-            path.move(to: CGPoint(x: canvasX[equatorBase], y: canvasY[equatorBase]))
-            for offset in 1..<pointsPerRing {
-                path.addLine(to: CGPoint(x: canvasX[equatorBase + offset], y: canvasY[equatorBase + offset]))
+            var equatorArea = 0.0
+            for offset in 0..<pointsPerRing {
+                let next = (offset + 1) % pointsPerRing
+                let currIndex = equatorBase + offset
+                let nextIndex = equatorBase + next
+                equatorArea += rotatedX[currIndex] * rotatedY[nextIndex]
+                    - rotatedX[nextIndex] * rotatedY[currIndex]
             }
-            path.closeSubpath()
+            if equatorArea < -1e-6 {
+                path.move(to: CGPoint(x: canvasX[equatorBase], y: canvasY[equatorBase]))
+                for offset in 1..<pointsPerRing {
+                    path.addLine(
+                        to: CGPoint(x: canvasX[equatorBase + offset], y: canvasY[equatorBase + offset])
+                    )
+                }
+                path.closeSubpath()
+            } else if equatorArea > 1e-6 {
+                let lastOffset = pointsPerRing - 1
+                path.move(
+                    to: CGPoint(x: canvasX[equatorBase + lastOffset], y: canvasY[equatorBase + lastOffset])
+                )
+                for offset in stride(from: lastOffset - 1, through: 0, by: -1) {
+                    path.addLine(
+                        to: CGPoint(x: canvasX[equatorBase + offset], y: canvasY[equatorBase + offset])
+                    )
+                }
+                path.closeSubpath()
+            }
         }
 
+        let areaEpsilon = 1e-9
         for ringIndex in 0..<max(0, mesh.ringCount - 1) {
             let backBase = ringIndex * pointsPerRing
             let frontBase = (ringIndex + 1) * pointsPerRing
@@ -1261,17 +1307,31 @@ final class OctopusProjectionBuffer {
                 let backNext = backBase + next
                 let frontIndex = frontBase + offset
                 let frontNext = frontBase + next
-                let tangentX = rotatedX[backNext] - rotatedX[backIndex]
-                let tangentY = rotatedY[backNext] - rotatedY[backIndex]
-                let riseX = rotatedX[frontIndex] - rotatedX[backIndex]
-                let riseY = rotatedY[frontIndex] - rotatedY[backIndex]
-                if riseX * tangentY - riseY * tangentX <= 0 { continue }
-
-                path.move(to: CGPoint(x: canvasX[backIndex], y: canvasY[backIndex]))
-                path.addLine(to: CGPoint(x: canvasX[backNext], y: canvasY[backNext]))
-                path.addLine(to: CGPoint(x: canvasX[frontNext], y: canvasY[frontNext]))
-                path.addLine(to: CGPoint(x: canvasX[frontIndex], y: canvasY[frontIndex]))
-                path.closeSubpath()
+                let area1 = (rotatedX[backNext] - rotatedX[backIndex])
+                    * (rotatedY[frontNext] - rotatedY[backIndex])
+                    - (rotatedY[backNext] - rotatedY[backIndex])
+                    * (rotatedX[frontNext] - rotatedX[backIndex])
+                let area2 = (rotatedX[frontNext] - rotatedX[backIndex])
+                    * (rotatedY[frontIndex] - rotatedY[backIndex])
+                    - (rotatedY[frontNext] - rotatedY[backIndex])
+                    * (rotatedX[frontIndex] - rotatedX[backIndex])
+                if area1 < -areaEpsilon, area2 < -areaEpsilon {
+                    path.move(to: CGPoint(x: canvasX[backIndex], y: canvasY[backIndex]))
+                    path.addLine(to: CGPoint(x: canvasX[backNext], y: canvasY[backNext]))
+                    path.addLine(to: CGPoint(x: canvasX[frontNext], y: canvasY[frontNext]))
+                    path.addLine(to: CGPoint(x: canvasX[frontIndex], y: canvasY[frontIndex]))
+                    path.closeSubpath()
+                } else if area1 < -areaEpsilon {
+                    path.move(to: CGPoint(x: canvasX[backIndex], y: canvasY[backIndex]))
+                    path.addLine(to: CGPoint(x: canvasX[backNext], y: canvasY[backNext]))
+                    path.addLine(to: CGPoint(x: canvasX[frontNext], y: canvasY[frontNext]))
+                    path.closeSubpath()
+                } else if area2 < -areaEpsilon {
+                    path.move(to: CGPoint(x: canvasX[backIndex], y: canvasY[backIndex]))
+                    path.addLine(to: CGPoint(x: canvasX[frontNext], y: canvasY[frontNext]))
+                    path.addLine(to: CGPoint(x: canvasX[frontIndex], y: canvasY[frontIndex]))
+                    path.closeSubpath()
+                }
             }
         }
 

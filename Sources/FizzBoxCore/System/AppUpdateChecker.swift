@@ -54,7 +54,7 @@ public enum AppUpdateChecker {
     public static let latestReleaseAPIURL = URL(string: "https://api.github.com/repos/CClishan/fizzbox/releases/latest")!
 
     public static var currentAppVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.4"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.5"
     }
 
     public static func parseRelease(data: Data, currentVersion: String) -> AppUpdateState {

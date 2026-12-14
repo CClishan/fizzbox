@@ -303,11 +303,21 @@ public struct OctopusMascotView: View {
                 let side = (idx == 0) ? -1.0 : 1.0
                 let cx = anchor.x + side * preset.offX * eyeScale + pose.eyeX
                 let cy = anchor.y - preset.offY * eyeScale + pose.eyeY
+                let clampedEyeOpen = max(0.02, pose.eyeOpen)
+                let surfaceNormal = library.frontSurfaceNormal(
+                    x: cx - library.loftCenter.x,
+                    y: cy - library.loftCenter.y,
+                    squashX: pose.squashX,
+                    squashY: pose.squashY
+                )
+                let rotatedNormal = rotationTransform.apply(surfaceNormal)
+                guard rotatedNormal.z > 0.02 else { continue }
+                let localAlpha = OctopusMotionLibrary.clamp((rotatedNormal.z - 0.02) * 6.0, 0, 1)
 
                 let eyePoints2D: [(x: Double, y: Double)]
                 if let oval = preset.oval {
                     let rx = oval.rx * eyeScale
-                    let ry = oval.ry * eyeScale * pose.eyeOpen
+                    let ry = oval.ry * eyeScale * clampedEyeOpen
                     eyePoints2D = (0..<24).map { seg in
                         let angle = (Double(seg) / 24.0) * Double.pi * 2.0
                         return (cx + cos(angle) * rx, cy - sin(angle) * ry)
@@ -316,7 +326,7 @@ public struct OctopusMascotView: View {
                     eyePoints2D = preset.points.map { pt in
                         (
                             cx + side * pt.x * eyeScale,
-                            cy - pt.y * eyeScale * pose.eyeOpen
+                            cy - pt.y * eyeScale * clampedEyeOpen
                         )
                     }
                 }
@@ -333,6 +343,17 @@ public struct OctopusMascotView: View {
                     )
                 }
 
+                if preset.oval != nil {
+                    var eyeArea = 0.0
+                    for pointIdx in 0..<projectedEye.count {
+                        let nextIdx = (pointIdx + 1) % projectedEye.count
+                        let p1 = projectedEye[pointIdx]
+                        let p2 = projectedEye[nextIdx]
+                        eyeArea += Double(p1.x * p2.y - p2.x * p1.y)
+                    }
+                    guard eyeArea < 0 else { continue }
+                }
+
                 guard let first = projectedEye.first else { continue }
                 var eyePath = Path()
                 eyePath.move(to: first)
@@ -342,7 +363,7 @@ public struct OctopusMascotView: View {
 
                 if preset.oval != nil {
                     eyePath.closeSubpath()
-                    eyeLayer.fill(eyePath, with: .color(colors.eye))
+                    eyeLayer.fill(eyePath, with: .color(colors.eye.opacity(localAlpha)))
                 } else {
                     let strokeWidth = max(
                         1.4,
@@ -350,7 +371,7 @@ public struct OctopusMascotView: View {
                     )
                     eyeLayer.stroke(
                         eyePath,
-                        with: .color(colors.eye),
+                        with: .color(colors.eye.opacity(localAlpha)),
                         style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round, lineJoin: .round)
                     )
                 }
