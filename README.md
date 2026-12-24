@@ -14,7 +14,7 @@ Native Swift 6, local-first, and open source.
 - Shows how many T3 subagents are still running for a thread. With the octopus
   enabled, the main octopus looks down at a row of mini octopuses.
 - Reads **T3 Code**, **Codex**, and **Antigravity** state locally with
-  `SQLITE_OPEN_READONLY`.
+  `SQLITE_OPEN_READONLY`, including Antigravity CLI and Orca `agy-sessions/`.
 - Adds optional, non-destructive hooks for **Claude Code** and **Cursor**,
   with timestamped backups. Any other CLI can post JSON to a loopback endpoint.
 - Includes four work screens and six standby screens, four bezels, three sizes,
@@ -44,10 +44,23 @@ Glass.
 | --- | --- |
 | T3 Code | Read automatically from the local database |
 | Codex | Read automatically from local state + rollout tail |
-| Antigravity | Read automatically from local summaries |
+| Antigravity | Read automatically from local summaries, Antigravity CLI, and Orca `agy-sessions/` |
 | Claude Code | Opt-in hook from the menu bar |
 | Cursor | Opt-in hook from the menu bar |
 | Custom CLI | `POST` JSON to `http://127.0.0.1:41731/api/event` |
+
+Orca “Needs you” cards can post to the same loopback endpoint:
+
+```json
+{
+  "agent": "orca",
+  "event": "needs_you",
+  "bot_id": "conversation-id",
+  "bot_name": "Reviewer",
+  "reason": "Approve the workspace change?",
+  "target_bundle_id": "com.stablyai.orca"
+}
+```
 
 Hook changes create a timestamped backup first and only touch entries marked
 `fizzbox-hook`. The local server binds to loopback/LAN only and requires a
@@ -82,7 +95,7 @@ Install to `/Applications`:
 Package a distributable DMG, ZIP, and SHA-256 file:
 
 ```bash
-./scripts/package-release.sh 0.3.6 1
+./scripts/package-release.sh 0.3.7 1
 ```
 
 Artifacts are written to `dist/release/`.

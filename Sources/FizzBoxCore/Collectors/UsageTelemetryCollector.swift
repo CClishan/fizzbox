@@ -7,6 +7,7 @@ public final class UsageTelemetryCollector: @unchecked Sendable {
     public let t3DBPath: String
     public let cursorStateDBPath: String
     public let antigravitySummariesDBPath: String
+    private let scanDefaultAntigravityDatabases: Bool
 
     private let lock = NSLock()
     private let codexConnection: PersistentSQLiteConnection
@@ -47,9 +48,7 @@ public final class UsageTelemetryCollector: @unchecked Sendable {
         )
         let resolvedAntigravity = CollectorParsing.expandPath(
             antigravitySummariesDBPath
-                ?? CollectorParsing.defaultHomePath(
-                    ".gemini/antigravity/conversation_summaries.db"
-                )
+                ?? AntigravityCollector.defaultPrimaryDBPath
         )
         self.codexDBPath = resolvedCodexDB
         self.codexSessionsDir = resolvedSessions
@@ -57,6 +56,7 @@ public final class UsageTelemetryCollector: @unchecked Sendable {
         self.t3DBPath = resolvedT3
         self.cursorStateDBPath = resolvedCursor
         self.antigravitySummariesDBPath = resolvedAntigravity
+        self.scanDefaultAntigravityDatabases = antigravitySummariesDBPath == nil
         self.codexConnection = PersistentSQLiteConnection(path: resolvedCodexDB)
         self.t3Connection = PersistentSQLiteConnection(path: resolvedT3)
         self.cursorConnection = PersistentSQLiteConnection(path: resolvedCursor)
@@ -226,7 +226,10 @@ public final class UsageTelemetryCollector: @unchecked Sendable {
             accums[target] = accum
         }
 
-        if FileManager.default.fileExists(atPath: antigravitySummariesDBPath) {
+        let antigravityDetected = FileManager.default.fileExists(atPath: antigravitySummariesDBPath)
+            || (scanDefaultAntigravityDatabases
+                && !AntigravityCollector.discoverDefaultDatabases().isEmpty)
+        if antigravityDetected {
             var antigravity = accums[.antigravity] ?? ProviderAccum()
             antigravity.detected = true
             accums[.antigravity] = antigravity

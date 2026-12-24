@@ -795,10 +795,17 @@ public struct MenuBarPopoverView: View {
         let s = strings
         return sectionCard(title: s.connectionsTitle, icon: "cable.connector") {
             VStack(spacing: 8) {
-                HStack(spacing: 8) {
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 6),
+                        GridItem(.flexible(), spacing: 6)
+                    ],
+                    spacing: 6
+                ) {
                     dbIndicator(name: "T3 Code", found: store.hookStatus.t3DatabaseFound)
                     dbIndicator(name: "Codex", found: store.hookStatus.codexDatabaseFound)
                     dbIndicator(name: "Antigravity", found: store.hookStatus.antigravityDatabaseFound)
+                    dbIndicator(name: "Orca", found: store.hookStatus.orcaSessionsFound)
                 }
 
                 Divider().overlay(Color.white.opacity(0.06))

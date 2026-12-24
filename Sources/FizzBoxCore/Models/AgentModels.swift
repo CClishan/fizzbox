@@ -338,6 +338,7 @@ public struct IngestEvent: Codable, Sendable, Equatable {
     public var cwd: String?
     public var toolName: String?
     public var timestamp: Date?
+    public var targetBundleId: String?
 
     public init(
         sessionId: String? = nil,
@@ -349,7 +350,8 @@ public struct IngestEvent: Codable, Sendable, Equatable {
         promptSummary: String? = nil,
         cwd: String? = nil,
         toolName: String? = nil,
-        timestamp: Date? = nil
+        timestamp: Date? = nil,
+        targetBundleId: String? = nil
     ) {
         self.sessionId = sessionId
         self.agent = agent
@@ -361,6 +363,7 @@ public struct IngestEvent: Codable, Sendable, Equatable {
         self.cwd = cwd
         self.toolName = toolName
         self.timestamp = timestamp
+        self.targetBundleId = targetBundleId
     }
 }
 
@@ -370,6 +373,7 @@ public struct HookStatus: Codable, Sendable, Equatable {
     public var t3DatabaseFound: Bool
     public var codexDatabaseFound: Bool
     public var antigravityDatabaseFound: Bool
+    public var orcaSessionsFound: Bool
     public var lastMessage: String?
 
     public init(
@@ -378,6 +382,7 @@ public struct HookStatus: Codable, Sendable, Equatable {
         t3DatabaseFound: Bool = false,
         codexDatabaseFound: Bool = false,
         antigravityDatabaseFound: Bool = false,
+        orcaSessionsFound: Bool = false,
         lastMessage: String? = nil
     ) {
         self.claudeInstalled = claudeInstalled
@@ -385,6 +390,39 @@ public struct HookStatus: Codable, Sendable, Equatable {
         self.t3DatabaseFound = t3DatabaseFound
         self.codexDatabaseFound = codexDatabaseFound
         self.antigravityDatabaseFound = antigravityDatabaseFound
+        self.orcaSessionsFound = orcaSessionsFound
         self.lastMessage = lastMessage
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        claudeInstalled = try container.decodeIfPresent(Bool.self, forKey: .claudeInstalled) ?? false
+        cursorInstalled = try container.decodeIfPresent(Bool.self, forKey: .cursorInstalled) ?? false
+        t3DatabaseFound = try container.decodeIfPresent(Bool.self, forKey: .t3DatabaseFound) ?? false
+        codexDatabaseFound = try container.decodeIfPresent(Bool.self, forKey: .codexDatabaseFound) ?? false
+        antigravityDatabaseFound = try container.decodeIfPresent(Bool.self, forKey: .antigravityDatabaseFound) ?? false
+        orcaSessionsFound = try container.decodeIfPresent(Bool.self, forKey: .orcaSessionsFound) ?? false
+        lastMessage = try container.decodeIfPresent(String.self, forKey: .lastMessage)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(claudeInstalled, forKey: .claudeInstalled)
+        try container.encode(cursorInstalled, forKey: .cursorInstalled)
+        try container.encode(t3DatabaseFound, forKey: .t3DatabaseFound)
+        try container.encode(codexDatabaseFound, forKey: .codexDatabaseFound)
+        try container.encode(antigravityDatabaseFound, forKey: .antigravityDatabaseFound)
+        try container.encode(orcaSessionsFound, forKey: .orcaSessionsFound)
+        try container.encodeIfPresent(lastMessage, forKey: .lastMessage)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case claudeInstalled
+        case cursorInstalled
+        case t3DatabaseFound
+        case codexDatabaseFound
+        case antigravityDatabaseFound
+        case orcaSessionsFound
+        case lastMessage
     }
 }

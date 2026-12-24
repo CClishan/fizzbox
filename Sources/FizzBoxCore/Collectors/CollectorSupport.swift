@@ -236,11 +236,15 @@ public enum CollectorParsing {
         if blob.contains("claude") || (blob.contains("magpie") && !blob.contains("magpie-codex")) {
             return .claude
         }
-        if blob.contains("antigravity") {
+        let tokens = blob.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        if blob.contains("antigravity") || tokens.contains("agy") {
             return .antigravity
         }
         if blob.contains("cursor") {
             return .cursor
+        }
+        if blob.contains("orca") {
+            return .generic
         }
         return .t3
     }

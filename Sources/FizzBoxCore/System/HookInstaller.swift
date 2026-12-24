@@ -24,16 +24,33 @@ public struct HookInstaller: Sendable {
     public let t3DBPath: String
     public let codexDBPath: String
     public let antigravityDBPath: String
+    public let additionalAntigravityDBPaths: [String]
+    public let orcaSessionDirectories: [String]
+
+    public init() {
+        self.init(
+            claudeSettingsPath: CollectorParsing.defaultHomePath(".claude/settings.json"),
+            cursorHooksPath: CollectorParsing.defaultHomePath(".cursor/hooks.json"),
+            hookScriptPath: CollectorParsing.defaultHomePath(".fizzbox/fizzbox-hook.sh"),
+            t3DBPath: CollectorParsing.defaultHomePath(".t3/userdata/statev2.sqlite"),
+            codexDBPath: CollectorParsing.defaultHomePath(".codex/state_5.sqlite"),
+            antigravityDBPath: AntigravityCollector.defaultPrimaryDBPath,
+            additionalAntigravityDBPaths: AntigravityCollector.defaultAdditionalDBPaths,
+            orcaSessionDirectories: AntigravityCollector.defaultSessionDirectories
+        )
+    }
 
     public init(
-        claudeSettingsPath: String = CollectorParsing.defaultHomePath(".claude/settings.json"),
+        claudeSettingsPath: String,
         cursorHooksPath: String = CollectorParsing.defaultHomePath(".cursor/hooks.json"),
         hookScriptPath: String = CollectorParsing.defaultHomePath(".fizzbox/fizzbox-hook.sh"),
         t3DBPath: String = CollectorParsing.defaultHomePath(".t3/userdata/statev2.sqlite"),
         codexDBPath: String = CollectorParsing.defaultHomePath(".codex/state_5.sqlite"),
         antigravityDBPath: String = CollectorParsing.defaultHomePath(
             ".gemini/antigravity/conversation_summaries.db"
-        )
+        ),
+        additionalAntigravityDBPaths: [String] = [],
+        orcaSessionDirectories: [String] = []
     ) {
         self.claudeSettingsPath = CollectorParsing.expandPath(claudeSettingsPath)
         self.cursorHooksPath = CollectorParsing.expandPath(cursorHooksPath)
@@ -41,16 +58,29 @@ public struct HookInstaller: Sendable {
         self.t3DBPath = CollectorParsing.expandPath(t3DBPath)
         self.codexDBPath = CollectorParsing.expandPath(codexDBPath)
         self.antigravityDBPath = CollectorParsing.expandPath(antigravityDBPath)
+        self.additionalAntigravityDBPaths = additionalAntigravityDBPaths.map(CollectorParsing.expandPath)
+        self.orcaSessionDirectories = orcaSessionDirectories.map(CollectorParsing.expandPath)
     }
 
     public func detectStatus() -> HookStatus {
         let fileManager = FileManager.default
+        let orcaSessionsFound = !AntigravityCollector.discoverDatabases(
+            primaryDBPath: nil,
+            additionalDBPaths: [],
+            sessionDirectories: orcaSessionDirectories
+        ).isEmpty
+        let additionalFound = additionalAntigravityDBPaths.contains {
+            fileManager.fileExists(atPath: $0)
+        }
         return HookStatus(
             claudeInstalled: containsFizzBoxHook(at: claudeSettingsPath),
             cursorInstalled: containsFizzBoxHook(at: cursorHooksPath),
             t3DatabaseFound: fileManager.fileExists(atPath: t3DBPath),
             codexDatabaseFound: fileManager.fileExists(atPath: codexDBPath),
             antigravityDatabaseFound: fileManager.fileExists(atPath: antigravityDBPath)
+                || additionalFound
+                || orcaSessionsFound,
+            orcaSessionsFound: orcaSessionsFound
         )
     }
 

@@ -1108,21 +1108,44 @@ enum HookEventDecoder {
         let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         let object = root ?? [:]
 
-        let sessionID = string(in: object, keys: ["sessionId", "session_id", "conversation_id", "thread_id"])
-        let agent = string(in: object, keys: ["agent", "provider", "model_provider"]) ?? queryAgent
+        let sessionID = string(
+            in: object,
+            keys: [
+                "sessionId", "session_id", "conversation_id", "thread_id",
+                "item_id", "itemId", "bot_id", "botId", "paneKey", "pane_key",
+                "run_id", "runId"
+            ]
+        )
+        let agent = string(in: object, keys: ["agent", "provider", "model_provider", "source"]) ?? queryAgent
         let event = string(
             in: object,
             keys: ["event", "event_name", "hook_event_name", "type"]
         ) ?? queryEvent
         let status = string(in: object, keys: ["status", "state"])
-        let title = string(in: object, keys: ["title", "session_title"])
-        let projectName = string(in: object, keys: ["projectName", "project_name"])
+        let explicitTitle = string(
+            in: object,
+            keys: ["title", "session_title", "item_title", "name"]
+        )
+        let botName = string(in: object, keys: ["bot_name", "botName"])
+        let title = explicitTitle ?? botName
+        let explicitProject = string(
+            in: object,
+            keys: ["projectName", "project_name", "workspace_name"]
+        )
+        let projectName = explicitProject ?? (explicitTitle != nil ? botName : nil)
         let prompt = string(
             in: object,
-            keys: ["promptSummary", "prompt_summary", "prompt", "message"]
+            keys: [
+                "promptSummary", "prompt_summary", "prompt", "message",
+                "question", "reason", "summary", "detail"
+            ]
         )
-        let cwd = string(in: object, keys: ["cwd", "workspace", "working_directory"])
+        let cwd = string(in: object, keys: ["cwd", "workspace", "working_directory", "workspace_path"])
         let toolName = string(in: object, keys: ["toolName", "tool_name"])
+        let targetBundleId = string(
+            in: object,
+            keys: ["targetBundleId", "target_bundle_id", "bundle_id", "bundleId"]
+        )
         let timestamp = CollectorParsing.date(from: value(in: object, keys: ["timestamp", "time", "created_at"]))
 
         return IngestEvent(
@@ -1135,11 +1158,25 @@ enum HookEventDecoder {
             promptSummary: prompt,
             cwd: cwd,
             toolName: toolName,
-            timestamp: timestamp
+            timestamp: timestamp,
+            targetBundleId: targetBundleId
         )
     }
 
     private static func string(in object: [String: Any], keys: [String]) -> String? {
+        if let value = stringAtLevel(object, keys: keys) {
+            return value
+        }
+        for nestedKey in ["item", "payload", "data"] {
+            if let nested = dictionary(in: object, key: nestedKey),
+               let value = stringAtLevel(nested, keys: keys) {
+                return value
+            }
+        }
+        return nil
+    }
+
+    private static func stringAtLevel(_ object: [String: Any], keys: [String]) -> String? {
         for key in keys {
             for (candidate, value) in object where candidate.lowercased() == key.lowercased() {
                 if let string = value as? String {
@@ -1153,7 +1190,29 @@ enum HookEventDecoder {
         return nil
     }
 
+    private static func dictionary(in object: [String: Any], key: String) -> [String: Any]? {
+        for (candidate, value) in object where candidate.lowercased() == key.lowercased() {
+            if let nested = value as? [String: Any] {
+                return nested
+            }
+        }
+        return nil
+    }
+
     private static func value(in object: [String: Any], keys: [String]) -> Any? {
+        if let value = valueAtLevel(object, keys: keys) {
+            return value
+        }
+        for nestedKey in ["item", "payload", "data"] {
+            if let nested = dictionary(in: object, key: nestedKey),
+               let value = valueAtLevel(nested, keys: keys) {
+                return value
+            }
+        }
+        return nil
+    }
+
+    private static func valueAtLevel(_ object: [String: Any], keys: [String]) -> Any? {
         for key in keys {
             for (candidate, value) in object where candidate.lowercased() == key.lowercased() {
                 return value

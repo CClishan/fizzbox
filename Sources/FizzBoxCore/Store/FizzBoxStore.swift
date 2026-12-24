@@ -680,8 +680,7 @@ public final class FizzBoxStore {
     private func startDirectoryWatchers() {
         let databasePaths = [
             t3Collector.dbPath,
-            codexCollector.dbPath,
-            antigravityCollector.dbPath
+            codexCollector.dbPath
         ]
         var paths = Set(databasePaths.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path })
         for path in databasePaths {
@@ -692,6 +691,9 @@ public final class FizzBoxStore {
             if FileManager.default.fileExists(atPath: wal) {
                 paths.insert(wal)
             }
+        }
+        for path in antigravityCollector.watchPaths() {
+            paths.insert(path)
         }
 
         directoryWatchers = paths.compactMap { path in
@@ -720,6 +722,9 @@ public final class FizzBoxStore {
             event.sessionId,
             event.title
         ])
+        let isOrca = [event.agent, event.sessionId, event.projectName, event.targetBundleId]
+            .compactMap { $0?.lowercased() }
+            .contains { $0.contains("orca") }
         let trimmedSessionID = event.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines)
         let sessionID = trimmedSessionID
             .map { String($0.prefix(128)) }
@@ -732,8 +737,11 @@ public final class FizzBoxStore {
         let status = status(for: event)
         let summary = CollectorParsing.sanitizeSummary(event.promptSummary)
         let cwd = event.cwd
-        let projectName = event.projectName
+        var projectName = event.projectName
             ?? CollectorParsing.projectName(fromPath: cwd)
+        if projectName == nil, isOrca {
+            projectName = "Orca"
+        }
         let existing = hookSessions[id]
         let title = CollectorParsing.sanitizeSummary(event.title)
             ?? summary
@@ -753,6 +761,9 @@ public final class FizzBoxStore {
         case .cursor: source = .cursorHook
         default: source = .customHTTP
         }
+        let trimmedBundleID = event.targetBundleId?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetBundleID = (trimmedBundleID?.isEmpty == false ? trimmedBundleID : nil)
+            ?? (isOrca ? AntigravityCollector.orcaBundleID : agent.defaultBundleID)
 
         hookSessions[id] = AgentSession(
             id: id,
@@ -766,7 +777,7 @@ public final class FizzBoxStore {
             updatedAt: timestamp,
             completedAt: completedAt,
             durationSeconds: completedAt.map { max(0, Int($0.timeIntervalSince(startedAt))) },
-            targetBundleID: agent.defaultBundleID,
+            targetBundleID: targetBundleID,
             workspacePath: cwd
         )
         applyCollection(lastCollection, now: now)
@@ -775,15 +786,19 @@ public final class FizzBoxStore {
     private func status(for event: IngestEvent) -> AgentStatus {
         if let raw = event.status?.lowercased() {
             switch raw {
-            case "on_it", "running", "in_progress", "busy", "working":
+            case "on_it", "running", "in_progress", "busy", "working", "active", "started":
                 return .onIt
-            case "your_turn", "permission", "approval_required", "confirm":
+            case "your_turn", "needs_you", "needs-you", "needs_approval", "needs_decision",
+                 "waiting_for_user", "waiting_for_approval", "awaiting_user", "decision",
+                 "permission", "approval_required", "confirm":
                 return .yourTurn
-            case "over_to_you", "question", "waiting_for_input":
+            case "over_to_you", "question", "waiting_for_input", "needs_input", "ask_user",
+                 "plan_review":
                 return .overToYou
-            case "all_set", "complete", "completed", "done":
+            case "all_set", "complete", "completed", "done", "resolved", "dismissed", "idle",
+                 "finished":
                 return .allSet
-            case "check_in", "failed", "failure", "error":
+            case "check_in", "failed", "failure", "error", "crashed":
                 return .checkIn
             case "still_there":
                 return .stillThere
@@ -803,9 +818,21 @@ public final class FizzBoxStore {
             || name.contains("error") {
             return .checkIn
         }
+        if name.contains("resolved")
+            || name.contains("dismissed") {
+            return .allSet
+        }
         if name.contains("permission")
             || name.contains("approval")
             || name.contains("confirm") {
+            return .yourTurn
+        }
+        if name.contains("needs_you")
+            || name.contains("needs-you")
+            || name.contains("needs_approval")
+            || name.contains("needs_decision")
+            || name.contains("waiting_for_user")
+            || name.contains("decision") {
             return .yourTurn
         }
         if name.contains("question")
@@ -813,10 +840,18 @@ public final class FizzBoxStore {
             || (name.contains("notification") && detail.contains("question")) {
             return .overToYou
         }
+        if name.contains("needs_input")
+            || name.contains("waiting_for_input")
+            || name.contains("ask_user")
+            || name.contains("plan_review") {
+            return .overToYou
+        }
         if name.contains("stop")
             || name.contains("sessionend")
             || name.contains("session_end")
-            || name.contains("complete") {
+            || name.contains("complete")
+            || name.contains("done")
+            || name.contains("finished") {
             return .allSet
         }
         if name.contains("notification") {
@@ -852,7 +887,49 @@ public final class FizzBoxStore {
             t3ByWorkspace[key, default: []].append(session.updatedAt)
         }
 
+        var hookByConversationID: [String: AgentSession] = [:]
+        var antigravityByConversationID: [String: AgentSession] = [:]
+        for session in byID.values {
+            if session.source == .antigravityLocal,
+               let conversationID = Self.antigravityConversationID(session.id) {
+                if let existing = antigravityByConversationID[conversationID] {
+                    if session.updatedAt >= existing.updatedAt {
+                        antigravityByConversationID[conversationID] = session
+                    }
+                } else {
+                    antigravityByConversationID[conversationID] = session
+                }
+            } else if (session.source == .customHTTP
+                || session.source == .claudeHook
+                || session.source == .cursorHook),
+                let conversationID = Self.hookConversationID(session.id) {
+                if let existing = hookByConversationID[conversationID] {
+                    if session.updatedAt >= existing.updatedAt {
+                        hookByConversationID[conversationID] = session
+                    }
+                } else {
+                    hookByConversationID[conversationID] = session
+                }
+            }
+        }
+
         return order.compactMap { byID[$0] }.filter { session in
+            if session.source == .antigravityLocal,
+               let conversationID = Self.antigravityConversationID(session.id),
+               let hook = hookByConversationID[conversationID] {
+                if Self.prefersHookOverLocal(hook: hook, local: session) {
+                    return false
+                }
+            }
+            if (session.source == .customHTTP
+                || session.source == .claudeHook
+                || session.source == .cursorHook),
+               let conversationID = Self.hookConversationID(session.id),
+               let local = antigravityByConversationID[conversationID] {
+                if !Self.prefersHookOverLocal(hook: session, local: local) {
+                    return false
+                }
+            }
             guard session.source == .codexLocal || session.source == .antigravityLocal,
                   let path = CollectorParsing.normalizedWorkspacePath(session.workspacePath) else {
                 return true
@@ -862,6 +939,29 @@ public final class FizzBoxStore {
             }
             return !t3Dates.contains { abs($0.timeIntervalSince(session.updatedAt)) <= 10 * 60 }
         }
+    }
+
+    private static func prefersHookOverLocal(hook: AgentSession, local: AgentSession) -> Bool {
+        if hook.updatedAt >= local.updatedAt {
+            return true
+        }
+        return hook.status.isUrgent && local.status == .onIt
+    }
+
+    private static func antigravityConversationID(_ id: String) -> String? {
+        let prefix = "antigravity-"
+        guard id.hasPrefix(prefix) else { return nil }
+        let value = String(id.dropFirst(prefix.count))
+        return value.isEmpty ? nil : value
+    }
+
+    private static func hookConversationID(_ id: String) -> String? {
+        let prefix = "hook-"
+        guard id.hasPrefix(prefix) else { return nil }
+        let rest = id.dropFirst(prefix.count)
+        guard let dash = rest.firstIndex(of: "-") else { return nil }
+        let value = String(rest[rest.index(after: dash)...])
+        return value.isEmpty ? nil : value
     }
 
     private func resolvedSelection(
